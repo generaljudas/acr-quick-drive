@@ -1,0 +1,174 @@
+# Host side of the ACRQ1 single-player session protocol. Windows PowerShell 5.1.
+
+function Write-QDText([string]$Path, [string]$Text) {
+    $tmp = $Path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    try {
+        [IO.File]::WriteAllText($tmp, $Text, (New-Object Text.UTF8Encoding($false)))
+        if ([IO.File]::Exists($Path)) {
+            [IO.File]::Replace($tmp, $Path, [System.Management.Automation.Language.NullString]::Value)
+        } else {
+            [IO.File]::Move($tmp, $Path)
+        }
+    } finally {
+        if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
+    }
+}
+
+function Read-QDRequest([string]$Bridge) {
+    $file = Join-Path $Bridge 'last-session.json'
+    if ([IO.File]::Exists($file)) {
+        return ([IO.File]::ReadAllText($file) | ConvertFrom-Json -ErrorAction Stop)
+    }
+}
+
+function Get-QDState([string]$Bridge, $Request) {
+    if (!$Request) { return [pscustomobject]@{state='idle'; detail='Ready.'} }
+    $id = [string]$Request.id
+    if ($id -cnotmatch '\A[a-f0-9]{32}\z') { throw 'The last request is unreadable.' }
+    $state = 'waiting'
+    $detail = 'Waiting for ACR to initialize.'
+    try {
+        $line = [IO.File]::ReadAllText((Join-Path $Bridge 'status.txt')).TrimEnd()
+        if ($line -cmatch "^ACRS1 $id (waiting|setup|starting|park|error) ([^\r\n]+)$") {
+            $state = $Matches[1]
+            $detail = $Matches[2]
+        }
+    } catch [IO.IOException] { } # The adapter publishes a new status between reads.
+    if ($state -ceq 'park') {
+        $proof = 'Service park confirmed {0} {1} {2} {3}' -f $Request.stage,$Request.car,$Request.mode,$Request.world
+        if ($detail -cne $proof) {
+            $state = 'error'
+            $detail = 'The service park did not match the selected stage, car and mode.'
+        }
+    }
+    if ($state -notin 'park','error') {
+        if ([IO.File]::Exists((Join-Path $Bridge "cancel-$id.txt"))) {
+            $state = 'cancelled'
+            $detail = 'Cancelled. A stage load already in progress may finish.'
+        } elseif ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -ge [long]$Request.expires) {
+            $state = 'expired'
+            $detail = 'ACR did not confirm the service park within five minutes.'
+        }
+    }
+    [pscustomobject]@{id=$id; state=$state; detail=$detail}
+}
+
+function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$Car, [string]$Mode) {
+    if ($Mode -cnotin 'hotlap','freedrive') { throw 'Choose a local Hot Lap or Free Roam session.' }
+    if (!$Stage) { $Stage = $Catalog.Saved.Stage }
+    if (!$Car) { $Car = $Catalog.Saved.Car }
+    $stageRows = @($Catalog.Stages | Where-Object { $_.Id -ceq $Stage })
+    $carRows = @($Catalog.Cars | Where-Object { $_.Id -ceq $Car })
+    if ($stageRows.Count -ne 1 -or $carRows.Count -ne 1) {
+        throw 'Choose an available stage and car. Use Catalog to list their IDs.'
+    }
+    $world = [string]$stageRows[0].World
+    foreach ($value in @($Stage,$Car,$world)) {
+        if ($value -cnotmatch '\A[A-Za-z0-9_]{1,120}\z') { throw 'Invalid selection identifier.' }
+    }
+    if ($Build -cnotmatch '\A[0-9]+\z') { throw 'Unrecognized Steam build.' }
+    [pscustomobject]@{stage=$Stage; car=$Car; world=$world; mode=$Mode; build=$Build;
+        stage_name=$stageRows[0].Name; car_name=$carRows[0].Name}
+}
+
+function Assert-QDGameClosed {
+    if (@(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        $_.ProcessName -match '^(acr($|-)|AssettoCorsaRally)'
+    }).Count) { throw 'Close Assetto Corsa Rally before starting a new session.' }
+}
+
+function Backup-QDProfile([string]$Bridge) {
+    $save = Join-Path $env:LOCALAPPDATA 'acr\Saved\SaveGames\PlayerDataSaveSlot.sav'
+    if (![IO.File]::Exists($save)) { return }
+    $data = [IO.File]::ReadAllBytes($save)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash($data)).Replace('-','').ToLowerInvariant() }
+    finally { $sha.Dispose() }
+    $dir = Join-Path (Split-Path -Parent $Bridge) 'backups'
+    [void][IO.Directory]::CreateDirectory($dir)
+    $backup = Join-Path $dir "before-session-$hash.sav"
+    if (![IO.File]::Exists($backup)) {
+        $tmp = $backup + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+        try {
+            [IO.File]::WriteAllBytes($tmp, $data)
+            [IO.File]::Move($tmp, $backup)
+        } finally { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }
+    }
+    if ((Get-FileHash -LiteralPath $backup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $hash) {
+        throw 'Could not verify the local player-save backup.'
+    }
+    $backup
+}
+
+function Start-QDSteam {
+    # Steam performs its ordinary startup. Only the local adapter chooses the session.
+    Start-Process 'steam://rungameid/3917090' -ErrorAction Stop
+}
+
+function Stop-QDRequest([string]$Bridge, [string]$RequestId) {
+    $request = Read-QDRequest $Bridge
+    if ($RequestId -cnotmatch '\A[a-f0-9]{32}\z' -or !$request -or $RequestId -cne $request.id) {
+        throw 'The cancellation must match the current request.'
+    }
+    $result = Get-QDState $Bridge $request
+    if ($result.state -notin 'park','error','expired','cancelled') {
+        Write-QDText (Join-Path $Bridge "cancel-$RequestId.txt") ($RequestId + [char]10)
+    }
+    Get-QDState $Bridge $request
+}
+
+function Close-QDLaunch($Run) {
+    try {
+        $res = Get-QDState $Run.Bridge $Run.Request
+        if ($res.state -notin 'park','error','expired','cancelled') {
+            [void](Stop-QDRequest $Run.Bridge $Run.Request.id)
+        }
+        $requestFile = Join-Path $Run.Bridge 'request.txt'
+        try {
+            if ([IO.File]::ReadAllText($requestFile) -ceq $Run.Wire) {
+                [IO.File]::Delete($requestFile)
+            }
+        } catch [IO.FileNotFoundException] { } # The game claimed it first.
+        [IO.File]::Delete((Join-Path $Run.Bridge ('skip-logos-' + $Run.Request.id + '.txt')))
+    } finally { $Run.Lock.Dispose() }
+}
+
+function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$SkipLogos) {
+    Assert-QDGameClosed
+    $install = Get-QuickDriveInstallation
+    if (!$install.Ready) { throw $install.Detail }
+    $bridge = $install.Bridge
+    $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $bridge
+    $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode
+    [void][IO.Directory]::CreateDirectory($bridge)
+    $lock = $null
+    $run = $null
+    try {
+        try {
+            $lock = [IO.File]::Open((Join-Path $bridge 'launcher.lock'), 'OpenOrCreate','ReadWrite','ReadWrite')
+            $lock.Lock(0,1)
+        } catch [IO.IOException] { throw 'Another launcher or setup operation is active.' }
+        $previous = Read-QDRequest $bridge
+        $previousState = Get-QDState $bridge $previous
+        if ($previousState.state -in 'waiting','setup','starting') {
+            throw 'A session request is already pending. Cancel it or wait for it to expire.'
+        }
+        Assert-QDGameClosed
+        $id = [guid]::NewGuid().ToString('N')
+        $expiry = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 300
+        $request = [ordered]@{id=$id; expires=$expiry; build=$s.build; mode=$s.mode; stage=$s.stage; car=$s.car;
+            world=$s.world; stage_name=$s.stage_name; car_name=$s.car_name; skip_logos=$SkipLogos;
+            profile_backup=(Backup-QDProfile $bridge)}
+        $wire = "ACRQ1 $id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world)" + [char]10
+        Write-QDText (Join-Path $bridge 'last-session.json') ($request | ConvertTo-Json -Compress)
+        $run = [pscustomobject]@{Request=[pscustomobject]$request; Wire=$wire; Lock=$lock;
+            Bridge=$bridge; Timer=[Diagnostics.Stopwatch]::StartNew()}
+        if ($SkipLogos) { Write-QDText (Join-Path $bridge "skip-logos-$id.txt") ($id + [char]10) }
+        Write-QDText (Join-Path $bridge 'request.txt') $wire
+        Start-QDSteam
+        return $run
+    } catch {
+        if ($run) { Close-QDLaunch $run } elseif ($lock) { $lock.Dispose() }
+        throw
+    }
+}

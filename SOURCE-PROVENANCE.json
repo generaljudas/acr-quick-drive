@@ -1,0 +1,29 @@
+{
+  "source_repository": "https://github.com/generaljudas/acr-stage-workshop",
+  "local_checkpoint_commit": "ad689e5c7b1de4786a21792eb5247a989e9eb337",
+  "source_prefix": "quick-drive",
+  "extracted_on": "2026-12-06",
+  "imported_files": [
+    ".gitattributes",
+    "Quick Drive.cmd",
+    "README.md",
+    "THIRD-PARTY.md",
+    "app/Catalog.ps1",
+    "app/Game.ps1",
+    "app/Install.ps1",
+    "app/QuickDrive.ps1",
+    "app/Session.ps1",
+    "app/Window.ps1",
+    "app/Workshop.ps1",
+    "build/Package.ps1",
+    "docs/custom-stages.md",
+    "mod/CreatorRallySession/Scripts/main.lua",
+    "tests/Catalog.Tests.ps1",
+    "tests/Install.Tests.ps1",
+    "tests/Logos.lua",
+    "tests/MockGame.lua",
+    "tests/Session.lua",
+    "tests/Test-Session.ps1"
+  ],
+  "history": "Original history and tags remain in the source repository. This app starts an independent history from the reviewed source checkpoint."
+}

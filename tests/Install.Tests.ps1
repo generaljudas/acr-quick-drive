@@ -1,0 +1,84 @@
+# Windows PowerShell 5.1 integration test. The fixture never discovers or writes to a real game.
+param([Parameter(Mandatory)][string]$RuntimeZip, [string]$WorkDirectory=[IO.Path]::GetTempPath())
+$ErrorActionPreference = 'Stop'
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'app\Install.ps1')
+$parentPath = (Get-Item -LiteralPath $WorkDirectory -ErrorAction Stop).FullName
+$fixture = Join-Path $parentPath ('quickdrive-test-'+[Guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($fixture)
+$script:fixtureBuild = '26756580'
+function Find-QuickDriveGame {
+    $game = Join-Path $fixture 'Game'
+    $bin = Join-Path $game 'acr\Binaries\Win64'
+    return [pscustomobject]@{ GameDirectory=$game; Win64=$bin; Build=$script:fixtureBuild; Paks=(Join-Path $game 'acr\Content\Paks') }
+}
+function Get-QuickDriveDataPath { return (Join-Path $fixture 'local data') }
+function Assert-QuickDriveGameClosed {}
+function Check([bool]$Truth,[string]$Reason) { if (!$Truth) { throw $Reason } }
+function Fails([scriptblock]$Action,[string]$Message) {
+    try { & $Action | Out-Null } catch {
+        if ($_.Exception.Message -match $Message) { return }
+        throw
+    }
+    throw "Expected error matching $Message"
+}
+try {
+    $bin = (Find-QuickDriveGame).Win64
+    [void][IO.Directory]::CreateDirectory($bin)
+    $loader = Join-Path $bin 'dwmapi.dll'
+    $outside = Join-Path $fixture 'unrelated.txt'
+    [IO.File]::WriteAllText($outside,'keep this')
+    $script:fixtureBuild = '0'
+    Fails { Get-QuickDriveInstallPlan -Archive $RuntimeZip } 'Unsupported'
+    $script:fixtureBuild = '26756580'
+    Fails { Get-QuickDriveInstallPlan -Archive $outside } 'SHA-256'
+    [IO.File]::WriteAllText($loader,'existing loader')
+    Fails { Get-QuickDriveInstallPlan -Archive $RuntimeZip } 'already exists'
+    Check ((Get-QuickDriveInstallation).Conflict) 'Expected existing loader conflict'
+    [IO.File]::Delete($loader)
+    $p = Get-QuickDriveInstallPlan -Archive $RuntimeZip
+    Check ($p.Files.Count -eq 9) 'Unexpected file count'
+    Fails { Install-QuickDrive -Archive $RuntimeZip -Approval 'incorrect' } 'Approval'
+    Check (![IO.File]::Exists($loader)) 'Unapproved write'
+    Install-QuickDrive -Archive $RuntimeZip -Approval $p.Id
+    $s = Get-QuickDriveInstallation
+    Check ($s.Ready -and $s.Owned -and $s.Installed) "Failed installed readback: $($s.Detail)"
+    $log = Join-Path $bin 'ue4ss\UE4SS.log'
+    [IO.File]::WriteAllText($log,'fixture log')
+    $removal = Get-QuickDriveRemovalPlan
+    $attr = Join-Path $bin 'ue4ss\LICENSE'
+    $original = [IO.File]::ReadAllBytes($attr)
+    [IO.File]::AppendAllText($attr,'changed')
+    Fails { Uninstall-QuickDrive -Approval $removal.Id } 'edited'
+    Check ([IO.File]::Exists($loader)) 'Mutated installation before detecting edits'
+    [IO.File]::WriteAllBytes($attr,$original)
+    $script:fixtureBuild = '123'
+    Check (!(Get-QuickDriveInstallation).Ready) 'Changed build allowed launch'
+    $removal = Get-QuickDriveRemovalPlan
+    Uninstall-QuickDrive -Approval $removal.Id
+    Check (![IO.Directory]::Exists((Join-Path $bin 'ue4ss'))) 'Clean removal left runtime directory'
+    Check ([IO.File]::Exists((Join-Path $removal.Recovery 'ue4ss\UE4SS.log'))) 'Missing recovered log'
+    Check (![IO.File]::Exists($loader)) 'Loader remained active'
+    $script:fixtureBuild = '26756580'
+    $p = Get-QuickDriveInstallPlan -Archive $RuntimeZip
+    Install-QuickDrive -Archive $RuntimeZip -Approval $p.Id
+    $r = Get-QdReceipt (Find-QuickDriveGame)
+    $r.State = 'installing'
+    Write-QdReceipt $r
+    [IO.File]::Delete($loader)
+    [IO.File]::WriteAllText("$loader.$($r.Transaction).partial",'partial')
+    $other = Join-Path $bin 'ue4ss\Mods\other-user-file.txt'
+    [IO.File]::WriteAllText($other,'keep')
+    Check (!(Get-QuickDriveInstallation).Ready) 'Incomplete setup allowed launch'
+    $removal = Get-QuickDriveRemovalPlan
+    Uninstall-QuickDrive -Approval $removal.Id
+    Check ([IO.File]::Exists($other)) 'Removal affected another mod'
+    Check (![IO.File]::Exists("$loader.$($r.Transaction).partial")) 'Interrupted staging file remained'
+    Check ([IO.File]::ReadAllText($outside) -ceq 'keep this') 'Unrelated file was touched'
+    'Passed installer rehearsal, rollback, interrupted setup, build change and ownership checks.'
+} finally {
+    $full = [IO.Path]::GetFullPath($fixture)
+    if ([IO.Path]::GetDirectoryName($full) -ne $parentPath.TrimEnd('\') -or
+        [IO.Path]::GetFileName($full) -notmatch '^quickdrive-test-[a-f0-9]{32}$') { throw 'Unexpected fixture path' }
+    Assert-QdPlainPath $full
+    Remove-Item -LiteralPath $full -Recurse -Force
+}

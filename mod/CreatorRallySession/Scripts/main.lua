@@ -1,0 +1,345 @@
+-- Start one local Free Practice session selected by the companion launcher.
+-- This mod stays idle throughout ordinary game launches. No network or input injection.
+local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
+if not here then return end
+
+local function read_file(path, limit)
+    local file = io.open(path, "rb")
+    if not file then return nil end
+    local text = file:read(limit + 1)
+    file:close()
+    if text and #text <= limit then return text end
+end
+
+local dir = read_file(here .. "bridge-path.txt", 512)
+if not dir or not dir:match("^%a:[/\\]") or dir:find("[%c]") then return end
+dir = dir .. "\\"
+local raw = read_file(dir .. "request.txt", 600)
+if not raw then return end
+local id, expiry, build, mode, track, car, level = raw:match(
+    "^ACRQ1 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+)\r?\n$")
+if not id or #id ~= 32 then return end
+local claimed = dir .. "claimed-" .. id .. ".txt"
+if not os.rename(dir .. "request.txt", claimed) then return end
+-- Detect replacement between inspecting and claiming a freshly published request.
+if read_file(claimed, 600) ~= raw then return end
+
+local function status(state, message)
+    message = tostring(message):gsub("[%c]", " "):sub(1, 480)
+    local path = dir .. "status.txt"
+    local tmp = dir .. "status-" .. id .. ".tmp"
+    local file, reason = io.open(tmp, "wb")
+    if not file then error("Cannot publish status: " .. tostring(reason)) end
+    local result = file:write("ACRS1 ", id, " ", state, " ", message, "\n")
+    local closed = file:close()
+    if not (result and closed) then error("Cannot finish status file") end
+    -- Windows rename cannot replace an existing destination. Readers tolerate the gap.
+    os.remove(path)
+    assert(os.rename(tmp, path))
+end
+
+expiry = tonumber(expiry)
+local function check_request()
+    local now = os.time()
+    assert(expiry and expiry > now and expiry <= now + 300, "Request expired or invalid")
+    local cancelled = io.open(dir .. "cancel-" .. id .. ".txt", "rb")
+    if cancelled then cancelled:close(); error("Cancelled by launcher") end
+end
+
+local ok, why = pcall(function()
+    check_request()
+    assert(build == "26756580", "Unaudited game build")
+    assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
+    assert(#track <= 128 and #car <= 128 and #level <= 128, "Invalid row length")
+end)
+if not ok then status("error", why); return end
+status("waiting", "Waiting for the game to initialize")
+
+local fast_logos = read_file(dir .. "skip-logos-" .. id .. ".txt", 64) == id .. "\n"
+-- os.time is Unix wall time; os.clock is process-relative CRT seconds on Windows.
+-- Tracing is independent of the session state and may fail without affecting launch.
+local function trace(event, detail)
+    pcall(function()
+        local path = dir .. "intro-" .. id .. ".tsv"
+        local file = io.open(path, "ab")
+        if not file then return end
+        local clock = os.clock and ("%.3f"):format(os.clock()) or "-"
+        local clean = tostring(detail or ""):gsub("[%c]", " "):sub(1, 300)
+        file:write(("%d\t%s\t%s\t%s\n"):format(os.time(), clock, event, clean))
+        file:close()
+    end)
+end
+trace("claimed", fast_logos and "fast" or "normal")
+
+local UE = require("UEHelpers")
+local function valid(object)
+    return object and object:IsValid()
+end
+
+-- A title/page can stay in the object registry after leaving the screen.
+-- Follow its UMG attachment and active switcher slots up to the actual viewport.
+local function shown(widget)
+    local node = widget
+    for _ = 1, 64 do
+        if not valid(node) or not node:IsVisible() then return false end
+        if node:IsA("/Script/UMG.UserWidget") and node:IsInViewport() then return true end
+        local parent = node:GetParent()
+        if valid(parent) then
+            if parent:IsA("/Script/UMG.WidgetSwitcher") then
+                local active = parent:GetActiveWidget()
+                if not valid(active) or active:GetFullName() ~= node:GetFullName() then return false end
+            end
+            node = parent
+        else
+            local tree = node:GetOuter()
+            if not valid(tree) or not tree:IsA("/Script/UMG.WidgetTree") then return false end
+            node = tree:GetOuter()
+        end
+    end
+    return false
+end
+
+local function current_object(class, world, predicate)
+    local found
+    for _, obj in ipairs(FindAllOf(class) or {}) do
+        if valid(obj) and not obj:GetFullName():find("Default__", 1, true) then
+            local owner_world = obj:GetWorld()
+            if valid(owner_world) and owner_world:GetFullName() == world:GetFullName()
+                and predicate(obj) then
+                assert(not found, "Ambiguous live " .. class)
+                found = obj
+            end
+        end
+    end
+    return found
+end
+
+local logo_seen, playing_seen, logo_gone, speed_attempted = false, false, false, false
+local masked_name, masked_opacity, masked_at
+local function restore_logo(logo)
+    if masked_name and valid(logo) and logo:GetFullName() == masked_name then
+        logo:SetRenderOpacity(masked_opacity)
+        masked_name = nil
+        trace("opacity_restored")
+    end
+end
+
+local function observe_logo(world)
+    local logo = current_object("WB_LogoSplashScreen_C", world, shown)
+    if not logo then
+        if logo_seen and not logo_gone then
+            trace("logo_gone")
+            logo_gone = true
+        end
+        return
+    end
+    if not logo_seen then
+        trace("logo_visible")
+        logo_seen = true
+    end
+    if speed_attempted then
+        -- A still-attached splash must remain readable if its player stalls.
+        if masked_at and os.time() >= masked_at + 3 then restore_logo(logo) end
+        return
+    end
+    if playing_seen and not fast_logos then return end
+    local anim = logo.LogoAnimation
+    if not valid(anim) or not logo:IsAnimationPlaying(anim) then return end
+    playing_seen = true
+    local timed, timeline = pcall(function()
+        return ("timeline_s=%.3f duration_s=%.3f"):format(
+            logo:GetAnimationCurrentTime(anim), anim:GetEndTime() - anim:GetStartTime())
+    end)
+    trace("logo_playing", timed and timeline or "")
+    if not fast_logos then return end
+    speed_attempted = true
+    -- Let the game bind its finish event and start its own animation first.
+    -- Changing that player's rate preserves game ownership of the transition.
+    logo:SetPlaybackSpeed(anim, 64.0)
+    trace("speed_applied", "64")
+    local opacity = logo:GetRenderOpacity()
+    if type(opacity) == "number" then
+        masked_name, masked_opacity, masked_at = logo:GetFullName(), opacity, os.time()
+        logo:SetRenderOpacity(0.0)
+        trace("opacity_applied")
+    end
+end
+
+local function cdo(path)
+    local value = StaticFindObject(path)
+    assert(valid(value), "Missing native object " .. path)
+    return value
+end
+
+local function library()
+    return cdo("/Script/acr.Default__RaceEventUtilsFunctionLibrary")
+end
+
+local function player_component(class, world, pc)
+    return current_object(class, world, function(obj)
+        local owner = obj:GetOwner()
+        if not valid(owner) then return false end
+        -- The build can attach the component to the local controller or its player state.
+        return owner:GetFullName() == pc:GetFullName() or
+            (valid(pc.PlayerState) and owner:GetFullName() == pc.PlayerState:GetFullName())
+    end)
+end
+
+local function typed_settings(lib, pc)
+    local event = lib:GetRaceEvent(pc)
+    if not valid(event) then return nil end
+    assert(lib:GetRaceEventConfigurationId(pc):ToString() == "DefaultFreePractice",
+        "A different race event is active")
+    local settings = lib:GetRaceEventRaceSettingsComponent(pc)
+    if not valid(settings) then return nil end
+    assert(settings:IsA("/Script/acr.RaceEventRaceSettingsFreePracticeComponent"),
+        "Event has a different settings type")
+    assert(settings.bTimeUploadAllowed == false, "Free Practice allows uploading times")
+    return settings
+end
+
+local function selection(lib, pc, settings)
+    local data = lib:GetLocalPlayerParticipantDataComponent(pc, 0)
+    if not valid(data) then return false end
+    return lib:GetCurrentTrackId(pc):ToString() == track and data.CarId:ToString() == car
+        and settings.FreePracticeRaceOptions.bFreeDrive == (mode == "freedrive")
+end
+
+local phase = "menu"
+local title_used = false
+local title_seen, main_seen, observation_failed = false, false, false
+local last_wait = ""
+local function waiting(message)
+    if message ~= last_wait then
+        status("waiting", message)
+        last_wait = message
+    end
+end
+
+local function tick()
+    check_request()
+    local pc = UE.GetPlayerController()
+    if not valid(pc) then return false end
+    local world = pc:GetWorld()
+    if not valid(world) then return false end
+    local map = world:GetFName():ToString():gsub("^UEDPIE_%d+_", "")
+    local menu = map == "MainMenuWales"
+    local lib = library()
+    local standalone = cdo("/Script/Engine.Default__KismetSystemLibrary"):IsStandalone(pc)
+    assert(standalone == true, "World is not standalone")
+    if phase == "menu" and not observation_failed then
+        local observed, problem = pcall(observe_logo, world)
+        if not observed then
+            trace("logo_error", problem)
+            observation_failed = true
+            if masked_name then
+                pcall(function() restore_logo(current_object("WB_LogoSplashScreen_C", world, shown)) end)
+            end
+        end
+    end
+    if phase == "park" then
+        if menu then return false end
+        if map ~= level then
+            -- Travel can pass through a temporary world, but a service park on a
+            -- different stage is a real mismatch.
+            if current_object("WB_ServiceParkPage_C", world, shown) then
+                error("Service park loaded on unexpected map " .. map)
+            end
+            return false
+        end
+        if not current_object("WB_ServiceParkPage_C", world, shown) then return false end
+        local settings = typed_settings(lib, pc)
+        if not settings or not selection(lib, pc, settings) then
+            error("Service park visible but selected car, stage or mode could not be confirmed")
+        end
+        status("park", "Service park confirmed " .. track .. " " .. car .. " " .. mode .. " " .. map)
+        trace("park", map)
+        return true
+    end
+    if not menu then
+        if phase == "menu" then waiting("Waiting for MainMenuWales"); return false end
+        error("Unexpected map change before Start Session")
+    end
+    if phase == "menu" then
+        local main = current_object("WB_MainMenu_C", world, shown)
+        local title = current_object("WB_SplashScreen_C", world, shown)
+        if title then
+            if not title_seen then trace("title_visible"); title_seen = true end
+            if not title_used and not current_object("WB_LogoSplashScreen_C", world, shown) then
+                title_used = true
+                check_request()
+                title:HandleAnyKey()
+                waiting("Entered the game's title handler; waiting for the main menu")
+            end
+            return false
+        end
+        if not main then waiting("Waiting for the active game menu"); return false end
+        if not main_seen then trace("main_menu_visible"); main_seen = true end
+        local cfg = player_component("PlayerRaceConfigurationComponent", world, pc)
+        local flow = player_component("PlayerFlowComponent", world, pc)
+        if not cfg or not flow then waiting("Waiting for local player's event services"); return false end
+        assert(not valid(lib:GetRaceEvent(pc)), "An event is already active; left it intact")
+        local game = cdo("/Script/acr.Default__AcrGameUtilsFunctionLibrary")
+        assert(game:HasSavedRaceEvent(pc) == false, "A saved race event exists; left it intact")
+        assert(lib:IsRallyInProgress(pc) == false, "A rally is in progress; left it intact")
+        check_request()
+        cfg:ServerSetRaceEventConfigurationId({Table=FName("DefaultRaceEventConfigurations"), Row=FName("DefaultFreePractice")})
+        flow:ServerExecuteFlow(FName("FSM.Flow.SetupRaceEvent"))
+        phase = "select"
+        status("setup", "Requested native Free Practice")
+        return false
+    end
+
+    local settings = typed_settings(lib, pc)
+    if not settings then return false end
+    if phase == "select" then
+        local cfg = player_component("PlayerRaceConfigurationComponent", world, pc)
+        if not cfg then return false end
+        check_request()
+        assert(lib:IsRaceEventTrackVariantEligible(pc, FName(track)) == true,
+            "Free Practice did not accept the selected track variant")
+        cfg:ServerSetTrack(FName(track))
+        cfg:ServerSetCar(FName(car))
+        settings.FreePracticeRaceOptions.bFreeDrive = mode == "freedrive"
+        phase = "verify"
+        status("setup", "Waiting for the game to report the requested stage, car and mode")
+        return false
+    end
+    if phase == "verify" then
+        if not selection(lib, pc, settings) then return false end
+        if not lib:IsRaceEventConsistent(pc) then
+            error("The game reports inconsistent Free Practice setup")
+        end
+        local flow = player_component("PlayerFlowComponent", world, pc)
+        assert(flow, "Missing local player flow before start")
+        check_request()
+        phase = "park"
+        status("starting", "Selections confirmed; starting the session and waiting for service park")
+        trace("start_requested", level)
+        flow:ServerExecuteFlow(FName("FSM.Flow.StartRaceEvent"))
+        return false
+    end
+    error("Unexpected launcher phase")
+end
+
+-- This scheduler is available in the UE4SS revision used for ACR Daily.
+-- Stop permanently on a terminal state, including any incomplete native call.
+local terminal = false
+LoopInGameThreadWithDelay(250, function()
+    if terminal then return true end
+    local succeeded, result = pcall(tick)
+    if not succeeded then
+        terminal = true
+        if masked_name then
+            pcall(function()
+                local pc = UE.GetPlayerController()
+                if valid(pc) then restore_logo(current_object("WB_LogoSplashScreen_C", pc:GetWorld(), shown)) end
+            end)
+        end
+        trace("session_error", result)
+        pcall(status, "error", "During " .. phase .. ": " .. tostring(result))
+        return true
+    end
+    terminal = result == true
+    return terminal
+end)

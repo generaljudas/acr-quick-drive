@@ -1,0 +1,64 @@
+[CmdletBinding()]
+param(
+    [ValidateSet('UI','Catalog','Preview','Start','Status','Cancel')][string]$Action = 'UI',
+    [string]$Stage,
+    [string]$Car,
+    [ValidateSet('hotlap','freedrive')][string]$Mode = 'hotlap',
+    [switch]$KeepLogos,
+    [string]$RequestId,
+    [switch]$CheckForm
+)
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+. (Join-Path $PSScriptRoot 'Install.ps1')
+. (Join-Path $PSScriptRoot 'Catalog.ps1')
+. (Join-Path $PSScriptRoot 'Session.ps1')
+
+function Write-QDJson($Value) { $Value | ConvertTo-Json -Depth 6 -Compress }
+
+try {
+    if ($Action -eq 'UI') {
+        . (Join-Path $PSScriptRoot 'Window.ps1')
+        Show-QDWindow -CheckForm:$CheckForm
+    } elseif ($Action -eq 'Start') {
+        $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos)
+        try {
+            Write-QDJson @{id=$run.Request.id; state='launching'; detail='Starting ACR through Steam.'}
+            $last = ''
+            do {
+                $state = Get-QDState $run.Bridge $run.Request
+                $message = Write-QDJson $state
+                if ($message -cne $last) { Write-Output $message; $last=$message }
+                if ($state.state -in 'park','error','expired','cancelled') { break }
+                Start-Sleep -Milliseconds 400
+            } while ($true)
+        } finally { Close-QDLaunch $run }
+        if ($state.state -ne 'park') { exit 2 }
+    } else {
+        $install = Get-QuickDriveInstallation
+        switch ($Action) {
+            { $_ -in 'Catalog', 'Preview' } {
+                if (!$install.GameDirectory) { throw $install.Detail }
+                $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $install.Bridge
+                if ($Action -eq 'Catalog') {
+                    Write-QDJson @{build=$install.Build; stages=$catalog.Stages; cars=$catalog.Cars;
+                        saved=$catalog.Saved; modes=@('hotlap','freedrive'); adapter_ready=$install.Ready}
+                } else {
+                    $selection = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode.ToLowerInvariant()
+                    Write-QDJson @{state='preview'; selection=$selection; skip_logos=(!$KeepLogos); adapter_ready=$install.Ready}
+                }
+            }
+            'Status' {
+                $request = if ($install.Bridge) { Read-QDRequest $install.Bridge }
+                Write-QDJson (Get-QDState $install.Bridge $request)
+            }
+            'Cancel' {
+                if (!$install.Bridge) { throw $install.Detail }
+                Write-QDJson (Stop-QDRequest $install.Bridge $RequestId)
+            }
+        }
+    }
+} catch {
+    Write-QDJson @{state='error';detail=$_.Exception.Message}
+    exit 1
+}

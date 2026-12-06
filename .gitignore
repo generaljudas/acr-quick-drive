@@ -1,0 +1,12 @@
+dist/
+.local/
+.work/
+*.part
+*.zip
+*.dll
+*.exe
+*.sav
+.env
+.env.*
+*.key
+*.pem
