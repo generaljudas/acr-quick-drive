@@ -27,6 +27,6 @@ A driver confirmed the Ajo Mountain Drive stage and Citroën Xsara WRC at the se
 - [Use the command line](docs/getting-started.md#command-line)
 - [Build from source and run the tests](docs/development.md)
 - [Report a problem](https://github.com/generaljudas/acr-quick-drive/issues/new/choose) · [Contribute](CONTRIBUTING.md)
-- [Licensing](docs/licensing.md) · [Third-party credits](THIRD-PARTY.md)
+- [MIT License](LICENSE) · [Component licensing](docs/licensing.md) · [Third-party credits](THIRD-PARTY.md)
 
 Quick Drive is an independent community launcher. Assetto Corsa Rally and its content belong to their respective owners.

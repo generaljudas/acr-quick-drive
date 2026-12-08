@@ -19,12 +19,10 @@ def verify(path):
     if sidecar.read_text(encoding="ascii").split() != [digest, path.name]:
         raise ValueError("The ZIP does not match its SHA-256 sidecar.")
 
-    files = {"README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/StockStageLengths.json",
+    files = {"LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/StockStageLengths.json",
              "mod/CreatorRallySession/Scripts/main.lua"}
     for pattern in ("app/*.ps1", "docs/*.md"):
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
-    if (ROOT / "LICENSE").is_file():
-        files.add("LICENSE")
     expected = {PREFIX + name for name in files | {"Quick Drive.exe", RUNTIME}}
     with ZipFile(path) as package:
         names = package.namelist()

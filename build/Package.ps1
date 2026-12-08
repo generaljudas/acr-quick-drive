@@ -12,7 +12,7 @@ $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
 $launcher = $temporary + '.exe'
 $files = @(
-    'README.md', 'THIRD-PARTY.md', 'app/Catalog.ps1', 'app/StockStageLengths.json',
+    'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/Catalog.ps1', 'app/StockStageLengths.json',
     'app/Game.ps1', 'app/Install.ps1', 'app/RuntimeArchive.ps1', 'app/SetupWindow.ps1',
     'app/QuickDrive.ps1', 'app/Session.ps1', 'app/Window.ps1',
     'app/Workshop.ps1', 'app/Stages.ps1', 'app/StagesWindow.ps1', 'app/RecoveryWindow.ps1', 'docs/custom-stages.md', 'docs/getting-started.md',
