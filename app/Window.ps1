@@ -95,14 +95,19 @@ function Show-QDWindow([switch]$CheckForm) {
         $start.Enabled = $false
         $remove.Visible = ($ui.Install.Owned -and $ui.Install.Installed)
         $status.Text = [string]$ui.Install.Detail
-        $start.Text = if ($ui.Install.Ready) { 'Start Session' } else { 'Set up launcher...' }
-        if (!$ui.Install.Ready -and $ui.Install.GameDirectory -and !$ui.Install.Conflict) {
+        if (!$ui.Install.GameDirectory) {
+            $start.Text = 'Locate ACR...'
             $start.Enabled = $true
+        } elseif ($ui.Install.Ready) {
+            $start.Text = 'Start Session'
+        } else {
+            $start.Text = 'Set up launcher...'
+            $start.Enabled = $ui.Install.CanSetup
         }
         try {
             $stageBox.Items.Clear()
             $carBox.Items.Clear()
-            if ($ui.Install.GameDirectory) {
+            if ($ui.Install.GameDirectory -and $ui.Install.Build -ceq $script:QuickDriveBuild) {
                 $catalog = Get-QuickDriveCatalog -GameRoot $ui.Install.GameDirectory -Build $ui.Install.Build -Bridge $ui.Install.Bridge
                 $ui.Stages = @($catalog.Stages | Sort-Object Region,Name,Id)
                 $ui.Cars = @($catalog.Cars | Sort-Object Name,Id)
@@ -118,24 +123,21 @@ function Show-QDWindow([switch]$CheckForm) {
     }
     $start.Add_Click({
         try {
+            if (!$ui.Install.GameDirectory) {
+                $dialog = New-Object Windows.Forms.FolderBrowserDialog
+                try {
+                    $dialog.Description = 'Select the Assetto Corsa Rally game folder inside steamapps\common.'
+                    $dialog.ShowNewFolderButton = $false
+                    if ($dialog.ShowDialog($form) -ne 'OK') { return }
+                    Set-QuickDriveGameFolder $dialog.SelectedPath
+                } finally { $dialog.Dispose() }
+                & $refresh
+                return
+            }
             if (!$ui.Install.Ready) {
-                $name = 'UE4SS_v3.0.1-1208-g6f8dc3cc.zip'
-                $archive = Join-Path (Split-Path -Parent $PSScriptRoot) $name
-                if (![IO.File]::Exists($archive)) {
-                    $dialog = New-Object Windows.Forms.OpenFileDialog
-                    try {
-                        $dialog.Title = "Select $name"
-                        $dialog.Filter = 'Runtime archive (*.zip)|*.zip'
-                        if ($dialog.ShowDialog($form) -ne 'OK') { return }
-                        $archive = $dialog.FileName
-                    } finally { $dialog.Dispose() }
-                }
-                $plan = Get-QuickDriveInstallPlan -Archive $archive
-                if ([Windows.Forms.MessageBox]::Show($form, $plan.Description, 'Install local adapter?', 'YesNo', 'Question',
-                    [Windows.Forms.MessageBoxDefaultButton]::Button2) -eq 'Yes') {
-                    Install-QuickDrive -Archive $archive -Approval $plan.Id | Out-Null
-                    & $refresh
-                }
+                $setupMessage = Show-QDSetupWindow $form
+                & $refresh
+                if ($setupMessage -and $ui.Install.Ready) { $status.Text = $setupMessage }
                 return
             }
             $mode = if ($modeBox.SelectedIndex -eq 0) {'hotlap'} else {'freedrive'}

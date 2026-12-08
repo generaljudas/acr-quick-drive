@@ -2,15 +2,21 @@
 
 Pick a stage, car and local session. Press **Start Session**. Quick Drive opens Assetto Corsa Rally through Steam, skips the startup logos by default and brings you to the service park. You decide when to drive.
 
-Quick Drive v0.1.3 runs from this folder. Double-click **Quick Drive.exe**. Keep the complete extracted folder, including `providers`, together. If you downloaded Stage Workshop, keep its folder structure when extracting the archive.
+Quick Drive v0.1.6 runs from this folder. Double-click **Quick Drive.exe**. Keep the complete extracted folder, including `providers` and `runtime`, together. If you downloaded Stage Workshop, keep its folder structure when extracting the archive.
 
 ## First launch
 
 1. Close ACR and extract the launcher ZIP. Double-click **Quick Drive.exe**. It uses the Windows PowerShell 5.1 and desktop controls included with Windows.
-2. On a fresh installation, download the pinned runtime ZIP below and leave it **zipped** beside **Quick Drive.exe**. Choose **Set up launcher…**, review the listed files, and approve. Players with the matching original project adapter can go straight to **Start Session**. [Download the pinned UE4SS runtime (8.35 MiB)](https://raw.githubusercontent.com/khanhonthetrack/acr-daily/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/mod/ue4ss/UE4SS_v3.0.1-1208-g6f8dc3cc.zip)
+2. On first use, choose **Set up launcher…**. Quick Drive uses the included UE4SS add-on to tell ACR which stage and car you chose. Review the listed changes and choose **Install add-on**. If you already have the matching adapter installed, you can go straight to **Start Session**.
 3. Select a stage, car, and **Hot Lap** or **Free Roam**. Click **Start Session** once. Engine initialization and stage loading still take place. At the service park, use ACR’s own Start Session control when you are ready to drive.
 
-Supported configuration is the Windows Steam edition of **Assetto Corsa Rally**, build **26756580**. Setup checks the installed build and the runtime ZIP's SHA-256. Both ZIPs can be transferred to an offline machine with Steam and the game already set up for offline play. Quick Drive does its work locally. Steam manages its own connectivity. The release scripts are unsigned and subject to your Windows script policy.
+Supported configuration is the Windows Steam edition of **Assetto Corsa Rally**, build **26756580**. Setup checks the installed build and the included add-on ZIP. The Quick Drive ZIP can be transferred to an offline machine with Steam and the game already set up for offline play. Steam manages its own connectivity. The release scripts are unsigned and subject to your Windows script policy.
+
+If Quick Drive cannot find the game, click **Locate ACR…** and choose the Assetto Corsa Rally game folder inside your Steam library's `steamapps/common` directory. Quick Drive checks the matching Steam install record and remembers the verified folder as a fallback. Steam still starts the game when you click **Start Session**.
+
+If setup says the add-on is missing or damaged, extract the complete Quick Drive ZIP again. You can also choose **Get ZIP in browser** and then **Use a ZIP…** to select the original add-on ZIP. Keep that archive zipped. [Download the matching add-on ZIP](https://raw.githubusercontent.com/khanhonthetrack/acr-daily/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/mod/ue4ss/UE4SS_v3.0.1-1208-g6f8dc3cc.zip)
+
+If the main window says setup was interrupted, close ACR and use **Remove adapter** to review and clean up the previous attempt. Then choose **Set up launcher…** again.
 
 ## Local sessions
 
@@ -23,11 +29,13 @@ The adapter requires a standalone world and the native Free Practice event with 
 
 The picker includes 60 stock stage variants and 20 cars for the supported build. A custom stage must already be registered in ACR and available in a compatible local catalog. The launcher download contains no stages. Where possible the picker opens with the car and stage from your saved selection. [Adding custom stages](custom-stages.md)
 
-**Stage Workshop...** opens the local Ajo cooking and installation window. Closing that window refreshes the stage picker. Quick Drive checks the Workshop descriptor against the installed menu provider before showing the Ajo entry. When using the stand-alone Quick Drive release, extract Stage Workshop first and select its folder when prompted. You can also open **Stage Workshop.cmd** directly, including before setting up Quick Drive.
+For a compatible Ajo installation, Quick Drive checks the Workshop descriptor against the installed menu provider before showing the stage. Launch **Stage Workshop.cmd** from the separate Workshop folder to manage that installation. [Adding custom stages](custom-stages.md)
 
 ## Setup and removal
 
-Setup installs the pinned third-party UE4SS runtime and the local session adapter under the game's `acr\Binaries\Win64` directory. The runtime loads with the game. The adapter acts only on an unexpired local launch request. A different existing mod loader is left in place. **Remove adapter** removes an installation owned by this launcher with ACR closed. An adapter owned by the original project stays under that project's installer. [Runtime and research credits](../THIRD-PARTY.md)
+UE4SS comes from an open-source project. It lets Quick Drive's adapter tell ACR which stage and car you chose, so you can skip picking them again in the game's menus. Quick Drive ships the verified ZIP with its MIT license in `runtime/ue4ss`. **Set up launcher…** uses that copy offline and shows what will change before you approve.
+
+Setup installs the UE4SS files Quick Drive needs and its session adapter under the game's `acr\Binaries\Win64` directory. The adapter acts on an unexpired local launch request. **Remove adapter** reviews and removes the installation owned by Quick Drive with ACR closed. For an adapter installed by another tool, use that tool's setup or removal instructions. [Runtime and research credits](../THIRD-PARTY.md)
 
 ## Uninstalling tracks
 

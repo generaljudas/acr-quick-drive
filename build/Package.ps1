@@ -1,19 +1,20 @@
 # Build using Windows PowerShell 5.1 or PowerShell 7. Distribute only these files.
-param([string]$OutputDirectory,[string]$StageServicePath)
+param([string]$OutputDirectory,[string]$StageServicePath,[string]$RuntimeZip)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 Add-Type -AssemblyName System.IO.Compression
-$version = '0.1.3'
+$version = '0.1.6'
 $name = "ACR-Quick-Drive-v$version-windows.zip"
 $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
 $launcher = $temporary + '.exe'
 $files = @(
     'README.md', 'THIRD-PARTY.md', 'app/Catalog.ps1', 'app/StockStageLengths.json',
-    'app/Game.ps1', 'app/Install.ps1', 'app/QuickDrive.ps1', 'app/Session.ps1', 'app/Window.ps1',
+    'app/Game.ps1', 'app/Install.ps1', 'app/RuntimeArchive.ps1', 'app/SetupWindow.ps1',
+    'app/QuickDrive.ps1', 'app/Session.ps1', 'app/Window.ps1',
     'app/Workshop.ps1', 'app/Stages.ps1', 'app/StagesWindow.ps1', 'app/RecoveryWindow.ps1', 'docs/custom-stages.md', 'docs/getting-started.md',
     'docs/development.md', 'docs/roadmap.md', 'docs/licensing.md', 'CONTRIBUTING.md',
     'mod/CreatorRallySession/Scripts/main.lua'
@@ -21,11 +22,21 @@ $files = @(
 $stamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
 . (Join-Path $root 'app/Catalog.ps1')
 . (Join-Path $root 'app/Stages.ps1')
+. (Join-Path $root 'app/Install.ps1')
+. (Join-Path $root 'app/RuntimeArchive.ps1')
+if (!$RuntimeZip) { $RuntimeZip = Find-QdRuntimeArchive }
+if (!$RuntimeZip) { throw "Pass the pinned $script:QuickDriveZipName with -RuntimeZip." }
+$RuntimeZip = (Resolve-Path -LiteralPath $RuntimeZip).Path
 if ($StageServicePath) {
     $service = Get-QDStageProvider -ServiceRoot $StageServicePath
 } else { $service = Get-QDStageProvider }
 $serviceManifest = [IO.File]::ReadAllText((Join-Path $service.Root 'SERVICE-MANIFEST.json')) | ConvertFrom-Json
+$runtimeStream = [IO.File]::OpenRead($RuntimeZip)
 try {
+    if ((Get-FileHash -InputStream $runtimeStream -Algorithm SHA256).Hash -ine $script:QuickDriveZipHash) {
+        throw "The UE4SS archive does not match the pinned $script:QuickDriveZipName."
+    }
+    $runtimeStream.Position = 0
     & (Join-Path $PSScriptRoot 'BuildLauncher.ps1') -OutputPath $launcher
     $stream = [IO.File]::Open($temporary, 'CreateNew', 'Write', 'None')
     try {
@@ -37,6 +48,11 @@ try {
             $launcherStream = [IO.File]::OpenRead($launcher)
             try { $launcherStream.CopyTo($entryStream) }
             finally { $launcherStream.Dispose(); $entryStream.Dispose() }
+            $entry = $zip.CreateEntry("ACR-Quick-Drive/$script:QuickDriveBundlePath", 'NoCompression')
+            $entry.LastWriteTime = $stamp
+            $entryStream = $entry.Open()
+            try { $runtimeStream.CopyTo($entryStream) }
+            finally { $entryStream.Dispose() }
             foreach ($rel in $files) {
                 $entry = $zip.CreateEntry("ACR-Quick-Drive/$rel", 'Optimal')
                 $entry.LastWriteTime = $stamp
@@ -66,6 +82,7 @@ try {
     [IO.File]::WriteAllText($output + '.sha256', "$hash  $name`n", [Text.Encoding]::ASCII)
     Write-Output "$hash  $output"
 } finally {
+    $runtimeStream.Dispose()
     if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
     if ([IO.File]::Exists($launcher)) { [IO.File]::Delete($launcher) }
 }

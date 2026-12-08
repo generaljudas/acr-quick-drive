@@ -6,6 +6,8 @@
 
 **AssettoLauncher** documented the Free Practice selection in the local player save. Quick Drive uses the player’s saved selection as a picker default. [Format research and license](https://github.com/Zelbrad/AssettoLauncher/tree/f67433e8e2df4ce6f4ce9905fbc43cadefcda4ca)
 
-The packaged **Contour stage-management service** includes the pinned Contour native reader/writer engine, Python, Node, NumPy, SciPy and Pillow dependencies. Their licenses/notices and engine provenance travel inside `providers/contour`, including the runtime license files and `docs/licensing.md`. It is a separate versioned artifact verified during packaging. The UE4SS game runtime is supplied separately.
+The original **UE4SS** ZIP is bundled under `runtime/ue4ss` with its MIT license at `ue4ss/LICENSE` inside the ZIP. Quick Drive installs only its required runtime files and its own session adapter.
+
+The packaged **Contour stage-management service** includes the pinned Contour native reader/writer engine, Python, Node, NumPy, SciPy and Pillow dependencies. Their licenses/notices and engine provenance travel inside `providers/contour`, including the runtime license files and `docs/licensing.md`. It is a separate versioned artifact verified during packaging.
 
 Assetto Corsa Rally, its tracks and cars belong to their respective rights holders. Quick Drive is an independent, unofficial launcher. Stage and car identifiers in its catalog select installed content. Game art, sounds, cooked tracks and saves are not included in the launcher package.

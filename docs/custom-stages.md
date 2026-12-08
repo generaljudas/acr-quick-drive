@@ -8,7 +8,7 @@ An existing stage-creation project can provide a private catalog beside its brid
 
 Stage authors can provide a small JSON descriptor with their mod. Install the stage through its own installer, then place the descriptor in `%LOCALAPPDATA%\CreatorRallyQuickDrive\catalogs\`. Reopen Quick Drive. The descriptor registers the picker entry against an installed menu package. The game still validates the variant before starting Free Practice.
 
-Quick Drive v0.1.1 also checks `releases/ajo-quickdrive.json` in the local Stage Workshop folder when that descriptor is available. Open **Stage Workshop...** to select the folder if the two projects were extracted separately. With v0.1.0, copy the same descriptor to the catalogs directory above.
+Quick Drive also checks `releases/ajo-quickdrive.json` in a recognized local Stage Workshop folder. If Quick Drive cannot find the separately extracted Workshop folder, copy that descriptor to the catalogs directory above and reopen Quick Drive.
 
 For example, this template describes a fictitious stage. Replace the example IDs with the actual variant row and world object name. Use the file name and SHA-256 of the installed menu provider's `.utoc` file. PowerShell's `Get-FileHash -LiteralPath <path> -Algorithm SHA256` prints the digest.
 

@@ -23,6 +23,8 @@ function Write-QDJson($Value) { $Value | ConvertTo-Json -Depth 6 -Compress }
 
 try {
     if ($Action -eq 'UI') {
+        . (Join-Path $PSScriptRoot 'RuntimeArchive.ps1')
+        . (Join-Path $PSScriptRoot 'SetupWindow.ps1')
         . (Join-Path $PSScriptRoot 'Window.ps1')
         . (Join-Path $PSScriptRoot 'StagesWindow.ps1')
         . (Join-Path $PSScriptRoot 'RecoveryWindow.ps1')

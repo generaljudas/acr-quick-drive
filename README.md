@@ -2,15 +2,17 @@
 
 **Pick a track and car, press Start Session, and arrive at the service park.** Quick Drive is an independent Windows launcher for owners of Assetto Corsa Rally. It makes repeated track testing easier by handling local session setup and skipping startup logos by default.
 
-**Status: early preview, v0.1.3 source.** The launcher has a Windows ZIP build and a driver-confirmed Ajo/Xsara session. Broader game-build and clean-PC testing is still needed. Supported ACR Steam build: **26756580**.
+**Status: early preview, v0.1.6 source.** The launcher has a Windows ZIP build and a driver-confirmed Ajo/Xsara session. Broader game-build and clean-PC testing is still needed. Supported ACR Steam build: **26756580**.
 
 ## Get started
 
 1. Close ACR and open **Quick Drive.exe** from the extracted launcher ZIP. From source, [build the desktop launcher](docs/development.md).
-2. On first use, follow **Set up launcher…** to install the separately supplied, pinned runtime and adapter. Review the listed changes before approving.
+2. If Quick Drive cannot find ACR, click **Locate ACR…** and select its Steam game folder. On first use, choose **Set up launcher…**. Quick Drive checks the included add-on, then shows the files it will add. Choose **Install add-on** to finish.
 3. Choose a track, car and **Hot Lap** or **Free Roam**, then press **Start Session**.
 
-At the service park, start driving through ACR's own controls. Normal engine initialization and stage loading still happen. [Full setup, runtime download and removal](docs/getting-started.md)
+At the service park, start driving through ACR's own controls. Normal engine initialization and stage loading still happen. [Full setup and removal guide](docs/getting-started.md)
+
+UE4SS is a third-party add-on that lets Quick Drive pass your stage and car choices to ACR. The release ZIP includes the verified copy, so the one-time setup can run offline. [Add-on source and license](THIRD-PARTY.md)
 
 ## What it does
 
@@ -27,7 +29,7 @@ Contour creates and paints tracks; Quick Drive launches installed tracks. They a
 
 Windows Steam edition only. Multiplayer, ranked/online Time Attack and leaderboard submission are outside this preview. **Time-of-day selection is planned, not implemented.** Free Roam has fixture coverage and still needs a driver-confirmed coverage run. Existing adapters or unsupported game builds can block setup.
 
-The launcher ZIP includes a versioned Contour stage-management service and its runtimes. It contains no cooked game tracks; stock resources come from the owner's ACR installation. The separately supplied UE4SS runtime is still required for launcher setup. Source-code licensing is being finalized before a public open-source release; existing dependency notices remain in force.
+The launcher ZIP includes the pinned UE4SS add-on and a versioned Contour stage-management service with its runtimes. Stock resources come from the owner's ACR installation. Source-code licensing is being finalized before a public open-source release; existing dependency notices remain in force.
 
 ## How it works
 

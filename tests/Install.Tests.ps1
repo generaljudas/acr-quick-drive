@@ -2,6 +2,7 @@
 param([Parameter(Mandatory)][string]$RuntimeZip, [string]$WorkDirectory=[IO.Path]::GetTempPath())
 $ErrorActionPreference = 'Stop'
 . (Join-Path (Split-Path $PSScriptRoot -Parent) 'app\Install.ps1')
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'app\RuntimeArchive.ps1')
 $parentPath = (Get-Item -LiteralPath $WorkDirectory -ErrorAction Stop).FullName
 $fixture = Join-Path $parentPath ('quickdrive-test-'+[Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($fixture)
@@ -22,8 +23,22 @@ function Fails([scriptblock]$Action,[string]$Message) {
     throw "Expected error matching $Message"
 }
 try {
+    $bundled = Join-Path $fixture $script:QuickDriveBundlePath
+    $cachedArchive = Get-QdRuntimeCachePath
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($bundled))
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($cachedArchive))
+    [IO.File]::Copy($RuntimeZip,$bundled)
+    [IO.File]::Copy($RuntimeZip,$cachedArchive)
+    Check ((Find-QdRuntimeArchive $fixture) -eq $bundled) 'Setup did not prefer the bundled archive'
+    [IO.File]::WriteAllBytes($bundled,[byte[]](1,2,3))
+    Check ((Find-QdRuntimeArchive $fixture) -eq $cachedArchive) 'Setup did not fall back from a damaged bundle'
+    [IO.File]::WriteAllBytes($cachedArchive,[byte[]](4,5,6))
+    Check (!(Find-QdRuntimeArchive $fixture)) 'Setup used a damaged archive'
+    [IO.File]::Copy($RuntimeZip,$bundled,$true)
+    $RuntimeZip = Find-QdRuntimeArchive $fixture
     $bin = (Find-QuickDriveGame).Win64
     [void][IO.Directory]::CreateDirectory($bin)
+    Check (Get-QuickDriveInstallation).CanSetup 'Fresh game should offer setup'
     $loader = Join-Path $bin 'dwmapi.dll'
     $outside = Join-Path $fixture 'unrelated.txt'
     [IO.File]::WriteAllText($outside,'keep this')
@@ -68,13 +83,14 @@ try {
     [IO.File]::WriteAllText("$loader.$($r.Transaction).partial",'partial')
     $other = Join-Path $bin 'ue4ss\Mods\other-user-file.txt'
     [IO.File]::WriteAllText($other,'keep')
-    Check (!(Get-QuickDriveInstallation).Ready) 'Incomplete setup allowed launch'
+    $interrupted = Get-QuickDriveInstallation
+    Check (!$interrupted.Ready -and !$interrupted.CanSetup -and $interrupted.Detail -match 'Remove adapter') 'Interrupted install should offer recovery'
     $removal = Get-QuickDriveRemovalPlan
     Uninstall-QuickDrive -Approval $removal.Id
     Check ([IO.File]::Exists($other)) 'Removal affected another mod'
     Check (![IO.File]::Exists("$loader.$($r.Transaction).partial")) 'Interrupted staging file remained'
     Check ([IO.File]::ReadAllText($outside) -ceq 'keep this') 'Unrelated file was touched'
-    'Passed installer rehearsal, rollback, interrupted setup, build change and ownership checks.'
+    'Passed bundled archive verification and fallback, installer rehearsal, rollback, interrupted setup, build change and ownership checks.'
 } finally {
     $full = [IO.Path]::GetFullPath($fixture)
     if ([IO.Path]::GetDirectoryName($full) -ne $parentPath.TrimEnd('\') -or

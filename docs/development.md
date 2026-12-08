@@ -7,6 +7,7 @@ Use Windows PowerShell 5.1 for the supported UI and installer. To open Quick Dri
 From the repository root, run fixture checks without starting Steam or writing to a real game:
 
 ```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Game.Tests.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Catalog.Tests.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Test-Session.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Stages.Tests.ps1
@@ -23,10 +24,10 @@ The Lua scenarios under `tests/` use the mock game API. Record runtime/version a
 Build the portable source-based launcher ZIP:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build/Package.ps1 -StageServicePath '<verified Contour stage-service artifact>'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build/Package.ps1 -StageServicePath '<verified Contour stage-service artifact>' -RuntimeZip '<pinned UE4SS archive>'
 ```
 
-The builder compiles the desktop executable, includes an explicit file allowlist and writes the ZIP and SHA-256 file to ignored `dist/`. It verifies and bundles the service manifest and its complete dependency/notice tree under `providers/contour`. The UE4SS game runtime remains separate. Version 0.1.2 adds the Installed stages manager and guarded Contour LiDAR uninstall. Independent clean-PC and in-game post-removal checks remain release gates.
+The builder compiles the desktop executable, includes an explicit file allowlist and writes the ZIP and SHA-256 file to ignored `dist/`. It verifies and bundles the service manifest and its complete dependency/notice tree under `providers/contour`. It also hashes the original UE4SS archive before copying it into `runtime/ue4ss` with its license intact. Setup verifies the bundled archive again, and can also use a verified local ZIP. Independent clean-PC and in-game post-removal checks remain release gates.
 
 The source launcher can also discover `%LOCALAPPDATA%/CreatorRallyQuickDrive/providers/contour.json` (`acr-stage-manager-location/1`, absolute `root`, pinned `manifest_sha256`). Contour's `build/PackageStageManager.py --base <verified preview> --output <new dist artifact> --register-local` creates this versioned artifact and pointer. It is a process/JSON integration, never a runtime source import from another checkout. The complete ZIP uses its bundled service instead. Quick Drive verifies service file hashes before each call, clears development environment overrides and passes the selected game root.
 

@@ -1,7 +1,6 @@
-# Local setup for the exact UE4SS revision used by this launcher. No download code.
+# Local setup for the exact UE4SS revision used by this launcher.
 . (Join-Path $PSScriptRoot 'Game.ps1')
 $script:QuickDriveMod = Join-Path (Split-Path $PSScriptRoot -Parent) 'mod\CreatorRallySession\Scripts\main.lua'
-$script:QuickDriveBuild = '26756580'
 $script:QuickDriveZipHash = '899b6dbe84539c0b19d5ef08eb3a6e99e2195ebc0706baf24fe5799e3a6888f8'
 $script:QuickDriveRuntime = [ordered]@{
     'ue4ss/LICENSE' = '99e1d8f8b7cb68e8b2313380ae3b0c8115e39dfbc443fcf21fd67ab74ce1d57e'
@@ -22,17 +21,6 @@ function Get-QdHash([byte[]]$Bytes) {
 
 function Get-QdFileHash([string]$Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
-}
-
-function Assert-QdPlainPath([string]$Path) {
-    $full = [IO.Path]::GetFullPath($Path)
-    if ($full -notmatch '^[A-Za-z]:\\' -or $full.Substring(2).Contains(':')) { throw "Expected a local drive path: $Path" }
-    for ($here = $full; $here; $here = [IO.Path]::GetDirectoryName($here)) {
-        $item = Get-Item -LiteralPath $here -Force -ErrorAction SilentlyContinue
-        if ($null -ne $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "Refusing a redirected installation path: $here"
-        }
-    }
 }
 
 function Get-QdReceiptPath { return (Join-Path (Get-QuickDriveDataPath) 'installation.json') }
@@ -95,7 +83,7 @@ function Test-QdFiles($Game, $Files) {
 
 function Get-QuickDriveInstallation {
     $ErrorActionPreference = 'Stop'
-    $s = [ordered]@{ Ready=$false; Owned=$false; Installed=$false; Conflict=$false; Detail=''
+    $s = [ordered]@{ Ready=$false; CanSetup=$false; Owned=$false; Installed=$false; Conflict=$false; Detail=''
         Bridge=(Get-QdBridge); Build=''; GameDirectory=''; Win64=''; Paks='' }
     try {
         $g = Find-QuickDriveGame
@@ -104,17 +92,18 @@ function Get-QuickDriveInstallation {
         $s.Owned=($null -ne $r); $s.Installed=$s.Owned
         if ($g.Build -cne $script:QuickDriveBuild) { throw "Unsupported ACR build $($g.Build). This release supports $script:QuickDriveBuild." }
         if ($s.Owned) {
-            if ($r.State -ne 'installed') { throw 'Setup was interrupted. Use Remove installation, then set up again.' }
-            if (!(Test-QdFiles $g (Get-QdManifest $s.Bridge))) { throw 'Installed launcher files differ from this release. Check the files before repair.' }
+            if ($r.State -ne 'installed') { throw 'Setup was interrupted. Close ACR, then use Remove adapter to clean up. After that, choose Set up launcher again.' }
+            if (!(Test-QdFiles $g (Get-QdManifest $s.Bridge))) { throw 'The Quick Drive add-on is incomplete or has changed. Close ACR and choose Remove adapter to review what can be cleaned up, then set up again.' }
         } else {
             if (!(Test-Path -LiteralPath (Join-Path $g.Win64 'ue4ss')) -and !(Test-Path -LiteralPath (Join-Path $g.Win64 'dwmapi.dll'))) {
-                $s.Detail='Set up the local session adapter first.'
+                $s.CanSetup=$true
+                $s.Detail='Choose Set up launcher to install the included add-on. Keep ACR closed during setup.'
                 return [pscustomobject]$s
             }
             $s.Conflict = $true
             $pointer = Join-Path $g.Win64 ($script:QuickDriveScripts+'bridge-path.txt')
             Assert-QdPlainPath $pointer
-            if (![IO.File]::Exists($pointer) -or (Get-Item -LiteralPath $pointer).Length -gt 512) { throw 'An existing runtime or mod owns the game directory. Setup will leave it in place.' }
+            if (![IO.File]::Exists($pointer) -or (Get-Item -LiteralPath $pointer).Length -gt 512) { throw 'Another add-on is already installed in ACR. Check its setup or removal instructions before setting up Quick Drive.' }
             $bridge = [IO.File]::ReadAllText($pointer)
             if ($bridge -notmatch '^[A-Za-z]:\\[^\x00-\x1f]*\\\.local\\quickdrive\\bridge$' -or
                 [IO.Path]::GetFullPath($bridge) -ne $bridge -or ![IO.Directory]::Exists($bridge)) { throw 'An existing runtime has a different owner or bridge directory.' }
