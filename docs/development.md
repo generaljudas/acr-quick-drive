@@ -18,15 +18,15 @@ The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receip
 Run each command from the repository root. PowerShell fixtures create disposable game and profile data. The Lua tests exercise the adapter against a mock game.
 
 ```powershell
-powershell.exe -NoProfile -File .\tests\Game.Tests.ps1
-powershell.exe -NoProfile -File .\tests\Catalog.Tests.ps1
-powershell.exe -NoProfile -File .\tests\Test-Session.ps1
-powershell.exe -NoProfile -File .\tests\Stages.Tests.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Game.Tests.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Catalog.Tests.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Test-Session.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Stages.Tests.ps1
 lua tests/Session.lua
 lua tests/Logos.lua
 ```
 
-The Lua scenarios require Lua 5.3 or newer. The installer fixture also needs the original UE4SS ZIP. Download the archive at the pinned revision, then verify its hash. The following commands use the release installer’s pin.
+The Lua scenarios require Lua 5.3 or newer. The installer fixture also needs the original UE4SS ZIP. Download the archive at the pinned revision, then verify its hash. The following commands use the release installer’s pin. Run this block in Windows PowerShell 5.1. If the default policy restricts local scripts, open a session with `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned` for these commands.
 
 ```powershell
 . .\app\Install.ps1
@@ -34,7 +34,7 @@ The Lua scenarios require Lua 5.3 or newer. The installer fixture also needs the
 $runtime = Join-Path $env:TEMP $QuickDriveZipName
 Invoke-WebRequest -UseBasicParsing -Uri $QuickDriveZipUri -OutFile $runtime
 if ((Get-FileHash -LiteralPath $runtime).Hash -ine $QuickDriveZipHash) { throw 'UE4SS checksum mismatch' }
-powershell.exe -NoProfile -File .\tests\Install.Tests.ps1 -RuntimeZip $runtime
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Install.Tests.ps1 -RuntimeZip $runtime
 ```
 
 ## Build and verify the public ZIP
@@ -42,13 +42,13 @@ powershell.exe -NoProfile -File .\tests\Install.Tests.ps1 -RuntimeZip $runtime
 Use a clean checkout of the intended tag and the verified runtime from the previous step.
 
 ```powershell
-powershell.exe -NoProfile -File .\build\Package.ps1 -RuntimeZip $runtime
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\Package.ps1 -RuntimeZip $runtime
 python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.1.7-windows.zip
 ```
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.
 
-On Windows, extract the finished ZIP and run `powershell.exe -NoProfile -File .\app\QuickDrive.ps1 -CheckForm` inside its application folder to construct the window and report its state as JSON. On a PC without ACR, expect **Locate ACR...**. On a supported installation, `-Action Catalog` and `-Action Preview` exercise discovery and selection without launching Steam. A full driver test starts with the downloaded ZIP and ends at the selected service park.
+On Windows, extract the finished ZIP and run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -CheckForm` inside its application folder to construct the window and report its state as JSON. On a PC without ACR, expect **Locate ACR...**. On a supported installation, `-Action Catalog` and `-Action Preview` exercise discovery and selection without launching Steam. A full driver test starts with the downloaded ZIP and ends at the selected service park.
 
 ## Optional Contour service
 
