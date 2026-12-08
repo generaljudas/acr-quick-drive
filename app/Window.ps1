@@ -34,13 +34,24 @@ function Show-QDWindow([switch]$CheckForm) {
         $Box.Items.Clear()
         foreach ($row in $Rows) {
             $name = $row.Name
-            if ($ShowRegion -and $row.Region) { $name = $row.Region + '  /  ' + $name }
+            if ($ShowRegion) {
+                if ($row.Region) { $name = $row.Region + '  /  ' + $name }
+                if ($row.LengthKm -ge 1) { $name += ('  -  {0:0.##} km' -f $row.LengthKm) }
+                elseif ($row.LengthKm -gt 0) { $name += ('  -  {0:0} m' -f ($row.LengthKm * 1000)) }
+            }
             $index = $Box.Items.Add($name)
             if ($row.Id -ceq $Selected) { $Box.SelectedIndex = $index }
         }
         if ($Box.SelectedIndex -eq -1 -and $Box.Items.Count) { $Box.SelectedIndex = 0 }
     }
     $stageBox = Add-QDPicker 'Stage' 18
+    $manage = New-Object Windows.Forms.LinkLabel
+    $manage.Text = 'Installed stages...'
+    $manage.Location = New-Object Drawing.Point(365,18)
+    $manage.Size = New-Object Drawing.Size(159,23)
+    $manage.TextAlign = 'MiddleRight'
+    $form.Controls.Add($manage)
+    $manage.BringToFront()
     $carBox = Add-QDPicker 'Car' 82
     $modeBox = Add-QDPicker 'Local session' 146
     [void]$modeBox.Items.Add('Hot Lap (timed Free Practice)')
@@ -52,12 +63,6 @@ function Show-QDWindow([switch]$CheckForm) {
     $logos.Text = 'Skip startup logos'
     $logos.Checked = $true
     $form.Controls.Add($logos)
-    $workshop = New-Object Windows.Forms.LinkLabel
-    $workshop.Text = 'Stage Workshop...'
-    $workshop.Location = New-Object Drawing.Point(359,218)
-    $workshop.Size = New-Object Drawing.Size(165,24)
-    $workshop.TextAlign = 'MiddleRight'
-    $form.Controls.Add($workshop)
     $start = New-Object Windows.Forms.Button
     $start.Text = 'Start Session'
     $start.Location = New-Object Drawing.Point(24,254)
@@ -84,6 +89,7 @@ function Show-QDWindow([switch]$CheckForm) {
 
     $refresh = {
         $ui.Install = Get-QuickDriveInstallation
+        $manage.Enabled = [bool]$ui.Install.GameDirectory
         $ui.Stages = @()
         $ui.Cars = @()
         $start.Enabled = $false
@@ -135,29 +141,15 @@ function Show-QDWindow([switch]$CheckForm) {
             $mode = if ($modeBox.SelectedIndex -eq 0) {'hotlap'} else {'freedrive'}
             $ui.Run = Start-QDLaunch $ui.Stages[$stageBox.SelectedIndex].Id $ui.Cars[$carBox.SelectedIndex].Id $mode $logos.Checked
             $start.Enabled = $false
-            foreach ($box in @($stageBox,$carBox,$modeBox,$logos,$remove,$workshop)) { $box.Enabled = $false }
+            foreach ($box in @($stageBox,$carBox,$modeBox,$logos,$remove,$manage)) { $box.Enabled = $false }
             $cancel.Visible = $true
             $status.Text = 'Starting ACR through Steam...'
             $timer.Start()
         } catch { $status.Text = $_.Exception.Message }
     })
-    $workshop.Add_LinkClicked({
+    $manage.Add_LinkClicked({
         try {
-            $dataPath = Join-Path $env:LOCALAPPDATA 'CreatorRallyQuickDrive'
-            $root = Find-QDWorkshop -DataPath $dataPath
-            if (!$root) {
-                $dialog = New-Object Windows.Forms.FolderBrowserDialog
-                $dialog.Description = 'Select the extracted Stage Workshop folder that contains Workshop.ps1.'
-                $dialog.ShowNewFolderButton = $false
-                try {
-                    if ($dialog.ShowDialog($form) -ne 'OK') { return }
-                    $root = $dialog.SelectedPath
-                } finally { $dialog.Dispose() }
-                if (!(Test-QDWorkshopRoot $root)) { throw 'This folder does not contain Stage Workshop.' }
-                [void][IO.Directory]::CreateDirectory($dataPath)
-                [IO.File]::WriteAllText((Join-Path $dataPath 'workshop-location.txt'),$root)
-            }
-            & (Join-Path $root 'launcher/StageWorkshop.ps1') -Game $ui.Install.GameDirectory -Owner $form
+            Show-QDStagesWindow -Owner $form -Installation $ui.Install
             & $refresh
         } catch { $status.Text = $_.Exception.Message }
     })
@@ -187,7 +179,7 @@ function Show-QDWindow([switch]$CheckForm) {
                 Close-QDLaunch $ui.Run
                 $ui.Run = $null
                 $cancel.Visible = $false
-                foreach ($box in @($stageBox,$carBox,$modeBox,$logos,$start,$remove,$workshop)) { $box.Enabled = $true }
+                foreach ($box in @($stageBox,$carBox,$modeBox,$logos,$start,$remove,$manage)) { $box.Enabled = $true }
             }
         } catch { $status.Text = $_.Exception.Message }
     })
@@ -197,7 +189,7 @@ function Show-QDWindow([switch]$CheckForm) {
             [void]$form.CreateControl()
             Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$modeBox.Text;
                 stages=$stageBox.Items.Count; cars=$carBox.Items.Count; modes=@($modeBox.Items | ForEach-Object { [string]$_ });
-                button=$start.Text; enabled=$start.Enabled; skip_logos=$logos.Checked; detail=$status.Text; workshop=$workshop.Text}
+                button=$start.Text; enabled=$start.Enabled; skip_logos=$logos.Checked; detail=$status.Text}
         } else { [void]$form.ShowDialog() }
     } finally {
         $timer.Dispose()

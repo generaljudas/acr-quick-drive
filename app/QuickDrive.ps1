@@ -1,24 +1,31 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('UI','Catalog','Preview','Start','Status','Cancel')][string]$Action = 'UI',
+    [ValidateSet('UI','Catalog','Preview','Start','Status','Cancel','InstalledStages','UninstallPlan','Uninstall','RecoverUninstall')][string]$Action = 'UI',
     [string]$Stage,
     [string]$Car,
     [ValidateSet('hotlap','freedrive')][string]$Mode = 'hotlap',
     [switch]$KeepLogos,
     [string]$RequestId,
+    [string]$PlanId,
+    [string]$Approval,
     [switch]$CheckForm
 )
 $ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+if ($Action -ne 'UI' -or $CheckForm) {
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+}
 . (Join-Path $PSScriptRoot 'Install.ps1')
 . (Join-Path $PSScriptRoot 'Catalog.ps1')
 . (Join-Path $PSScriptRoot 'Session.ps1')
+. (Join-Path $PSScriptRoot 'Stages.ps1')
 
 function Write-QDJson($Value) { $Value | ConvertTo-Json -Depth 6 -Compress }
 
 try {
     if ($Action -eq 'UI') {
         . (Join-Path $PSScriptRoot 'Window.ps1')
+        . (Join-Path $PSScriptRoot 'StagesWindow.ps1')
+        . (Join-Path $PSScriptRoot 'RecoveryWindow.ps1')
         Show-QDWindow -CheckForm:$CheckForm
     } elseif ($Action -eq 'Start') {
         $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos)
@@ -37,6 +44,15 @@ try {
     } else {
         $install = Get-QuickDriveInstallation
         switch ($Action) {
+            'InstalledStages' {
+                if (!$install.GameDirectory) { throw $install.Detail }
+                Write-QDJson (Get-QuickDriveInstalledStages -GameRoot $install.GameDirectory -Build $install.Build -Bridge $install.Bridge)
+            }
+            { $_ -in 'UninstallPlan','Uninstall','RecoverUninstall' } {
+                if (!$install.GameDirectory) { throw $install.Detail }
+                $operation = @{UninstallPlan='plan';Uninstall='apply';RecoverUninstall='recover'}[$Action]
+                Write-QDJson (Invoke-QDStageService -Action $operation -Stage $Stage -PlanId $PlanId -Approval $Approval -GameRoot $install.GameDirectory)
+            }
             { $_ -in 'Catalog', 'Preview' } {
                 if (!$install.GameDirectory) { throw $install.Detail }
                 $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $install.Bridge
@@ -59,6 +75,7 @@ try {
         }
     }
 } catch {
+    if ($Action -eq 'UI' -and !$CheckForm) { throw }
     Write-QDJson @{state='error';detail=$_.Exception.Message}
     exit 1
 }

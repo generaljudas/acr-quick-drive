@@ -1,8 +1,9 @@
 # Offline selection catalog. The row IDs are interoperability keys for the audited
-# Steam build. Labels below are written for this picker. No cooked game data is used.
+# Steam build. Stock distances are audited from that build's TracksVariants table.
 . (Join-Path $PSScriptRoot 'Workshop.ps1')
 
 function Get-QuickDriveStockChoices {
+    $lengths = Read-QuickDriveCatalogFile (Join-Path $PSScriptRoot 'StockStageLengths.json')
     # Region, picker name, variant row prefix, world object, split prefix, split names.
     # The Welsh variant row prefixes really are spelled "Weles".
     $routes = @(
@@ -27,7 +28,8 @@ function Get-QuickDriveStockChoices {
             foreach ($direction in 'Forward', 'Reverse') {
                 $id = $route[2] + $section + $direction
                 if ($id -ceq 'SwedenS3FredriksbergCut1Reverse') { $id = 'SwedenS3FredriksbergCu1Reverse' }
-                $stages.Add([pscustomobject]@{ Id=$id; Name="$name ($direction)"; World=$route[3]; Region=$route[0] })
+                $length = $lengths.PSObject.Properties[$id].Value
+                $stages.Add([pscustomobject]@{ Id=$id; Name="$name ($direction)"; World=$route[3]; Region=$route[0]; LengthKm=$length })
             }
         }
     }
@@ -79,10 +81,15 @@ function Test-QuickDriveMenuFingerprint ($Signature, [string]$Build, $InstalledT
     return $true
 }
 
-function Add-QuickDriveCatalogStage ($Stages, $Id, $Name, $World, $Region) {
+function Add-QuickDriveCatalogStage ($Stages, $Id, $Name, $World, $Region, $LengthKm) {
     if (!(Test-QuickDriveCatalogId $Id) -or !(Test-QuickDriveCatalogId $World) -or
         !(Test-QuickDriveCatalogName $Name) -or !(Test-QuickDriveCatalogName $Region) -or $Stages.ContainsKey($Id)) { return }
-    $Stages[$Id] = [pscustomobject]@{ Id=$Id; Name=$Name; World=$World; Region=$Region }
+    $length = $null
+    if ($LengthKm -is [ValueType] -and $LengthKm -isnot [bool]) {
+        $value = [double]$LengthKm
+        if (![double]::IsNaN($value) -and ![double]::IsInfinity($value) -and $value -gt 0 -and $value -le 1000) { $length = $value }
+    }
+    $Stages[$Id] = [pscustomobject]@{ Id=$Id; Name=$Name; World=$World; Region=$Region; LengthKm=$length }
 }
 
 function Get-QuickDriveSavedChoice ($Stages, $Cars, [string]$SavePath) {
@@ -145,11 +152,18 @@ function Get-QuickDriveCatalog {
                 $wrapper = Read-QuickDriveCatalogFile $cached
                 if ($wrapper.catalog.build -ceq $Build -and (Test-QuickDriveMenuFingerprint $wrapper.signature $Build $tocs)) {
                     foreach ($p in $wrapper.catalog.stages.PSObject.Properties) {
-                        Add-QuickDriveCatalogStage $stages $p.Name $p.Value.label $p.Value.world $p.Value.region
+                        Add-QuickDriveCatalogStage $stages $p.Name $p.Value.label $p.Value.world $p.Value.region $(if ($p.Value.PSObject.Properties['length_km']) { $p.Value.length_km } else { $null })
                     }
                 }
             } catch { Write-Verbose "Skipped private catalog: $($_.Exception.Message)" }
         }
+    }
+    # Legacy descriptors can use distances audited from the exact same provider.
+    $legacyLengths = $null
+    $legacyPath = Join-Path $DataPath 'stage-lengths.json'
+    if ([IO.File]::Exists($legacyPath)) {
+        try { $legacyLengths = Read-QuickDriveCatalogFile $legacyPath }
+        catch { Write-Verbose "Skipped distance audit: $($_.Exception.Message)" }
     }
     $descriptors = Join-Path $DataPath 'catalogs'
     $specs = @(Get-ChildItem -LiteralPath $descriptors -File -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name)
@@ -166,8 +180,11 @@ function Get-QuickDriveCatalog {
             $provider = $tocs[$d.provider]
             if (![IO.File]::Exists([IO.Path]::ChangeExtension($provider.FullName,'.ucas')) -or
                 (Get-FileHash -LiteralPath $provider.FullName -Algorithm SHA256).Hash -ne $d.sha256) { continue }
+            $audited = if ($legacyLengths -and $legacyLengths.PSObject.Properties[$d.sha256]) { $legacyLengths.PSObject.Properties[$d.sha256].Value }
             foreach ($row in @($d.stages)) {
-                Add-QuickDriveCatalogStage $stages $row.id $row.name $row.world $row.region
+                $length = if ($row.PSObject.Properties['length_km']) { $row.length_km }
+                          elseif ($audited -and (Test-QuickDriveCatalogId $row.id) -and $audited.PSObject.Properties[$row.id]) { $audited.PSObject.Properties[$row.id].Value }
+                Add-QuickDriveCatalogStage $stages $row.id $row.name $row.world $row.region $length
             }
         } catch { Write-Verbose "Skipped mod descriptor $($spec.Name): $($_.Exception.Message)" }
     }

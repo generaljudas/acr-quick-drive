@@ -16,6 +16,8 @@ try {
     $argsForCatalog = @{GameRoot=$temp.FullName; Build='26756580'; DataPath=$user; SavePath=$save}
     $stock = Get-QuickDriveCatalog @argsForCatalog
     Assert-QuickDriveTest ($stock.Stages.Count -eq 60 -and $stock.Cars.Count -eq 20) 'Stock catalog size changed.'
+    Assert-QuickDriveTest (@($stock.Stages | Where-Object { $_.LengthKm -le 0 }).Count -eq 0) 'A stock variant has no positive distance.'
+    Assert-QuickDriveTest (($stock.Stages | Where-Object Id -ceq 'AlsaceS2MunsterShort1Reverse').LengthKm -eq 6.8) 'Wrong reverse cut distance.'
     Assert-QuickDriveTest ($stock.Cars.Id -ccontains 'CitroenXsaraWRC') 'Missing stock car.'
     Assert-QuickDriveTest ($stock.Stages.Id -ccontains 'SwedenS3FredriksbergCu1Reverse') 'Missing exact reverse variant ID.'
     Assert-QuickDriveTest (($stock.Stages | Where-Object Id -ceq 'WelesS4HafrenSouthFullForward').World -ceq 'WalesS4HafrenSouth') 'Incorrect Welsh world ID.'
@@ -26,7 +28,7 @@ try {
     $descriptor = @{
         schema=1; build='26756580'; provider=[IO.Path]::GetFileName($toc); sha256=(Get-FileHash $toc).Hash
         stages=@(
-            @{id='TestRouteFullForward'; name='Test route'; region='Test'; world='TestRoute'}
+            @{id='TestRouteFullForward'; name='Test route'; region='Test'; world='TestRoute'; length_km=6.25}
             @{id='Invalid/Row'; name='Malformed'; region='Test'; world='TestRoute'}
             @{id='WelesS4HafrenSouthFullForward'; name='Duplicate'; region='Test'; world='WrongWorld'}
         )
@@ -51,8 +53,19 @@ try {
     } finally { $writer.Dispose(); $stream.Dispose() }
     $custom = Get-QuickDriveCatalog @argsForCatalog
     Assert-QuickDriveTest ($custom.Stages.Count -eq 61 -and $custom.Cars.Count -eq 20) 'The catalog accepted invalid or duplicate entries.'
+    Assert-QuickDriveTest (($custom.Stages | Where-Object Id -ceq 'TestRouteFullForward').LengthKm -eq 6.25) 'Descriptor distance missing.'
+    $invalidRows = @{}; Add-QuickDriveCatalogStage $invalidRows 'InvalidLength' 'Invalid length' 'TestRoute' 'Test' -1
+    Assert-QuickDriveTest ($null -eq $invalidRows.InvalidLength.LengthKm) 'Invalid distance accepted.'
     Assert-QuickDriveTest ($custom.Saved.Stage -ceq 'TestRouteFullForward' -and $custom.Saved.Car -ceq 'CitroenXsaraWRC') 'The saved selection was not recognized.'
     Assert-QuickDriveTest (($custom.Stages | Where-Object Id -ceq 'WelesS4HafrenSouthFullForward').World -ceq 'WalesS4HafrenSouth') 'A descriptor replaced a stock row.'
+
+    $descriptor.stages[0].Remove('length_km')
+    [IO.File]::WriteAllText($spec, ($descriptor | ConvertTo-Json -Depth 4))
+    $audit = @{}
+    $audit[$descriptor.sha256.ToLowerInvariant()] = @{TestRouteFullForward=6.31}
+    [IO.File]::WriteAllText((Join-Path $user 'stage-lengths.json'), ($audit | ConvertTo-Json -Depth 4))
+    $legacy = Get-QuickDriveCatalog @argsForCatalog
+    Assert-QuickDriveTest (($legacy.Stages | Where-Object Id -ceq 'TestRouteFullForward').LengthKm -eq 6.31) 'Legacy descriptor did not use the matching provider distance.'
 
     $workshop = Join-Path $temp.FullName 'portable-workshop'
     $bundledLauncher = [IO.Directory]::CreateDirectory((Join-Path $workshop 'quick-drive'))

@@ -16,6 +16,8 @@ The immediate goal is a reliable download-and-launch experience for ACR owners. 
 - [ ] Refresh verified installed-stage descriptors after a Contour installation.
 - [ ] Add an explicit drive-this-track handoff, with useful behavior if either app is absent.
 - [ ] Show installed track versions, compatibility and dependency health.
+- [x] Add Installed stages with confirmed, hash-verified removal for managed Contour LiDAR stages, preserving authoring work and other menu entries. Expose workspace discovery, completed restore, interrupted recovery, copy folders and backup deletion in the launcher UI.
+- [ ] Verify uninstall/restore on an independent Windows installation and in ACR after user-approved changes; expand recovery across later unrelated content changes and optional backup retention policies.
 - [ ] Add saved session presets and reversible content update/removal with shared metadata protected.
 
 ## Later community features

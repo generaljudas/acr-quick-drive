@@ -1,28 +1,42 @@
 # Build using Windows PowerShell 5.1 or PowerShell 7. Distribute only these files.
-param([string]$OutputDirectory)
+param([string]$OutputDirectory,[string]$StageServicePath)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 Add-Type -AssemblyName System.IO.Compression
-$version = '0.1.1'
+$version = '0.1.3'
 $name = "ACR-Quick-Drive-v$version-windows.zip"
 $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
+$launcher = $temporary + '.exe'
 $files = @(
-    'Quick Drive.cmd', 'README.md', 'THIRD-PARTY.md', 'app/Catalog.ps1',
+    'README.md', 'THIRD-PARTY.md', 'app/Catalog.ps1', 'app/StockStageLengths.json',
     'app/Game.ps1', 'app/Install.ps1', 'app/QuickDrive.ps1', 'app/Session.ps1', 'app/Window.ps1',
-    'app/Workshop.ps1', 'docs/custom-stages.md', 'docs/getting-started.md',
+    'app/Workshop.ps1', 'app/Stages.ps1', 'app/StagesWindow.ps1', 'app/RecoveryWindow.ps1', 'docs/custom-stages.md', 'docs/getting-started.md',
     'docs/development.md', 'docs/roadmap.md', 'docs/licensing.md', 'CONTRIBUTING.md',
     'mod/CreatorRallySession/Scripts/main.lua'
 )
 $stamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+. (Join-Path $root 'app/Catalog.ps1')
+. (Join-Path $root 'app/Stages.ps1')
+if ($StageServicePath) {
+    $service = Get-QDStageProvider -ServiceRoot $StageServicePath
+} else { $service = Get-QDStageProvider }
+$serviceManifest = [IO.File]::ReadAllText((Join-Path $service.Root 'SERVICE-MANIFEST.json')) | ConvertFrom-Json
 try {
+    & (Join-Path $PSScriptRoot 'BuildLauncher.ps1') -OutputPath $launcher
     $stream = [IO.File]::Open($temporary, 'CreateNew', 'Write', 'None')
     try {
         $zip = [IO.Compression.ZipArchive]::new($stream, 'Create', $true)
         try {
+            $entry = $zip.CreateEntry('ACR-Quick-Drive/Quick Drive.exe', 'Optimal')
+            $entry.LastWriteTime = $stamp
+            $entryStream = $entry.Open()
+            $launcherStream = [IO.File]::OpenRead($launcher)
+            try { $launcherStream.CopyTo($entryStream) }
+            finally { $launcherStream.Dispose(); $entryStream.Dispose() }
             foreach ($rel in $files) {
                 $entry = $zip.CreateEntry("ACR-Quick-Drive/$rel", 'Optimal')
                 $entry.LastWriteTime = $stamp
@@ -32,10 +46,16 @@ try {
                     $path = Join-Path $root $rel
                     $utf8 = [Text.UTF8Encoding]::new($false, $true)
                     $source = $utf8.GetString([IO.File]::ReadAllBytes($path)).Replace("`r`n", "`n")
-                    if ($rel.EndsWith('.cmd')) { $source = $source.Replace("`n", "`r`n") }
                     $bytes = $utf8.GetBytes($source)
                     $entryStream.Write($bytes, 0, $bytes.Length)
                 } finally { $entryStream.Dispose() }
+            }
+            foreach ($rel in @('SERVICE-MANIFEST.json') + @($serviceManifest.files.PSObject.Properties.Name)) {
+                $entry=$zip.CreateEntry("ACR-Quick-Drive/providers/contour/$rel", 'Optimal')
+                $entry.LastWriteTime=$stamp
+                $entryStream=$entry.Open()
+                $inputStream=[IO.File]::OpenRead((Join-Path $service.Root $rel))
+                try {$inputStream.CopyTo($entryStream)} finally {$inputStream.Dispose();$entryStream.Dispose()}
             }
         } finally { $zip.Dispose() }
     } finally { $stream.Dispose() }
@@ -47,4 +67,5 @@ try {
     Write-Output "$hash  $output"
 } finally {
     if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+    if ([IO.File]::Exists($launcher)) { [IO.File]::Delete($launcher) }
 }

@@ -30,3 +30,11 @@ For example, this template describes a fictitious stage. Replace the example IDs
 ```
 
 Quick Drive checks the provider under `acr\Content\Paks\~mods`, its companion `.ucas` and the matching digest. Updating the provider requires an updated descriptor. Descriptors can supply stage choices only. Session modes and eligible cars are defined by the launcher.
+
+## Managed removal
+
+Catalog descriptors select tracks; they do not grant file-deletion ownership. **Installed stages...** removes only supported Contour LiDAR installations verified by their workspace receipts and file hashes. Unknown custom stages remain protected. The versioned `contour-stage-management/1` service removes the selected private world/paint containers, rebuilds all four active menu tables without the selected registration, and updates matching launcher rows and ownership records. It keeps older table-only menu providers beneath the replacement so other catalog hashes remain valid. Source projects and drafts are never deletion targets.
+
+New Contour source installs register their receipts automatically. Older workspaces can be migrated explicitly with the packaged service's `register-workspace --workspace <folder>` command; it verifies existing receipts and hashes without changing game files. Quick Drive refreshes registered workspaces and the configured Contour workspace. Unregistered workspaces are not searched across arbitrary drives.
+
+Descriptors may optionally provide a numeric `length_km` on each stage row, representing its timed distance in kilometers. The picker shows the distance in kilometers, or meters for stages shorter than 1 km. Older descriptors remain supported and can be backfilled from a local audit of the exact menu provider.
