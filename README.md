@@ -1,3 +1,5 @@
+<img src="app/QuickDrive.png" alt="ACR Quick Drive icon" width="96" height="96">
+
 # ACR Quick Drive
 
 Choose a stage and a car on your desktop and start a local Free Practice session in Assetto Corsa Rally. Quick Drive opens ACR through Steam and confirms when your selection reaches the service park. You start driving with the game’s own controls.
