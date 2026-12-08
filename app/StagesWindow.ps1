@@ -1,6 +1,7 @@
 function Confirm-QDStageRemoval {
     param($Owner,$Plan,[ValidateSet('uninstall','restore','recover')][string]$Mode='uninstall')
     $confirm=New-Object Windows.Forms.Form
+    $confirm.Icon=$Owner.Icon
     $verb=if ($Mode -eq 'uninstall') {'Uninstall'} elseif ($Mode -eq 'recover') {'Recover'} else {'Restore'}
     $confirm.Text="$verb stage?"
     $confirm.ClientSize=New-Object Drawing.Size(680,490)
@@ -33,6 +34,7 @@ function Confirm-QDStageRemoval {
 function Show-QDStagesWindow {
     param($Owner,$Installation)
     $dialog=New-Object Windows.Forms.Form
+    $dialog.Icon=$Owner.Icon
     $dialog.Text='Installed stages | Quick Drive'
     $dialog.ClientSize=New-Object Drawing.Size(720,470)
     $dialog.StartPosition='CenterParent'

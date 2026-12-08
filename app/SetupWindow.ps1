@@ -1,5 +1,6 @@
 function Show-QDSetupWindow($Owner) {
     $dialog = New-Object Windows.Forms.Form
+    $dialog.Icon = $Owner.Icon
     $dialog.Text = 'Set up Quick Drive'
     $dialog.ClientSize = New-Object Drawing.Size(550,385)
     $dialog.AutoScaleMode = 'Dpi'

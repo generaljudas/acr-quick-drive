@@ -13,13 +13,36 @@ RUNTIME_SHA256 = "899b6dbe84539c0b19d5ef08eb3a6e99e2195ebc0706baf24fe5799e3a6888
 LICENSE_SHA256 = "99e1d8f8b7cb68e8b2313380ae3b0c8115e39dfbc443fcf21fd67ab74ce1d57e"
 
 
+def verify_icon(executable, icon):
+    reserved, kind, count = struct.unpack_from("<HHH", icon)
+    if (reserved, kind, count) != (0, 1, 9):
+        raise ValueError("Expected a nine-size Windows icon.")
+    sizes = []
+    for index in range(count):
+        width, height, colors, unused, planes, bits, length, offset = struct.unpack_from(
+            "<BBBBHHII", icon, 6 + 16 * index)
+        frame = icon[offset:offset + length]
+        if (width != height or planes != 1 or bits != 32
+                or len(frame) != length
+                or frame not in executable):
+            raise ValueError("The launcher is missing an original icon frame.")
+        if (width or 256) == 256:
+            if not frame.startswith(b"\x89PNG\r\n\x1a\n"):
+                raise ValueError("Expected a PNG frame for the 256-pixel icon.")
+        elif struct.unpack_from("<IiiHH", frame) != (40, width, height * 2, 1, 32):
+            raise ValueError("Expected a compatible 32-bit bitmap icon frame.")
+        sizes.append(width or 256)
+    if sizes != [16, 20, 24, 32, 40, 48, 64, 128, 256]:
+        raise ValueError("Unexpected launcher icon sizes.")
+
+
 def verify(path):
     sidecar = Path(str(path) + ".sha256")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     if sidecar.read_text(encoding="ascii").split() != [digest, path.name]:
         raise ValueError("The ZIP does not match its SHA-256 sidecar.")
 
-    files = {"LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/StockStageLengths.json",
+    files = {"LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/QuickDrive.ico", "app/StockStageLengths.json",
              "mod/CreatorRallySession/Scripts/main.lua"}
     for pattern in ("app/*.ps1", "docs/*.md"):
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
@@ -30,7 +53,10 @@ def verify(path):
             raise ValueError("Unexpected, missing or duplicated ZIP entries: "
                              + str(sorted(set(names) ^ expected)))
         for name in sorted(files):
-            if package.read(PREFIX + name) != (ROOT / name).read_bytes().replace(b"\r\n", b"\n"):
+            source = (ROOT / name).read_bytes()
+            if name != "app/QuickDrive.ico":
+                source = source.replace(b"\r\n", b"\n")
+            if package.read(PREFIX + name) != source:
                 raise ValueError(f"Packaged file differs from checkout: {name}")
         exe = package.read(PREFIX + "Quick Drive.exe")
         pe = struct.unpack_from("<I", exe, 0x3C)[0]
@@ -38,6 +64,7 @@ def verify(path):
                 or struct.unpack_from("<H", exe, pe + 4)[0] != 0x8664
                 or struct.unpack_from("<H", exe, pe + 24 + 68)[0] != 2):
             raise ValueError("Expected a Windows x64 GUI executable.")
+        verify_icon(exe, package.read(PREFIX + "app/QuickDrive.ico"))
         runtime = package.read(PREFIX + RUNTIME)
         if hashlib.sha256(runtime).hexdigest() != RUNTIME_SHA256:
             raise ValueError("Bundled UE4SS ZIP differs from the release pin.")

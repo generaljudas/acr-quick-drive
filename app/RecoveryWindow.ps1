@@ -1,6 +1,7 @@
 function Show-QDRecoveryWindow {
     param($Owner,$Installation)
     $form=New-Object Windows.Forms.Form
+    $form.Icon=$Owner.Icon
     $form.Text='Recovery copies | Quick Drive'
     $form.ClientSize=New-Object Drawing.Size(780,510)
     $form.StartPosition='CenterParent'; $form.FormBorderStyle='FixedDialog'; $form.MaximizeBox=$false

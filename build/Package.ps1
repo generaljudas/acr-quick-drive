@@ -6,13 +6,13 @@ if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 Add-Type -AssemblyName System.IO.Compression
-$version = '0.1.7'
+$version = '0.1.8'
 $name = "ACR-Quick-Drive-v$version-windows.zip"
 $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
 $launcher = $temporary + '.exe'
 $files = @(
-    'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/Catalog.ps1', 'app/StockStageLengths.json',
+    'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/QuickDrive.ico', 'app/Catalog.ps1', 'app/StockStageLengths.json',
     'app/Game.ps1', 'app/Install.ps1', 'app/RuntimeArchive.ps1', 'app/SetupWindow.ps1',
     'app/QuickDrive.ps1', 'app/Session.ps1', 'app/Window.ps1',
     'app/Workshop.ps1', 'app/Stages.ps1', 'app/StagesWindow.ps1', 'app/RecoveryWindow.ps1', 'docs/custom-stages.md', 'docs/getting-started.md',
@@ -64,8 +64,11 @@ try {
                     # Normalize Git checkout line endings while preserving any source UTF-8 BOM.
                     $path = Join-Path $root $rel
                     $utf8 = [Text.UTF8Encoding]::new($false, $true)
-                    $source = $utf8.GetString([IO.File]::ReadAllBytes($path)).Replace("`r`n", "`n")
-                    $bytes = $utf8.GetBytes($source)
+                    $bytes = [IO.File]::ReadAllBytes($path)
+                    if ($rel -ne 'app/QuickDrive.ico') {
+                        $source = $utf8.GetString($bytes).Replace("`r`n", "`n")
+                        $bytes = $utf8.GetBytes($source)
+                    }
                     $entryStream.Write($bytes, 0, $bytes.Length)
                 } finally { $entryStream.Dispose() }
             }

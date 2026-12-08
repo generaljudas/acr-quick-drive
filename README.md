@@ -2,7 +2,7 @@
 
 Choose a stage and a car on your desktop and start a local Free Practice session in Assetto Corsa Rally. Quick Drive opens ACR through Steam and confirms when your selection reaches the service park. You start driving with the game’s own controls.
 
-**[Download Quick Drive v0.1.7 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.1.7/ACR-Quick-Drive-v0.1.7-windows.zip)** · [Release notes and SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.1.7)
+**[Download Quick Drive v0.1.8 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.1.8/ACR-Quick-Drive-v0.1.8-windows.zip)** · [Release notes and SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.1.8)
 
 Requires **Windows x64**, Windows PowerShell 5.1 and a Steam copy of Assetto Corsa Rally on build **26756580**. This is a public preview. Each game update needs a compatibility check.
 

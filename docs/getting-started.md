@@ -2,11 +2,11 @@
 
 ## Install the Windows preview
 
-1. Download **ACR-Quick-Drive-v0.1.7-windows.zip** under **Assets** and the adjacent `.sha256` file to verify the download. The Windows ZIP contains the desktop executable, launcher scripts and pinned UE4SS add-on. GitHub’s **Source code** archives are for building the launcher yourself. [Quick Drive v0.1.7 release](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.1.7)
+1. Download **ACR-Quick-Drive-v0.1.8-windows.zip** under **Assets** and the adjacent `.sha256` file to verify the download. The Windows ZIP contains the desktop executable, launcher scripts and pinned UE4SS add-on. GitHub’s **Source code** archives are for building the launcher yourself. [Quick Drive v0.1.8 release](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.1.8)
 2. In PowerShell, run the command below from the download folder. Compare the full digest with the one on the release page or in the checksum file.
 
    ```powershell
-   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.1.7-windows.zip -Algorithm SHA256
+   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.1.8-windows.zip -Algorithm SHA256
    ```
 
 3. Close ACR, choose **Extract All** in Explorer, and open **Quick Drive.exe** inside the extracted folder. Keep `app`, `mod` and `runtime` with the executable.

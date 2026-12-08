@@ -11,6 +11,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\BuildLaunc
 & '.\Quick Drive.exe'
 ```
 
+The original Quick Drive icon is embedded in the desktop executable and used by its windows. Its source artwork is `app/QuickDrive.png`; `app/QuickDrive.ico` contains nine sizes from 16 to 256 pixels. After changing the artwork, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\CreateIcon.ps1` before building the launcher. The artwork was generated with built-in ImageGen using the [saved prompt](../build/QuickDriveIcon.prompt.txt).
+
 The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receipt live in `Game.ps1` and `Install.ps1`. `Catalog.ps1` resolves stock and custom selections. `Session.ps1` writes short-lived local requests and reads progress from the game adapter in `mod/CreatorRallySession/Scripts/main.lua`. The adapter checks the world, Free Practice configuration, time-upload setting and final selection before confirming arrival.
 
 ## Fixtures
@@ -43,7 +45,7 @@ Use a clean checkout of the intended tag and the verified runtime from the previ
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\Package.ps1 -RuntimeZip $runtime
-python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.1.7-windows.zip
+python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.1.8-windows.zip
 ```
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.

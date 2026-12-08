@@ -3,6 +3,8 @@ function Show-QDWindow([switch]$CheckForm) {
     Add-Type -AssemblyName System.Drawing
     [Windows.Forms.Application]::EnableVisualStyles()
     $form = New-Object Windows.Forms.Form
+    $icon = New-Object Drawing.Icon((Join-Path $PSScriptRoot 'QuickDrive.ico'))
+    $form.Icon = $icon
     $form.Text = 'Quick Drive | Assetto Corsa Rally'
     $form.AutoScaleMode = 'Dpi'
     $form.ClientSize = New-Object Drawing.Size(550,405)
@@ -197,5 +199,6 @@ function Show-QDWindow([switch]$CheckForm) {
         $timer.Dispose()
         if ($ui.Run) { Close-QDLaunch $ui.Run }
         $form.Dispose()
+        $icon.Dispose()
     }
 }
