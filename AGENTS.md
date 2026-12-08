@@ -6,4 +6,4 @@ Use synthetic Steam/game fixtures for tests. Discover installed builds at runtim
 
 Retain the existing local-mode, standalone-world and no-time-upload checks. Time-of-day support is pending implementation and in-game confirmation. Keep runtime pins/notices and the package allowlist in sync with changes. Do not commit runtime binaries, saves, user paths, credentials or installed game content.
 
-The source was extracted from the checkpoint recorded in SOURCE-PROVENANCE.json. Old repository history remains intact. Publication/licensing and clean-PC release gates are listed in docs/roadmap.md; repository creation does not certify a stable release.
+The source was extracted from the checkpoint recorded in SOURCE-PROVENANCE.json. Old repository history remains intact. Public ZIPs bundle the pinned UE4SS archive. Only explicitly requested internal builds include a Contour service. Check docs/licensing.md for component terms and docs/roadmap.md for outstanding driver validation.

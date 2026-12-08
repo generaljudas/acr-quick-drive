@@ -1,27 +1,21 @@
 # Quick Drive roadmap
 
-The immediate goal is a reliable download-and-launch experience for ACR owners. The longer-term direction is a practical content manager for community tracks.
+## Public preview
 
-## First community preview
+The Windows preview supports Steam build **26756580**. Guided setup verifies the bundled UE4SS archive, shows its install plan and checks ownership on removal. The stage picker, CLI, optional logo skip and local session status are available. Custom catalogs work independently of the optional Contour management service.
 
-- [ ] Finalize first-party licensing and retain runtime/upstream notices.
-- [ ] Complete guided setup, build detection, adapter conflict messages and clean removal.
-- [ ] Make progress, service-park arrival and failure/recovery states obvious.
-- [ ] Test a second PC, a different stage/car, Free Roam and custom-stage catalogs.
-- [ ] Implement the requested time-of-day control through a verified local session interface.
-- [ ] Define release versions, CI, checksums, compatibility notes and previous-version recovery.
+| Area | Evidence | Next check |
+| --- | --- | --- |
+| Hot Lap | A driver confirmed Ajo Mountain Drive – Elatia Style (Forward), Citroën Xsara WRC and service-park arrival with the current Lua adapter. | Repeat on a different stock stage and car on another PC. |
+| Free Roam | Mock game scenarios cover free-drive selection, standalone play and disabled time uploads. | Have a driver confirm untimed Free Practice in ACR. |
+| Setup and updates | Fixtures cover Steam discovery, folder selection, installation, conflicts, interrupted setup and removal. | Walk through the downloaded ZIP, first install, update and removal on an independent Windows gaming PC. |
+| Custom stages | Catalog fixtures check matching providers and protect unknown stages. The Contour integration supports reviewed removal and recovery. | Drive a retained track after removal and a restored track after recovery on another installation. |
 
-## Track creation and management
+## Planned features
 
-- [ ] Refresh verified installed-stage descriptors after a Contour installation.
-- [ ] Add an explicit drive-this-track handoff, with useful behavior if either app is absent.
-- [ ] Show installed track versions, compatibility and dependency health.
-- [x] Add Installed stages with confirmed, hash-verified removal for managed Contour LiDAR stages, preserving authoring work and other menu entries. Expose workspace discovery, completed restore, interrupted recovery, copy folders and backup deletion in the launcher UI.
-- [ ] Verify uninstall/restore on an independent Windows installation and in ACR after user-approved changes; expand recovery across later unrelated content changes and optional backup retention policies.
-- [ ] Add saved session presets and reversible content update/removal with shared metadata protected.
+- Add time-of-day selection after validating the local game interface in a driving session.
+- Improve the handoff from Contour so creators can open a freshly installed stage in Quick Drive.
+- Show installed track versions and dependency health, and add saved session presets.
+- Assess each new Steam build before adding it to the supported list.
 
-## Later community features
-
-Investigate supported multiplayer/event interfaces, reproducible event manifests and result validation separately. The current launcher remains local and submits no leaderboard times. A file checksum alone does not validate a competitive run.
-
-Changes to shared catalog schemas require compatibility review in both repositories. Do not add a cross-checkout source dependency as a shortcut.
+Multiplayer events and leaderboard integration need separate design and validation. The current launcher starts local Free Practice sessions.

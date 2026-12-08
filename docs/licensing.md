@@ -1,7 +1,7 @@
-# Licensing status
+# Licensing
 
-The project is being prepared for an open-source release. A repository-specific first-party license has not yet been selected; this document does not grant a new license over all files.
+The original Quick Drive launcher source is publicly viewable. The project has not adopted a first-party open-source license. The copyright holders retain their rights to the launcher code and documentation. Please contact the maintainers through the repository before redistributing or adapting first-party material.
 
-Existing dependency rights and attribution remain in [THIRD-PARTY.md](../THIRD-PARTY.md). UE4SS and the separate research sources have their own terms. The original UE4SS runtime archive is included with its MIT license and checked against the pinned hash during packaging and setup.
+The Windows download includes the unmodified pinned UE4SS archive under its MIT license. Its original notice is inside the runtime ZIP and is installed alongside the runtime. Research references and optional external components retain their respective terms. [Third-party notices and source references](../THIRD-PARTY.md)
 
-Before public release, inventory first-party and derived code, select and add the appropriate license text, and include required notices in source and downloads. Do not include game assets, player saves or proprietary runtime binaries. Assetto Corsa Rally remains separately owned and required.
+Quick Drive requires a separately owned Steam copy of Assetto Corsa Rally. The download contains launcher code, selection metadata and the add-on. Game content and player saves stay on the owner’s PC.

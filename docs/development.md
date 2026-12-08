@@ -1,44 +1,67 @@
-# Developing Quick Drive
+# Develop and package Quick Drive
 
-This repository owns the launcher window, PowerShell session backend, Lua game adapter, catalog format, package recipe and fixture tests. Contour owns track authoring and cooking. Integration uses installed-stage descriptors; neither app imports the other's working checkout.
+Use Windows x64 and **Windows PowerShell 5.1**. The desktop host compiles with the 64-bit .NET Framework compiler and hosts the PowerShell window in-process. Git and the compiler are development tools. Players use the extracted Windows ZIP.
 
-Use Windows PowerShell 5.1 for the supported UI and installer. To open Quick Drive from source, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build/BuildLauncher.ps1` and then open the generated **Quick Drive.exe** in the repository root. This windowed executable hosts the PowerShell UI using the .NET Framework included with Windows.
+## Build the desktop launcher
 
-From the repository root, run fixture checks without starting Steam or writing to a real game:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Game.Tests.ps1
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Catalog.Tests.ps1
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Test-Session.ps1
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Stages.Tests.ps1
-```
-
-The installer fixture also needs the separately obtained pinned UE4SS archive:
+From a PowerShell prompt in the repository root, run the following commands.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Install.Tests.ps1 -RuntimeZip '<pinned runtime ZIP>'
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\BuildLauncher.ps1
+& '.\Quick Drive.exe'
 ```
 
-The Lua scenarios under `tests/` use the mock game API. Record runtime/version and which scenarios ran when reporting results; do not claim an unrun suite passed.
+The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receipt live in `Game.ps1` and `Install.ps1`. `Catalog.ps1` resolves stock and custom selections. `Session.ps1` writes short-lived local requests and reads progress from the game adapter in `mod/CreatorRallySession/Scripts/main.lua`. The adapter checks the world, Free Practice configuration, time-upload setting and final selection before confirming arrival.
 
-Build the portable source-based launcher ZIP:
+## Fixtures
+
+Run each command from the repository root. PowerShell fixtures create disposable game and profile data. The Lua tests exercise the adapter against a mock game.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File build/Package.ps1 -StageServicePath '<verified Contour stage-service artifact>' -RuntimeZip '<pinned UE4SS archive>'
+powershell.exe -NoProfile -File .\tests\Game.Tests.ps1
+powershell.exe -NoProfile -File .\tests\Catalog.Tests.ps1
+powershell.exe -NoProfile -File .\tests\Test-Session.ps1
+powershell.exe -NoProfile -File .\tests\Stages.Tests.ps1
+lua tests/Session.lua
+lua tests/Logos.lua
 ```
 
-The builder compiles the desktop executable, includes an explicit file allowlist and writes the ZIP and SHA-256 file to ignored `dist/`. It verifies and bundles the service manifest and its complete dependency/notice tree under `providers/contour`. It also hashes the original UE4SS archive before copying it into `runtime/ue4ss` with its license intact. Setup verifies the bundled archive again, and can also use a verified local ZIP. Independent clean-PC and in-game post-removal checks remain release gates.
+The Lua scenarios require Lua 5.3 or newer. The installer fixture also needs the original UE4SS ZIP. Download the archive at the pinned revision, then verify its hash. The following commands use the release installer’s pin.
 
-The source launcher can also discover `%LOCALAPPDATA%/CreatorRallyQuickDrive/providers/contour.json` (`acr-stage-manager-location/1`, absolute `root`, pinned `manifest_sha256`). Contour's `build/PackageStageManager.py --base <verified preview> --output <new dist artifact> --register-local` creates this versioned artifact and pointer. It is a process/JSON integration, never a runtime source import from another checkout. The complete ZIP uses its bundled service instead. Quick Drive verifies service file hashes before each call, clears development environment overrides and passes the selected game root.
+```powershell
+. .\app\Install.ps1
+. .\app\RuntimeArchive.ps1
+$runtime = Join-Path $env:TEMP $QuickDriveZipName
+Invoke-WebRequest -UseBasicParsing -Uri $QuickDriveZipUri -OutFile $runtime
+if ((Get-FileHash -LiteralPath $runtime).Hash -ine $QuickDriveZipHash) { throw 'UE4SS checksum mismatch' }
+powershell.exe -NoProfile -File .\tests\Install.Tests.ps1 -RuntimeZip $runtime
+```
 
-Stage removal uses a hash-bound plan, ACR-closed check, global transaction lock, private-package scope check, shared-menu snapshot, verified recovery copy and metadata rollback journal. Test the destructive path only in synthetic game fixtures. Do not infer real game behavior from fixture success. The **Recovery copies** window exposes completed restore, interrupted recovery, Explorer access and confirmed backup deletion; restore requires unchanged subsequent menu/installation/catalog state. Multiple removals can be restored in reverse order. The Installed stages window also exposes explicit workspace migration, and cancellation discards only a never-applied generated review.
+## Build and verify the public ZIP
 
-Before release, inspect the package, run relevant fixtures, and validate clean-PC setup, a different stage/car, Free Roam, custom catalogs and recovery. The previous Ajo/Xsara service-park result is evidence for that specific revision and combination. Keep file verification, live game behavior and measured timing separate.
+Use a clean checkout of the intended tag and the verified runtime from the previous step.
 
-`SOURCE-PROVENANCE.json` records the source checkpoint and original subdirectory. Existing Stage Workshop/Stage Lab releases and their hashes are not rewritten by this extraction.
+```powershell
+powershell.exe -NoProfile -File .\build\Package.ps1 -RuntimeZip $runtime
+python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.1.7-windows.zip
+```
 
-## Stage distances
+The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.
 
-The launcher packages `app/StockStageLengths.json`, keyed by the exact stock variant IDs for Steam build 26756580. `build/AuditStageLengths.py --stage-lab <prepared-stage-lab> --stock-output app/StockStageLengths.json` regenerates it from the installed game's stage variant table with the Stage Lab decoder. Reconcile IDs and run the catalog fixture after regenerating.
+On Windows, extract the finished ZIP and run `powershell.exe -NoProfile -File .\app\QuickDrive.ps1 -CheckForm` inside its application folder to construct the window and report its state as JSON. On a PC without ACR, expect **Locate ACR...**. On a supported installation, `-Action Catalog` and `-Action Preview` exercise discovery and selection without launching Steam. A full driver test starts with the downloaded ZIP and ends at the selected service park.
 
-New Contour source installs export the timed distance in the existing descriptor. For local legacy entries, run the same audit with `--catalogs <Quick Drive catalogs directory> --custom-output <Quick Drive data directory>/stage-lengths.json`. Quick Drive uses a local audited value only for the matching provider SHA-256 and variant ID. The audit does not modify descriptors or install packages.
+## Optional Contour service
+
+Quick Drive uses the `contour-stage-management/1` process/JSON interface for removal and recovery. A machine with an existing Contour stage-management service can use it by registering the verified artifact. For maintainers with the Contour source and a matching prepared preview, run Contour’s `build/PackageStageManager.py --base <verified-preview> --output <new-artifact> --register-local` from that repository. This writes a pointer under `%LOCALAPPDATA%\CreatorRallyQuickDrive\providers\contour.json` with format `acr-stage-manager-location/1`, the artifact’s absolute root and the SHA-256 of its manifest.
+
+A launcher with no registered service still lists and launches compatible installed custom stages. Internal integration builds may pass an explicit `-StageServicePath` to the packager. The public packaging command above omits this option. A service bundled in an existing installation takes precedence over the registered service. Quick Drive verifies the service’s files before invoking it and passes the selected game root.
+
+Stage removal requires a hash-bound plan, a verified recovery copy, a transaction lock and a closed game. Use disposable fixtures for changes to game files. [Removal and recovery](getting-started.md#installed-stages-and-recovery)
+
+## Catalog maintenance
+
+`app/StockStageLengths.json` contains distances keyed by exact stage variant ID for Steam build 26756580. Run `build/AuditStageLengths.py --stage-lab <prepared-stage-lab> --stock-output app/StockStageLengths.json` to regenerate them with a prepared Stage Lab decoder and the owner’s installed game. Run the catalog fixture after changing the table.
+
+Custom-stage descriptors can supply their timed distance. For legacy entries the same tool accepts `--catalogs <catalog-directory> --custom-output <data-directory>/stage-lengths.json`. Quick Drive uses an audited value only when the menu provider digest and variant ID match. [Descriptor format](custom-stages.md)
+
+`SOURCE-PROVENANCE.json` identifies the original Stage Workshop checkpoint. [Third-party components](../THIRD-PARTY.md) · [Remaining driver checks](roadmap.md)

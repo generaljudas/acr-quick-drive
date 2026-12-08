@@ -12,7 +12,7 @@ function Get-QDStageProvider {
         $service = [IO.Path]::GetFullPath($bundled)
     } else {
         $pointer = Join-Path $DataPath 'providers/contour.json'
-        if (![IO.File]::Exists($pointer)) { throw 'Stage management is missing. Extract the complete Quick Drive package.' }
+        if (![IO.File]::Exists($pointer)) { throw [IO.FileNotFoundException]::new('To uninstall or restore tracks here, register the optional Contour stage-management service. You can still drive installed tracks or manage them with their original installer.', $pointer) }
         $location = [IO.File]::ReadAllText($pointer) | ConvertFrom-Json
         if ($location.format -cne 'acr-stage-manager-location/1' -or
             $location.manifest_sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'The stage-management service registration is invalid.' }
@@ -102,7 +102,7 @@ function Get-QuickDriveInstalledStages {
           [string]$Bridge,[string]$DataPath=(Join-Path $env:LOCALAPPDATA 'CreatorRallyQuickDrive'))
     $catalog=Get-QuickDriveCatalog -GameRoot $GameRoot -Build $Build -Bridge $Bridge -DataPath $DataPath
     $stockWorlds=@((Get-QuickDriveStockChoices).Stages | Select-Object -ExpandProperty World -Unique)
-    $rows=@{}; $pending=@(); $providerError=''
+    $rows=@{}; $pending=@(); $providerError=''; $serviceMissing=$false
     try {
         $managed=Invoke-QDStageService -Action list -GameRoot $GameRoot
         $pending=@($managed.pending)
@@ -112,13 +112,16 @@ function Get-QuickDriveInstalledStages {
             $rows[$row.world]=[pscustomobject]@{Id=$row.id;World=$row.world;Name=$row.name;Bytes=[long]$row.bytes;
                 CanUninstall=[bool]$row.can_uninstall;Reason=[string]$row.reason;Managed=$true}
         }
+    } catch [IO.FileNotFoundException] {
+        $serviceMissing=$true
+        $providerError=$_.Exception.Message
     } catch { $providerError=$_.Exception.Message }
     foreach ($row in @($catalog.Stages)) {
         if ($row.World -in $stockWorlds -or $rows.ContainsKey($row.World)) { continue }
         $rows[$row.World]=[pscustomobject]@{Id=$row.Id;World=$row.World;Name=$row.Name;Bytes=0;
             CanUninstall=$false;Managed=$false;Reason=$(if ($providerError) {$providerError} else {'No supported installation record. Use the original mod installer.'})}
     }
-    return [pscustomobject]@{Stages=@($rows.Values | Sort-Object Name,Id);Pending=$pending;ServiceError=$providerError}
+    return [pscustomobject]@{Stages=@($rows.Values | Sort-Object Name,Id);Pending=$pending;ServiceError=$providerError;ServiceMissing=$serviceMissing}
 }
 
 function Format-QDStageSize([long]$Bytes) {

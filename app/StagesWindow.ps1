@@ -40,7 +40,7 @@ function Show-QDStagesWindow {
     $dialog.Font=New-Object Drawing.Font('Segoe UI',10)
     $dialog.BackColor=[Drawing.Color]::White
     $intro=New-Object Windows.Forms.Label
-    $intro.Text='Remove installed custom tracks. Contour projects and saved drafts are kept.'
+    $intro.Text='View installed custom tracks. The optional Contour service can remove and restore tracks it manages.'
     $intro.SetBounds(20,18,680,42); $dialog.Controls.Add($intro)
     $list=New-Object Windows.Forms.ListView
     $list.AccessibleName='Installed custom stages'
@@ -65,7 +65,7 @@ function Show-QDStagesWindow {
     $close=New-Object Windows.Forms.Button
     $close.Text='Close'; $close.SetBounds(600,416,100,34); $close.DialogResult='Cancel'
     $dialog.Controls.Add($close); $dialog.CancelButton=$close
-    $state=@{Busy=$false;Pending=@()}
+    $state=@{Busy=$false;Pending=@();ServiceMissing=$false}
     $selection={
         $uninstall.Enabled=$false
         if ($list.SelectedItems.Count -and !$state.Busy) {
@@ -78,7 +78,9 @@ function Show-QDStagesWindow {
     }
     $busy={param([bool]$Value)
         $state.Busy=$Value
-        $list.Enabled=!$Value; $refreshButton.Enabled=!$Value; $close.Enabled=!$Value; $recover.Enabled=!$Value; $addWorkspace.Enabled=!$Value
+        $list.Enabled=!$Value; $refreshButton.Enabled=!$Value; $close.Enabled=!$Value
+        $recover.Enabled=!$Value -and !$state.ServiceMissing
+        $addWorkspace.Enabled=$recover.Enabled
         $dialog.UseWaitCursor=$Value
         $uninstall.Enabled=(!$Value -and $list.SelectedItems.Count -and
             $list.SelectedItems[0].Tag.CanUninstall -and !$state.Pending.Count)
@@ -96,6 +98,7 @@ function Show-QDStagesWindow {
                 $item.Tag=$row; [void]$list.Items.Add($item)
             }
             $state.Pending=@($result.Pending)
+            $state.ServiceMissing=$result.ServiceMissing
             $recover.Text=if ($state.Pending.Count) {'Recovery copies (interrupted)...'} else {'Recovery copies...'}
             $detail.Text=if ($state.Pending.Count) {'An interrupted change needs recovery before another uninstall.'}
                 elseif ($result.ServiceError) {$result.ServiceError}

@@ -6,7 +6,7 @@ if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 Add-Type -AssemblyName System.IO.Compression
-$version = '0.1.6'
+$version = '0.1.7'
 $name = "ACR-Quick-Drive-v$version-windows.zip"
 $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
@@ -27,10 +27,13 @@ $stamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
 if (!$RuntimeZip) { $RuntimeZip = Find-QdRuntimeArchive }
 if (!$RuntimeZip) { throw "Pass the pinned $script:QuickDriveZipName with -RuntimeZip." }
 $RuntimeZip = (Resolve-Path -LiteralPath $RuntimeZip).Path
+$serviceFiles = @()
 if ($StageServicePath) {
+    # Only an explicit service path opts a private build into bundling Contour.
     $service = Get-QDStageProvider -ServiceRoot $StageServicePath
-} else { $service = Get-QDStageProvider }
-$serviceManifest = [IO.File]::ReadAllText((Join-Path $service.Root 'SERVICE-MANIFEST.json')) | ConvertFrom-Json
+    $serviceManifest = [IO.File]::ReadAllText((Join-Path $service.Root 'SERVICE-MANIFEST.json')) | ConvertFrom-Json
+    $serviceFiles = @('SERVICE-MANIFEST.json') + @($serviceManifest.files.PSObject.Properties.Name)
+}
 $runtimeStream = [IO.File]::OpenRead($RuntimeZip)
 try {
     if ((Get-FileHash -InputStream $runtimeStream -Algorithm SHA256).Hash -ine $script:QuickDriveZipHash) {
@@ -66,7 +69,7 @@ try {
                     $entryStream.Write($bytes, 0, $bytes.Length)
                 } finally { $entryStream.Dispose() }
             }
-            foreach ($rel in @('SERVICE-MANIFEST.json') + @($serviceManifest.files.PSObject.Properties.Name)) {
+            foreach ($rel in $serviceFiles) {
                 $entry=$zip.CreateEntry("ACR-Quick-Drive/providers/contour/$rel", 'Optimal')
                 $entry.LastWriteTime=$stamp
                 $entryStream=$entry.Open()

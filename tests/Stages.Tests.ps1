@@ -10,6 +10,12 @@ function Assert-StageThrows([scriptblock]$Call,[string]$Message) {
 $fixture=Join-Path ([IO.Path]::GetTempPath()) ('QuickDriveStages-'+[guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($fixture)
 try {
+    try {
+        Get-QDStageProvider -Root $fixture -DataPath $fixture | Out-Null
+        throw 'A clean launcher found an unexpected service.'
+    } catch [IO.FileNotFoundException] {
+        Assert-StageTest ($_.Exception.Message -like '*optional Contour*') 'Missing-service guidance was unclear.'
+    }
     $provider=Join-Path $fixture 'providers/contour'
     [void][IO.Directory]::CreateDirectory((Join-Path $provider 'runtime/python'))
     [IO.File]::WriteAllText((Join-Path $provider 'stage_management.py'),'# fixture')
@@ -51,6 +57,9 @@ try {
     $result=Get-QuickDriveInstalledStages -GameRoot $fixture -Build '26756580' -DataPath $user
     Assert-StageTest (@($result.Stages|Where-Object CanUninstall).Count -eq 0) 'Unavailable service leaves an active removal.'
     Assert-StageTest ($result.ServiceError -eq 'Fixture service unavailable') 'Service failure hidden.'
+    function Invoke-QDStageService {throw [IO.FileNotFoundException]::new('Optional service is absent')}
+    $result=Get-QuickDriveInstalledStages -GameRoot $fixture -Build '26756580' -DataPath $user
+    Assert-StageTest ($result.ServiceMissing -and $result.Stages.Count -eq 2) 'Optional service loss hid installed stages.'
     . (Join-Path $PSScriptRoot '../app/Stages.ps1')
     Assert-StageThrows {Invoke-QDStageService -Action plan -Stage 'stock' -Provider $valid} 'Stock identity accepted.'
     Assert-StageThrows {Invoke-QDStageService -Action apply -PlanId ('a'*24) -Approval ('b'*24) -Provider $valid} 'Mismatched approval accepted.'

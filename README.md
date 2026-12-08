@@ -1,48 +1,32 @@
 # ACR Quick Drive
 
-**Pick a track and car, press Start Session, and arrive at the service park.** Quick Drive is an independent Windows launcher for owners of Assetto Corsa Rally. It makes repeated track testing easier by handling local session setup and skipping startup logos by default.
+Choose a stage and a car on your desktop and start a local Free Practice session in Assetto Corsa Rally. Quick Drive opens ACR through Steam and confirms when your selection reaches the service park. You start driving with the game’s own controls.
 
-**Status: early preview, v0.1.6 source.** The launcher has a Windows ZIP build and a driver-confirmed Ajo/Xsara session. Broader game-build and clean-PC testing is still needed. Supported ACR Steam build: **26756580**.
+**[Download Quick Drive v0.1.7 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.1.7/ACR-Quick-Drive-v0.1.7-windows.zip)** · [Release notes and SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.1.7)
 
-## Get started
+Requires **Windows x64**, Windows PowerShell 5.1 and a Steam copy of Assetto Corsa Rally on build **26756580**. This is a public preview. Each game update needs a compatibility check.
 
-1. Close ACR and open **Quick Drive.exe** from the extracted launcher ZIP. From source, [build the desktop launcher](docs/development.md).
-2. If Quick Drive cannot find ACR, click **Locate ACR…** and select its Steam game folder. On first use, choose **Set up launcher…**. Quick Drive checks the included add-on, then shows the files it will add. Choose **Install add-on** to finish.
-3. Choose a track, car and **Hot Lap** or **Free Roam**, then press **Start Session**.
+## First session
 
-At the service park, start driving through ACR's own controls. Normal engine initialization and stage loading still happen. [Full setup and removal guide](docs/getting-started.md)
+1. Close ACR. Extract the entire Windows ZIP to its own folder and open **Quick Drive.exe**.
+2. If prompted, choose **Locate ACR…** and select the game folder under `steamapps\common`. Choose **Set up launcher…**, review the nine files it will add, then choose **Install add-on**. The included UE4SS add-on passes your selections to ACR and can be installed offline.
+3. Pick a stage, car and mode. **Hot Lap** starts timed Free Practice. **Free Roam** turns timing off. Click **Start Session** and wait for the service park.
 
-UE4SS is a third-party add-on that lets Quick Drive pass your stage and car choices to ACR. The release ZIP includes the verified copy, so the one-time setup can run offline. [Add-on source and license](THIRD-PARTY.md)
+Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks you already have installed. It reads your last Free Practice selection when available. Clear **Skip startup logos** to keep the normal intro. [Setup, troubleshooting and removal](docs/getting-started.md)
 
-## What it does
+## Custom tracks
 
-- Launches local timed Free Practice (**Hot Lap**) or untimed Free Practice (**Free Roam**).
-- Offers stock tracks/cars and compatible installed custom-stage catalogs.
-- Remembers the saved selection where possible and makes logo skipping optional.
-- Provides a command-line interface using the same session logic as the window.
-- **Installed stages...** lists custom tracks and uninstalls supported Contour LiDAR stages after confirmation, keeping projects, drafts and other tracks.
-- **Recovery copies...** restores removed stages, recovers interrupted changes, opens backup folders and deletes unneeded copies through the UI.
+Stage authors can supply a small catalog entry that ties a track to its installed menu files. The launcher checks those files before adding the stage to the picker. **Installed stages…** lists recognized custom tracks. Uninstall and restore are available with a separately registered Contour stage-management service. [Catalog format and an example](docs/custom-stages.md)
 
-Contour creates and paints tracks; Quick Drive launches installed tracks. They are separate apps with separate releases. [Contour Track Painter](https://github.com/generaljudas/contour-track-painter)
+## Preview coverage
 
-## Current limits
+A driver confirmed the Ajo Mountain Drive stage and Citroën Xsara WRC at the service park in Hot Lap using the included adapter revision. Free Roam has automated coverage. A first-time driver walkthrough on another PC, in-game Free Roam confirmation and post-removal driving checks are still open. All launcher sessions use local Free Practice with time uploads disabled. [Roadmap](docs/roadmap.md)
 
-Windows Steam edition only. Multiplayer, ranked/online Time Attack and leaderboard submission are outside this preview. **Time-of-day selection is planned, not implemented.** Free Roam has fixture coverage and still needs a driver-confirmed coverage run. Existing adapters or unsupported game builds can block setup.
+## Project
 
-The launcher ZIP includes the pinned UE4SS add-on and a versioned Contour stage-management service with its runtimes. Stock resources come from the owner's ACR installation. Source-code licensing is being finalized before a public open-source release; existing dependency notices remain in force.
+- [Use the command line](docs/getting-started.md#command-line)
+- [Build from source and run the tests](docs/development.md)
+- [Report a problem](https://github.com/generaljudas/acr-quick-drive/issues/new/choose) · [Contribute](CONTRIBUTING.md)
+- [Licensing](docs/licensing.md) · [Third-party credits](THIRD-PARTY.md)
 
-## How it works
-
-A PowerShell desktop window writes a short-lived local request. A game-side Lua adapter checks the selected stage, car and supported local mode, then hands the request to ACR and reports arrival at the service park. It uses the pinned UE4SS runtime supplied during setup.
-
-Setup and removal track their owned files and require review with ACR closed. Custom stages must already be installed and registered; a catalog entry does not install a track.
-
-## Learn more or contribute
-
-- [Setup, CLI and tested behavior](docs/getting-started.md)
-- [Custom track catalogs](docs/custom-stages.md)
-- [Development and checks](docs/development.md)
-- [Roadmap](docs/roadmap.md)
-- [Contributing](CONTRIBUTING.md) · [Licensing status](docs/licensing.md) · [Third-party credits](THIRD-PARTY.md)
-
-Quick Drive is unofficial and is not affiliated with the ACR developers. The game and its content belong to their respective rights holders.
+Quick Drive is an independent community launcher. Assetto Corsa Rally and its content belong to their respective owners.

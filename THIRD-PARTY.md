@@ -1,13 +1,22 @@
-# Third-party components and acknowledgements
+# Third-party components and credits
 
-**UE4SS** runs the Lua adapter inside ACR. Setup accepts the original `UE4SS_v3.0.1-1208-g6f8dc3cc.zip`, validates SHA-256 `899b6dbe84539c0b19d5ef08eb3a6e99e2195ebc0706baf24fe5799e3a6888f8`, and installs the required runtime files with their original license. The upstream project is MIT-licensed, copyright 2022 Narknon. The two runtime DLLs in this pinned archive are unsigned. ACR Daily preserved the archive from the experimental release. [Upstream source and license](https://github.com/UE4SS-RE/RE-UE4SS/tree/6f8dc3cc75a89410bba8841b5283794a2b9299e5) · [Archive provenance and hash](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/client/acr_daily/modinstall.py#L25-L37)
+## UE4SS runtime
 
-**ACR Daily** documented how an initialized ACR event can reach the service park. That research informed Quick Drive's local Free Practice adapter. The implementation here uses the game's Free Practice event and stops when the selected service park is visible. ACR Daily's client, ghosts, and server integrations are separate software. [Author's in-game findings](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/docs/ingame-app.md#drive-without-restarting-the-game-built-20-nov-2026) · [ACR Daily license](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/LICENSE)
+Quick Drive loads its Lua session adapter through UE4SS. The public Windows ZIP includes the original archive below. Setup verifies the entire archive and the files it installs. The MIT license, copyright © 2022 Narknon, is at `ue4ss/LICENSE` inside the archive and accompanies the installed runtime. The pinned runtime DLLs are unsigned. [UE4SS source and license at this revision](https://github.com/UE4SS-RE/RE-UE4SS/tree/6f8dc3cc75a89410bba8841b5283794a2b9299e5)
 
-**AssettoLauncher** documented the Free Practice selection in the local player save. Quick Drive uses the player’s saved selection as a picker default. [Format research and license](https://github.com/Zelbrad/AssettoLauncher/tree/f67433e8e2df4ce6f4ce9905fbc43cadefcda4ca)
+| Archive | SHA-256 |
+| --- | --- |
+| `UE4SS_v3.0.1-1208-g6f8dc3cc.zip` | `899b6dbe84539c0b19d5ef08eb3a6e99e2195ebc0706baf24fe5799e3a6888f8` |
 
-The original **UE4SS** ZIP is bundled under `runtime/ue4ss` with its MIT license at `ue4ss/LICENSE` inside the ZIP. Quick Drive installs only its required runtime files and its own session adapter.
+ACR Daily preserved this experimental build. Quick Drive uses the original archive at a fixed commit for reproducible setup. [Archive provenance](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/client/acr_daily/modinstall.py#L25-L37)
 
-The packaged **Contour stage-management service** includes the pinned Contour native reader/writer engine, Python, Node, NumPy, SciPy and Pillow dependencies. Their licenses/notices and engine provenance travel inside `providers/contour`, including the runtime license files and `docs/licensing.md`. It is a separate versioned artifact verified during packaging.
+## Research credits
 
-Assetto Corsa Rally, its tracks and cars belong to their respective rights holders. Quick Drive is an independent, unofficial launcher. Stage and car identifiers in its catalog select installed content. Game art, sounds, cooked tracks and saves are not included in the launcher package.
+- **ACR Daily** documented how an initialized race event can reach the service park. Ngoc Khanh Nguyen’s research informed Quick Drive’s local Free Practice adapter. [In-game findings](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/docs/ingame-app.md#drive-without-restarting-the-game-built-20-nov-2026) · [ACR Daily license](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/LICENSE)
+- **AssettoLauncher** documented Free Practice selections in the local player save. That research informed how Quick Drive chooses the picker defaults. [AssettoLauncher source and license](https://github.com/Zelbrad/AssettoLauncher/tree/f67433e8e2df4ce6f4ce9905fbc43cadefcda4ca)
+
+## Contour and Assetto Corsa Rally
+
+The optional Contour stage-management service is distributed separately from the public Quick Drive ZIP and carries its own component notices. Quick Drive communicates with it through a versioned process interface.
+
+Assetto Corsa Rally, its tracks and cars belong to their respective rights holders. Quick Drive uses stage and car identifiers to select resources in the player’s Steam installation.

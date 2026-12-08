@@ -1,6 +1,7 @@
 dist/
 .local/
 .work/
+*.bak
 *.part
 *.zip
 *.dll

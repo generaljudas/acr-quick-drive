@@ -13,13 +13,14 @@ body:
         - Launching sessions
         - Setup or removal
         - Track catalog
+        - Installed stages or recovery
     validations:
       required: true
   - type: input
     id: versions
     attributes:
       label: App version and ACR game build
-      description: Include the track/project revision if relevant.
+      description: Include the Quick Drive release tag and the Steam build shown by setup.
     validations:
       required: true
   - type: textarea
@@ -32,8 +33,8 @@ body:
   - type: textarea
     id: recovery
     attributes:
-      label: Project and installation state
-      description: Is your painting saved? Which draft is installed? Did retry or restore work? Say unknown if unsure.
+      label: Session and installation state
+      description: Which stage, car and mode did you select? For setup or removal, include the status shown by Quick Drive.
   - type: textarea
     id: evidence
     attributes:

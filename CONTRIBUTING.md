@@ -1,9 +1,7 @@
-# Contributing
+# Contribute to Quick Drive
 
-Start with [the roadmap](docs/roadmap.md) and [development checks](docs/development.md). This is an early preview; describe a concrete user problem and acceptance criteria before a substantial change.
+For a bug, include the Quick Drive version, Steam build, stage, car, session mode and the last status message. Describe what you expected and how someone else can reproduce the issue. For timing reports, include the hardware and start/end points of the measurement. Share sanitized excerpts and keep saves, personal paths and game content off the issue tracker. [Report a bug or suggest a change](https://github.com/generaljudas/acr-quick-drive/issues/new/choose)
 
-Bug reports should include app version, ACR build, track/car/mode, steps, expected/actual behavior and a sanitized error. For launch timing or performance, include hardware and comparable conditions. Do not attach saves, credentials, runtime binaries or game assets.
+For a larger change, open an issue describing the player’s problem and how to check the result. Keep changes scoped to the launcher. Preserve compatibility with existing catalogs and receipts, and keep stock game files read-only. [Roadmap](docs/roadmap.md)
 
-Use focused branches and commits. Keep UI/API behavior consistent, retain runtime pins and exact installation review, and use isolated fixtures for file operations. A real game install or launch needs its own user-authorized workflow; running tests does not authorize it.
-
-Pull requests should explain resulting behavior, relevant fixture results, compatibility/recovery effects and remaining in-game uncertainty. Update user docs and package contents together. Check [licensing status](docs/licensing.md) before external contributions or redistribution.
+Run the fixture suites that exercise your change. Use a synthetic game for installation, removal and recovery tests. In your pull request, distinguish the tests you ran from any driving checks still needed. Update the user guide, package contents and notices when behavior or dependencies change. [Developer guide](docs/development.md) · [Licensing](docs/licensing.md)

@@ -1,0 +1,56 @@
+name: Release checks
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows launcher and release ZIP
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Test discovery, catalogs, sessions and stage management
+        run: |
+          .\tests\Game.Tests.ps1
+          .\tests\Catalog.Tests.ps1
+          .\tests\Test-Session.ps1
+          .\tests\Stages.Tests.ps1
+      - name: Verify pinned runtime, rehearse installation and build the ZIP
+        run: |
+          . .\app\Install.ps1
+          . .\app\RuntimeArchive.ps1
+          $runtime = Join-Path $env:RUNNER_TEMP $QuickDriveZipName
+          Invoke-WebRequest -UseBasicParsing -Uri $QuickDriveZipUri -OutFile $runtime
+          if ((Get-FileHash -LiteralPath $runtime).Hash -ine $QuickDriveZipHash) { throw 'Unexpected runtime digest' }
+          .\tests\Install.Tests.ps1 -RuntimeZip $runtime
+          .\build\Package.ps1 -RuntimeZip $runtime
+      - name: Verify and open the packaged form on a PC without ACR
+        run: |
+          $zip = (Get-Item .\dist\*.zip).FullName
+          python .\tests\verify_package.py $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
+          $destination = Join-Path $env:RUNNER_TEMP 'Extracted Quick Drive'
+          Expand-Archive -LiteralPath $zip -DestinationPath $destination
+          $form = & (Join-Path $destination 'ACR-Quick-Drive\app\QuickDrive.ps1') -CheckForm | ConvertFrom-Json
+          if ($form.button -ne 'Locate ACR...' -or !$form.enabled) { throw 'Unexpected first-run form' }
+
+  lua:
+    name: Lua session and intro scenarios
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Run the mock game
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y lua5.4
+          lua5.4 tests/Session.lua
+          lua5.4 tests/Logos.lua
