@@ -18,9 +18,7 @@ Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks 
 
 Stage authors can supply a small catalog entry that ties a track to its installed menu files. The launcher checks those files before adding the stage to the picker. **Installed stages…** lists recognized custom tracks. Uninstall and restore are available with a separately registered Contour stage-management service. [Catalog format and an example](docs/custom-stages.md)
 
-## Preview coverage
-
-A driver confirmed the Ajo Mountain Drive stage and Citroën Xsara WRC at the service park in Hot Lap using the included adapter revision. Free Roam has automated coverage. A first-time driver walkthrough on another PC, in-game Free Roam confirmation and post-removal driving checks are still open. All launcher sessions use local Free Practice with time uploads disabled. [Roadmap](docs/roadmap.md)
+> Online Uploads unsupported for now, tool was originally made for quickly testing custom tracks, feel free to implement the feature yourself, thank you!
 
 ## Project
 
