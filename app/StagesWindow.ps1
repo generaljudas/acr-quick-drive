@@ -10,7 +10,7 @@ function Confirm-QDStageRemoval {
     $confirm.BackColor=[Drawing.Color]::White
     $summary=New-Object Windows.Forms.Label
     $summary.SetBounds(20,18,640,105)
-    $summary.Text="Uninstall $($Plan.title)?`r`n`r`nRemoves $(Format-QDStageSize $Plan.bytes_removed) of track files and its launcher entry. Your Contour projects and drafts are kept. Other tracks keep their menu entries."
+    $summary.Text="Uninstall $($Plan.title)?`r`n`r`nRemoves $(Format-QDStageSize $Plan.bytes_removed) from the game and updates the ACR menu and launcher list. Your Contour projects and drafts are kept. Other tracks keep their menu entries."
     if ($Mode -ne 'uninstall') {
         $summary.Text="$verb $($Plan.title)?`r`n`r`nRestores the track files and its previous menu and launcher entries. Projects and drafts are kept. Close ACR first. Restore is blocked if later stage changes would be overwritten."
     }

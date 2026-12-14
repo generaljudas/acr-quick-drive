@@ -54,7 +54,7 @@ On Windows, extract the finished ZIP and run `powershell.exe -NoProfile -Executi
 
 ## Optional Contour service
 
-Quick Drive uses the `contour-stage-management/1` process/JSON interface for removal and recovery. A machine with an existing Contour stage-management service can use it by registering the verified artifact. For maintainers with the Contour source and a matching prepared preview, run Contour’s `build/PackageStageManager.py --base <verified-preview> --output <new-artifact> --register-local` from that repository. This writes a pointer under `%LOCALAPPDATA%\CreatorRallyQuickDrive\providers\contour.json` with format `acr-stage-manager-location/1`, the artifact’s absolute root and the SHA-256 of its manifest.
+Quick Drive uses the `contour-stage-management/1` process/JSON interface for removal and recovery. Install the separate service using the [registration instructions](getting-started.md#installed-stages-and-recovery). For maintainers with the Contour source and a matching prepared preview, run Contour’s `build/PackageStageManager.py --base <verified-preview> --output <new-artifact> --register-local` from that repository. This writes a pointer under `%LOCALAPPDATA%\CreatorRallyQuickDrive\providers\contour.json` with format `acr-stage-manager-location/1`, the artifact’s absolute root and the SHA-256 of its manifest.
 
 A launcher with no registered service still lists and launches compatible installed custom stages. Internal integration builds may pass an explicit `-StageServicePath` to the packager. The public packaging command above omits this option. A service bundled in an existing installation takes precedence over the registered service. Quick Drive verifies the service’s files before invoking it and passes the selected game root.
 

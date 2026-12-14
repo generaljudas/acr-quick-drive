@@ -43,9 +43,9 @@ To uninstall, close ACR, choose **Remove adapter** and review the files. Quick D
 
 ## Installed stages and recovery
 
-Open **Installed stages…** to see recognized custom tracks. A separate Contour stage-management service enables the following actions for supported LiDAR tracks with verified installation receipts. The public Quick Drive ZIP includes the launcher and UE4SS. You can launch installed stages without the Contour service. [Service setup for existing Contour users](development.md#optional-contour-service)
+Open **Installed stages…** to see recognized custom tracks. A separate Contour stage-management service enables the following actions for supported LiDAR tracks with verified installation receipts. The public Quick Drive ZIP includes the launcher and UE4SS. You can launch installed stages without the Contour service. Download and verify the matching [Contour Stage Manager ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.3), extract it to a permanent folder and run **Register with Quick Drive.cmd**.
 
-- **Uninstall…** shows the stage, exact file changes and recovery location. Close ACR and review the plan. Removal keeps the Contour project and drafts, so the stage can be rebuilt.
+- **Uninstall…** shows the stage, exact file changes and recovery location. Close ACR and review the plan. Stage Manager 1.0.0-preview.5 or newer removes the selected stage from both menus and takes superseded Contour menu archives out of the game folder. Saved projects and drafts remain available for rebuilding.
 - **Recovery copies…** lists backups in the Contour workspace. **Restore track…** restores a completed removal. **Recover change…** handles an interrupted operation. Restore newer removals first when later menu changes block restoration.
 - **Open folder** shows the recovery files. **Delete copy…** removes an eligible backup after confirmation. Keep the copy while you may need to restore the stage.
 - **Add Contour workspace…** checks an older workspace’s installation receipts. For manually installed tracks and tracks with changed files, use the original installer.
