@@ -11,6 +11,7 @@ $name = "ACR-Quick-Drive-v$version-windows.zip"
 $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
 $launcher = $temporary + '.exe'
+$updater = $temporary + '.updater.exe'
 $files = @(
     'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/QuickDrive.ico', 'app/Catalog.ps1', 'app/StockStageLengths.json',
     'app/Game.ps1', 'app/Install.ps1', 'app/RuntimeArchive.ps1', 'app/SetupWindow.ps1',
@@ -40,38 +41,55 @@ try {
         throw "The UE4SS archive does not match the pinned $script:QuickDriveZipName."
     }
     $runtimeStream.Position = 0
-    & (Join-Path $PSScriptRoot 'BuildLauncher.ps1') -OutputPath $launcher
+    & (Join-Path $PSScriptRoot 'BuildLauncher.ps1') -OutputPath $launcher -UpdaterPath $updater
     $stream = [IO.File]::Open($temporary, 'CreateNew', 'Write', 'None')
     try {
         $zip = [IO.Compression.ZipArchive]::new($stream, 'Create', $true)
         try {
-            $entry = $zip.CreateEntry('ACR-Quick-Drive/Quick Drive.exe', 'Optimal')
-            $entry.LastWriteTime = $stamp
-            $entryStream = $entry.Open()
-            $launcherStream = [IO.File]::OpenRead($launcher)
-            try { $launcherStream.CopyTo($entryStream) }
-            finally { $launcherStream.Dispose(); $entryStream.Dispose() }
+            $inventory = [ordered]@{}
+            foreach ($binary in @(@{Name='Quick Drive.exe'; Path=$launcher},@{Name='AppUpdater.exe'; Path=$updater})) {
+                $entry = $zip.CreateEntry("ACR-Quick-Drive/$($binary.Name)", 'Optimal')
+                $entry.LastWriteTime = $stamp
+                $entryStream = $entry.Open()
+                $binaryStream = [IO.File]::OpenRead($binary.Path)
+                try { $binaryStream.CopyTo($entryStream) }
+                finally { $binaryStream.Dispose(); $entryStream.Dispose() }
+                $inventory[$binary.Name] = (Get-FileHash -LiteralPath $binary.Path).Hash.ToLowerInvariant()
+            }
             $entry = $zip.CreateEntry("ACR-Quick-Drive/$script:QuickDriveBundlePath", 'NoCompression')
             $entry.LastWriteTime = $stamp
             $entryStream = $entry.Open()
             try { $runtimeStream.CopyTo($entryStream) }
             finally { $entryStream.Dispose() }
-            foreach ($rel in $files) {
-                $entry = $zip.CreateEntry("ACR-Quick-Drive/$rel", 'Optimal')
-                $entry.LastWriteTime = $stamp
-                $entryStream = $entry.Open()
-                try {
-                    # Normalize Git checkout line endings while preserving any source UTF-8 BOM.
-                    $path = Join-Path $root $rel
-                    $utf8 = [Text.UTF8Encoding]::new($false, $true)
-                    $bytes = [IO.File]::ReadAllBytes($path)
-                    if ($rel -ne 'app/QuickDrive.ico') {
-                        $source = $utf8.GetString($bytes).Replace("`r`n", "`n")
-                        $bytes = $utf8.GetBytes($source)
-                    }
-                    $entryStream.Write($bytes, 0, $bytes.Length)
-                } finally { $entryStream.Dispose() }
-            }
+            $inventory[$script:QuickDriveBundlePath] = $script:QuickDriveZipHash.ToLowerInvariant()
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try {
+                foreach ($rel in $files) {
+                    $entry = $zip.CreateEntry("ACR-Quick-Drive/$rel", 'Optimal')
+                    $entry.LastWriteTime = $stamp
+                    $entryStream = $entry.Open()
+                    try {
+                        # Normalize Git checkout line endings while preserving any source UTF-8 BOM.
+                        $path = Join-Path $root $rel
+                        $utf8 = [Text.UTF8Encoding]::new($false, $true)
+                        $bytes = [IO.File]::ReadAllBytes($path)
+                        if ($rel -ne 'app/QuickDrive.ico') {
+                            $source = $utf8.GetString($bytes).Replace("`r`n", "`n")
+                            $bytes = $utf8.GetBytes($source)
+                        }
+                        $entryStream.Write($bytes, 0, $bytes.Length)
+                        $inventory[$rel] = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').ToLowerInvariant()
+                    } finally { $entryStream.Dispose() }
+                }
+            } finally { $sha.Dispose() }
+            $entry = $zip.CreateEntry('ACR-Quick-Drive/PACKAGE-MANIFEST.json', 'Optimal')
+            $entry.LastWriteTime = $stamp
+            $entryStream = $entry.Open()
+            try {
+                $manifest = [ordered]@{version=$version; desktop_update=1; files=$inventory} | ConvertTo-Json -Depth 4
+                $bytes = [Text.Encoding]::UTF8.GetBytes($manifest + "`n")
+                $entryStream.Write($bytes, 0, $bytes.Length)
+            } finally { $entryStream.Dispose() }
             foreach ($rel in $serviceFiles) {
                 $entry=$zip.CreateEntry("ACR-Quick-Drive/providers/contour/$rel", 'Optimal')
                 $entry.LastWriteTime=$stamp
@@ -91,4 +109,5 @@ try {
     $runtimeStream.Dispose()
     if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
     if ([IO.File]::Exists($launcher)) { [IO.File]::Delete($launcher) }
+    if ([IO.File]::Exists($updater)) { [IO.File]::Delete($updater) }
 }

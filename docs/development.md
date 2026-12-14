@@ -50,6 +50,8 @@ python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-beta.1-windows.zi
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.
 
+The in-app updater reads the public GitHub release list and verifies the ZIP against the asset's SHA-256 digest. Keep the release tag, package version, Windows ZIP name and update inventory aligned. Beta installs can pick up newer betas and stable releases. Stable installs check for stable releases.
+
 On Windows, extract the finished ZIP and run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -CheckForm` inside its application folder to construct the window and report its state as JSON. On a PC without ACR, expect **Locate ACR...**. On a supported installation, `-Action Catalog` and `-Action Preview` exercise discovery and selection without launching Steam. A full driver test starts with the downloaded ZIP and ends at the selected service park.
 
 ## Optional Contour service

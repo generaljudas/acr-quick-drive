@@ -89,6 +89,84 @@ function Show-QDWindow([switch]$CheckForm) {
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 400
     $ui = @{Run=$null; Install=$null; Stages=@(); Cars=@(); Times=@()}
+    $update = @{Task=$null; Release=$null; Ticket=$null; Installing=$false; Cancellation=$null; Closing=$false}
+    $updateTimer = New-Object Windows.Forms.Timer
+    $updateTimer.Interval = 200
+    $updateButton = New-Object Windows.Forms.Button
+    $updateButton.Text = 'Update & restart'
+    $updateButton.Location = New-Object Drawing.Point(317,272)
+    $updateButton.Size = New-Object Drawing.Size(207,34)
+    $updateButton.Visible = $false
+    $form.Controls.Add($updateButton)
+    $installUpdate = {
+        if ($ui.Run) {
+            $updateButton.Text = 'Restart to update'
+            $updateButton.Enabled = $true
+            return
+        }
+        $resume = @{
+            Stage = $ui.Stages[$stageBox.SelectedIndex].Id
+            Car = $ui.Cars[$carBox.SelectedIndex].Id
+            Time = $ui.Times[$timeBox.SelectedIndex].id
+            Mode = $modeBox.SelectedIndex
+            Logos = $logos.Checked
+        } | ConvertTo-Json -Compress
+        $QDDesktopUpdate.Begin($update.Ticket, $resume)
+        $update.Installing = $true
+        $form.Close()
+    }
+    $updateButton.Add_Click({
+        if ($ui.Run -or $update.Task) { return }
+        $updateButton.Enabled = $false
+        try {
+            if ($update.Ticket) { & $installUpdate; return }
+            $updateButton.Text = 'Downloading update...'
+            $update.Cancellation = [Threading.CancellationTokenSource]::new()
+            $update.Task = $QDDesktopUpdate.Prepare($update.Release, $null, $update.Cancellation.Token)
+            $updateTimer.Start()
+        } catch {
+            $status.Text = $_.Exception.GetBaseException().Message
+            $updateButton.Text = 'Retry update'
+            $updateButton.Enabled = $true
+        }
+    })
+    $updateTimer.Add_Tick({
+        if (!$update.Task.IsCompleted) { return }
+        $updateTimer.Stop()
+        $task = $update.Task
+        $update.Task = $null
+        try {
+            $result = $task.GetAwaiter().GetResult()
+            if (!$update.Release) {
+                if (!$result) { return }
+                $update.Release = $result
+                $updateButton.Text = "Update to $($result.Version)"
+                $updateButton.Visible = $true
+                $updateButton.Enabled = !$ui.Run
+            } else {
+                $update.Ticket = $result
+                if (!$update.Closing) { & $installUpdate }
+            }
+        } catch {
+            if ($update.Release) {
+                $status.Text = $_.Exception.GetBaseException().Message
+                $updateButton.Text = 'Retry update'
+                $updateButton.Enabled = !$ui.Run
+            }
+        } finally {
+            if ($update.Cancellation) { $update.Cancellation.Dispose(); $update.Cancellation = $null }
+            if ($update.Closing) { $form.Close() }
+        }
+    })
+    $form.Add_FormClosing({
+        param($sender,$eventArgs)
+        if ($update.Release -and $update.Task) {
+            $eventArgs.Cancel = $true
+            $update.Closing = $true
+            $update.Cancellation.Cancel()
+            $status.Text = 'Cancelling the update download…'
+        }
+    })
     $refreshTimes = {
         $previous = $timeBox.SelectedIndex
         $world = if ($stageBox.SelectedIndex -ge 0) { $ui.Stages[$stageBox.SelectedIndex].World }
@@ -156,6 +234,7 @@ function Show-QDWindow([switch]$CheckForm) {
             }
             $mode = if ($modeBox.SelectedIndex -eq 0) {'hotlap'} else {'freedrive'}
             $ui.Run = Start-QDLaunch $ui.Stages[$stageBox.SelectedIndex].Id $ui.Cars[$carBox.SelectedIndex].Id $mode $logos.Checked $ui.Times[$timeBox.SelectedIndex].id
+            $updateButton.Enabled = $false
             $start.Enabled = $false
             foreach ($box in @($stageBox,$carBox,$modeBox,$timeBox,$logos,$remove,$manage)) { $box.Enabled = $false }
             $cancel.Visible = $true
@@ -194,6 +273,7 @@ function Show-QDWindow([switch]$CheckForm) {
                 }
                 Close-QDLaunch $ui.Run
                 $ui.Run = $null
+                $updateButton.Enabled = !$update.Task
                 $cancel.Visible = $false
                 foreach ($box in @($stageBox,$carBox,$modeBox,$timeBox,$logos,$start,$remove,$manage)) { $box.Enabled = $true }
             }
@@ -206,8 +286,27 @@ function Show-QDWindow([switch]$CheckForm) {
             Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$modeBox.Text; time_of_day=$timeBox.Text; times=@($timeBox.Items);
                 stages=$stageBox.Items.Count; cars=$carBox.Items.Count; modes=@($modeBox.Items | ForEach-Object { [string]$_ });
                 button=$start.Text; enabled=$start.Enabled; skip_logos=$logos.Checked; detail=$status.Text}
-        } else { [void]$form.ShowDialog() }
+        } else {
+            if ($QDUpdateResume) {
+                $previous = $QDUpdateResume | ConvertFrom-Json
+                if ($ui.Stages.Count) { Set-QDRows $stageBox $ui.Stages $previous.Stage $true }
+                if ($ui.Cars.Count) { Set-QDRows $carBox $ui.Cars $previous.Car $false }
+                $modeBox.SelectedIndex = $previous.Mode
+                $logos.Checked = $previous.Logos
+                for ($index = 0; $index -lt $ui.Times.Count; $index++) {
+                    if ($ui.Times[$index].id -eq $previous.Time) { $timeBox.SelectedIndex = $index; break }
+                }
+            }
+            if ($QDDesktopUpdate -and $QDDesktopUpdate.Available) {
+                $update.Task = $QDDesktopUpdate.Check()
+                $updateTimer.Start()
+            }
+            [void]$form.ShowDialog()
+        }
     } finally {
+        $updateTimer.Dispose()
+        if ($update.Cancellation) { $update.Cancellation.Dispose() }
+        if ($update.Ticket -and !$update.Installing) { $QDDesktopUpdate.Discard($update.Ticket) }
         $timer.Dispose()
         if ($ui.Run) { Close-QDLaunch $ui.Run }
         $form.Dispose()

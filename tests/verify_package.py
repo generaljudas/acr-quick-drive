@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import io
+import json
 from pathlib import Path
 import struct
 from zipfile import ZipFile
@@ -46,12 +47,20 @@ def verify(path):
              "mod/CreatorRallySession/Scripts/main.lua"}
     for pattern in ("app/*.ps1", "docs/*.md"):
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
-    expected = {PREFIX + name for name in files | {"Quick Drive.exe", RUNTIME}}
+    managed = files | {"Quick Drive.exe", "AppUpdater.exe", RUNTIME}
+    expected = {PREFIX + name for name in managed | {"PACKAGE-MANIFEST.json"}}
     with ZipFile(path) as package:
         names = package.namelist()
         if len(names) != len(expected) or set(names) != expected:
             raise ValueError("Unexpected, missing or duplicated ZIP entries: "
                              + str(sorted(set(names) ^ expected)))
+        manifest = json.loads(package.read(PREFIX + "PACKAGE-MANIFEST.json"))
+        if (manifest["desktop_update"] != 1
+                or path.name != f'ACR-Quick-Drive-v{manifest["version"]}-windows.zip'
+                or set(manifest["files"]) != managed
+                or any(hashlib.sha256(package.read(PREFIX + name)).hexdigest() != sha
+                       for name, sha in manifest["files"].items())):
+            raise ValueError("The desktop update inventory differs from the package.")
         for name in sorted(files):
             source = (ROOT / name).read_bytes()
             if name != "app/QuickDrive.ico":

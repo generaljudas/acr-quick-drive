@@ -39,7 +39,9 @@ For a bug report, include the launcher version, Steam build, stage, car, mode an
 
 ## Update or remove Quick Drive
 
-Extract each new version to a fresh folder. If the launcher reports **Ready**, use it with the existing adapter. If an owned adapter needs replacement, close ACR, review **Remove adapter**, then run setup from the new folder. Keep the previous extracted folder if you want to return to that version. Check its supported game build first.
+Quick Drive checks for releases in the background. Click **Update to …** when it appears. Quick Drive downloads and verifies the Windows package, updates its app files in place and opens again with your current selections. Your shortcut, adapter, custom tracks and Stage Manager registration stay in place. Finish any pending session launch before restarting.
+
+For an older version without the update button, extract the first updater-enabled ZIP to a writable folder and point your shortcut to its **Quick Drive.exe** once. If Quick Drive reports **Ready**, continue using the existing adapter. If an owned adapter needs replacement, close ACR, review **Remove adapter**, then run setup from the current app.
 
 To uninstall, close ACR, choose **Remove adapter** and review the files. Quick Drive verifies ownership, archives recognized runtime outputs and removes its loader. You can then delete the extracted application folder. User catalogs and player-save backups live separately in Local AppData. An adapter installed by a different tool must be managed through its original installer.
 
