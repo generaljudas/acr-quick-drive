@@ -1,19 +1,19 @@
 # Set up and use Quick Drive
 
-## Install the Windows preview
+## Install the Windows beta
 
-1. Download **ACR-Quick-Drive-v0.1.8-windows.zip** under **Assets** and the adjacent `.sha256` file to verify the download. The Windows ZIP contains the desktop executable, launcher scripts and pinned UE4SS add-on. GitHub’s **Source code** archives are for building the launcher yourself. [Quick Drive v0.1.8 release](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.1.8)
+1. Download **ACR-Quick-Drive-v0.2.0-beta.1-windows.zip** under **Assets** and the adjacent `.sha256` file to verify the download. The Windows ZIP contains the desktop executable, launcher scripts and pinned UE4SS add-on. GitHub’s **Source code** archives are for building the launcher yourself. [Quick Drive v0.2.0-beta.1 release](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.1)
 2. In PowerShell, run the command below from the download folder. Compare the full digest with the one on the release page or in the checksum file.
 
    ```powershell
-   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.1.8-windows.zip -Algorithm SHA256
+   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-beta.1-windows.zip -Algorithm SHA256
    ```
 
 3. Close ACR, choose **Extract All** in Explorer, and open **Quick Drive.exe** inside the extracted folder. Keep `app`, `mod` and `runtime` with the executable.
 4. If Steam discovery needs help, click **Locate ACR…** and choose the ACR game folder inside `steamapps\common`. Quick Drive verifies the Steam install record and remembers the folder for next time.
 5. Click **Set up launcher…**. Read the destination and file list, then select **Install add-on**. If you already see **Start Session**, the launcher recognized a compatible installation.
 
-The public preview requires Windows x64 with Windows PowerShell 5.1 and ACR Steam build **26756580**. Setup checks the original UE4SS ZIP and installs nine files under the game’s `acr\Binaries\Win64` directory. Setup works offline once you have the download. Steam must already be set up for offline play if you want to drive offline.
+The public beta requires Windows x64 with Windows PowerShell 5.1 and ACR Steam build **26756580**. Setup checks the original UE4SS ZIP and installs nine files under the game’s `acr\Binaries\Win64` directory. Setup works offline once you have the download. Steam must already be set up for offline play if you want to drive offline.
 
 ## Start a session
 
@@ -21,7 +21,7 @@ Pick a stage and car, choose **Hot Lap** for timed Free Practice or **Free Roam*
 
 Quick Drive reads your last Free Practice selection when it recognizes the stage and car. Before starting, it backs up an existing player save. For a standard Quick Drive installation, backups are under `%LOCALAPPDATA%\CreatorRallyQuickDrive\backups`. The adapter stops if a rally is in progress, a saved race event exists, or the local session checks fail.
 
-**Time of day** shows the starting clock for the selected stage. Morning and Evening light use its daylight window where known. Game setting uses ACR’s Free Practice selection.
+**Time of day** shows the starting clock for the selected stage. Morning and Evening light use its daylight window where known. On both Contour showcases these are 08:05 and 15:45. Noon is 12:00 and Night is 23:00. Quick Drive checks the selected clock at the service park. Game setting uses ACR’s Free Practice selection.
 
 ## Troubleshooting
 
@@ -39,13 +39,13 @@ For a bug report, include the launcher version, Steam build, stage, car, mode an
 
 ## Update or remove Quick Drive
 
-Extract each new version to a fresh folder. If the launcher reports **Ready**, use it with the existing adapter. If an owned adapter needs replacement, close ACR, review **Remove adapter**, then run setup from the new folder. Keep the previous extracted folder if you want to return to that preview. Check its supported game build first.
+Extract each new version to a fresh folder. If the launcher reports **Ready**, use it with the existing adapter. If an owned adapter needs replacement, close ACR, review **Remove adapter**, then run setup from the new folder. Keep the previous extracted folder if you want to return to that version. Check its supported game build first.
 
 To uninstall, close ACR, choose **Remove adapter** and review the files. Quick Drive verifies ownership, archives recognized runtime outputs and removes its loader. You can then delete the extracted application folder. User catalogs and player-save backups live separately in Local AppData. An adapter installed by a different tool must be managed through its original installer.
 
 ## Installed stages and recovery
 
-Open **Installed stages…** to see recognized custom tracks. A separate Contour stage-management service enables the following actions for supported LiDAR tracks with verified installation receipts. The public Quick Drive ZIP includes the launcher and UE4SS. You can launch installed stages without the Contour service. Download and verify the matching [Contour Stage Manager ZIP](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.3), extract it to a permanent folder and run **Register with Quick Drive.cmd**.
+Open **Installed stages…** to see recognized custom tracks. A separate Contour stage-management service enables the following actions for supported LiDAR tracks with verified installation receipts. The public Quick Drive ZIP includes the launcher and UE4SS. You can launch installed stages without the Contour service. Download and verify the matching [Contour Stage Manager ZIP](https://github.com/generaljudas/contour-track-painter/releases), extract it to a permanent folder and run **Register with Quick Drive.cmd**.
 
 - **Uninstall…** shows the stage, exact file changes and recovery location. Close ACR and review the plan. Stage Manager 1.0.0-preview.5 or newer removes the selected stage from both menus and takes superseded Contour menu archives out of the game folder. Saved projects and drafts remain available for rebuilding.
 - **Recovery copies…** lists backups in the Contour workspace. **Restore track…** restores a completed removal. **Recover change…** handles an interrupted operation. Restore newer removals first when later menu changes block restoration.
@@ -61,6 +61,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.p
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Preview -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Start -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap
 ```
+
+Use `-TimeOfDay morning`, `noon`, `evening` or `night` with Preview or Start. The default leaves the clock to ACR. Preview reports the resolved clock for an explicit choice.
 
 Use `-Mode freedrive` for Free Roam and `-KeepLogos` for standard logo playback. `-Action Status` reads the current request. `-Action Cancel -RequestId <id>` cancels a pending request with that ID.
 

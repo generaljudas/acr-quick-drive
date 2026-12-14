@@ -4,9 +4,9 @@
 
 Choose a stage and a car on your desktop and start a local Free Practice session in Assetto Corsa Rally. Quick Drive opens ACR through Steam and confirms when your selection reaches the service park. You start driving with the game’s own controls.
 
-**[Download Quick Drive v0.1.8 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.1.8/ACR-Quick-Drive-v0.1.8-windows.zip)** · [Release notes and SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.1.8)
+**[Download Quick Drive v0.2.0-beta.1 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.1/ACR-Quick-Drive-v0.2.0-beta.1-windows.zip)** · [Release notes and SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.1)
 
-Requires **Windows x64**, Windows PowerShell 5.1 and a Steam copy of Assetto Corsa Rally on build **26756580**. This is a public preview. Each game update needs a compatibility check.
+Requires **Windows x64**, Windows PowerShell 5.1 and a Steam copy of Assetto Corsa Rally on build **26756580**. This is a Windows beta. Each game update needs a compatibility check.
 
 ## First session
 
@@ -17,6 +17,8 @@ Requires **Windows x64**, Windows PowerShell 5.1 and a Steam copy of Assetto Cor
 Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks you already have installed. It reads your last Free Practice selection when available. Clear **Skip startup logos** to keep the normal intro. [Setup, troubleshooting and removal](docs/getting-started.md)
 
 ## Custom tracks
+
+Build **El Habal – La Noria (6.00 km)** or **Pánuco – Copala (13.35 km)** in [Contour](https://github.com/generaljudas/contour-track-painter/releases) under **New Track → Showcase stages**. After installation, reopen Quick Drive and select the stage for offline practice. The optional Stage Manager download is on the same Contour release page.
 
 Stage authors can supply a small catalog entry that ties a track to its installed menu files. The launcher checks those files before adding the stage to the picker. **Installed stages…** lists recognized custom tracks. Uninstall and restore are available with a separately registered Contour stage-management service. [Catalog format and an example](docs/custom-stages.md)
 

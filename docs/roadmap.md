@@ -1,8 +1,8 @@
 # Quick Drive roadmap
 
-## Public preview
+## Public beta
 
-The Windows preview supports Steam build **26756580**. Guided setup verifies the bundled UE4SS archive, shows its install plan and checks ownership on removal. The stage picker, CLI, optional logo skip and local session status are available. Custom catalogs work independently of the optional Contour management service.
+The Windows beta supports Steam build **26756580**. Guided setup verifies the bundled UE4SS archive, shows its install plan and checks ownership on removal. The stage picker, CLI, optional logo skip and local session status are available. Custom catalogs work independently of the optional Contour management service.
 
 | Area | Evidence | Next check |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ The Windows preview supports Steam build **26756580**. Guided setup verifies the
 
 ## Planned features
 
-- Confirm the stage-aware Morning and Evening light presets from the cockpit across different game skies.
+- Repeat the Gold Hill cockpit checks for Morning (08:05) and Evening light (15:45) on the two showcases and on different game skies.
 - Improve the handoff from Contour so creators can open a freshly installed stage in Quick Drive.
 - Show installed track versions and dependency health, and add saved session presets.
 - Assess each new Steam build before adding it to the supported list.
