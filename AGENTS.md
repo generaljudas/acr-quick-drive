@@ -4,6 +4,6 @@ This is the authoritative launcher source repository. Read README.md, docs/devel
 
 Use synthetic Steam/game fixtures for tests. Discover installed builds at runtime. Keep stock archives read-only, preserve unrelated mods and review the exact file changes before any real game-directory write. Never kill ACR or interact with online game modes. Do not confuse simulated session tests with a driver-confirmed run.
 
-Retain the existing local-mode, standalone-world and no-time-upload checks. Time-of-day support is pending implementation and in-game confirmation. Keep runtime pins/notices and the package allowlist in sync with changes. Do not commit runtime binaries, saves, user paths, credentials or installed game content.
+Retain the existing local-mode, standalone-world and no-time-upload checks. Time-of-day selection uses the Free Practice starting time and awaits a cockpit check. Keep runtime pins/notices and the package allowlist in sync with changes. Do not commit runtime binaries, saves, user paths, credentials or installed game content.
 
 The source was extracted from the checkpoint recorded in SOURCE-PROVENANCE.json. Old repository history remains intact. Public ZIPs bundle the pinned UE4SS archive. Only explicitly requested internal builds include a Contour service. Check docs/licensing.md for component terms and docs/roadmap.md for outstanding driver validation.

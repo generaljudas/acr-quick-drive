@@ -7,7 +7,7 @@ function Show-QDWindow([switch]$CheckForm) {
     $form.Icon = $icon
     $form.Text = 'Quick Drive | Assetto Corsa Rally'
     $form.AutoScaleMode = 'Dpi'
-    $form.ClientSize = New-Object Drawing.Size(550,405)
+    $form.ClientSize = New-Object Drawing.Size(550,469)
     $form.FormBorderStyle = 'FixedDialog'
     $form.MaximizeBox = $false
     $form.StartPosition = 'CenterScreen'
@@ -59,35 +59,46 @@ function Show-QDWindow([switch]$CheckForm) {
     [void]$modeBox.Items.Add('Hot Lap (timed Free Practice)')
     [void]$modeBox.Items.Add('Free Roam (untimed Free Drive)')
     $modeBox.SelectedIndex = 0
+    $timeBox = Add-QDPicker 'Time of day' 210
     $logos = New-Object Windows.Forms.CheckBox
-    $logos.Location = New-Object Drawing.Point(24,210)
+    $logos.Location = New-Object Drawing.Point(24,274)
     $logos.Size = New-Object Drawing.Size(230,32)
     $logos.Text = 'Skip startup logos'
     $logos.Checked = $true
     $form.Controls.Add($logos)
     $start = New-Object Windows.Forms.Button
     $start.Text = 'Start Session'
-    $start.Location = New-Object Drawing.Point(24,254)
+    $start.Location = New-Object Drawing.Point(24,318)
     $start.Size = New-Object Drawing.Size(155,40)
     $form.Controls.Add($start)
     $cancel = New-Object Windows.Forms.Button
     $cancel.Text = 'Cancel request'
-    $cancel.Location = New-Object Drawing.Point(191,254)
+    $cancel.Location = New-Object Drawing.Point(191,318)
     $cancel.Size = New-Object Drawing.Size(135,40)
     $cancel.Visible = $false
     $form.Controls.Add($cancel)
     $remove = New-Object Windows.Forms.LinkLabel
     $remove.Text = 'Remove adapter'
-    $remove.Location = New-Object Drawing.Point(395,265)
+    $remove.Location = New-Object Drawing.Point(395,329)
     $remove.Size = New-Object Drawing.Size(130,24)
     $form.Controls.Add($remove)
-    $status = Add-QDLabel '' 24 309 500 77
+    $status = Add-QDLabel '' 24 373 500 77
     $status.AccessibleName = 'Session status'
     $status.ForeColor = [Drawing.Color]::FromArgb(65,71,78)
     $form.AcceptButton = $start
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 400
-    $ui = @{Run=$null; Install=$null; Stages=@(); Cars=@()}
+    $ui = @{Run=$null; Install=$null; Stages=@(); Cars=@(); Times=@()}
+    $refreshTimes = {
+        $previous = $timeBox.SelectedIndex
+        $world = if ($stageBox.SelectedIndex -ge 0) { $ui.Stages[$stageBox.SelectedIndex].World }
+        $build = if ($ui.Install) { $ui.Install.Build }
+        $ui.Times = @(Get-QDTimeOptions $world $build)
+        $timeBox.Items.Clear()
+        foreach ($time in $ui.Times) { [void]$timeBox.Items.Add($time.name) }
+        $timeBox.SelectedIndex = [Math]::Max(0,$previous)
+    }
+    $stageBox.Add_SelectedIndexChanged($refreshTimes)
 
     $refresh = {
         $ui.Install = Get-QuickDriveInstallation
@@ -121,7 +132,8 @@ function Show-QDWindow([switch]$CheckForm) {
                 }
             }
         } catch { $status.Text = $_.Exception.Message }
-        foreach ($box in @($stageBox,$carBox,$modeBox,$logos)) { $box.Enabled = $ui.Install.Ready }
+        & $refreshTimes
+        foreach ($box in @($stageBox,$carBox,$modeBox,$timeBox,$logos)) { $box.Enabled = $ui.Install.Ready }
     }
     $start.Add_Click({
         try {
@@ -143,9 +155,9 @@ function Show-QDWindow([switch]$CheckForm) {
                 return
             }
             $mode = if ($modeBox.SelectedIndex -eq 0) {'hotlap'} else {'freedrive'}
-            $ui.Run = Start-QDLaunch $ui.Stages[$stageBox.SelectedIndex].Id $ui.Cars[$carBox.SelectedIndex].Id $mode $logos.Checked
+            $ui.Run = Start-QDLaunch $ui.Stages[$stageBox.SelectedIndex].Id $ui.Cars[$carBox.SelectedIndex].Id $mode $logos.Checked $ui.Times[$timeBox.SelectedIndex].id
             $start.Enabled = $false
-            foreach ($box in @($stageBox,$carBox,$modeBox,$logos,$remove,$manage)) { $box.Enabled = $false }
+            foreach ($box in @($stageBox,$carBox,$modeBox,$timeBox,$logos,$remove,$manage)) { $box.Enabled = $false }
             $cancel.Visible = $true
             $status.Text = 'Starting ACR through Steam...'
             $timer.Start()
@@ -183,7 +195,7 @@ function Show-QDWindow([switch]$CheckForm) {
                 Close-QDLaunch $ui.Run
                 $ui.Run = $null
                 $cancel.Visible = $false
-                foreach ($box in @($stageBox,$carBox,$modeBox,$logos,$start,$remove,$manage)) { $box.Enabled = $true }
+                foreach ($box in @($stageBox,$carBox,$modeBox,$timeBox,$logos,$start,$remove,$manage)) { $box.Enabled = $true }
             }
         } catch { $status.Text = $_.Exception.Message }
     })
@@ -191,7 +203,7 @@ function Show-QDWindow([switch]$CheckForm) {
         & $refresh
         if ($CheckForm) {
             [void]$form.CreateControl()
-            Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$modeBox.Text;
+            Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$modeBox.Text; time_of_day=$timeBox.Text; times=@($timeBox.Items);
                 stages=$stageBox.Items.Count; cars=$carBox.Items.Count; modes=@($modeBox.Items | ForEach-Object { [string]$_ });
                 button=$start.Text; enabled=$start.Enabled; skip_logos=$logos.Checked; detail=$status.Text}
         } else { [void]$form.ShowDialog() }

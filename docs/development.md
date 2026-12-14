@@ -13,7 +13,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\BuildLaunc
 
 The original Quick Drive icon is embedded in the desktop executable and used by its windows. Its source artwork is `app/QuickDrive.png`; `app/QuickDrive.ico` contains nine sizes from 16 to 256 pixels. After changing the artwork, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\CreateIcon.ps1` before building the launcher. The artwork was generated with built-in ImageGen using the [saved prompt](../build/QuickDriveIcon.prompt.txt).
 
-The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receipt live in `Game.ps1` and `Install.ps1`. `Catalog.ps1` resolves stock and custom selections. `Session.ps1` writes short-lived local requests and reads progress from the game adapter in `mod/CreatorRallySession/Scripts/main.lua`. The adapter checks the world, Free Practice configuration, time-upload setting and final selection before confirming arrival.
+The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receipt live in `Game.ps1` and `Install.ps1`. `Catalog.ps1` resolves stock and custom selections. `Session.ps1` writes short-lived local requests and reads progress from the game adapter in `mod/CreatorRallySession/Scripts/main.lua`. The adapter checks the world, Free Practice configuration, time-upload setting and final selection before confirming arrival. Quick Drive resolves morning and evening from the stage sky times audited for the supported Steam build. Explicit launches carry the selected minute of the day and confirm the clock at service park. Game setting leaves the Free Practice time as ACR supplies it.
 
 ## Fixtures
 

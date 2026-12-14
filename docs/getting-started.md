@@ -21,6 +21,8 @@ Pick a stage and car, choose **Hot Lap** for timed Free Practice or **Free Roam*
 
 Quick Drive reads your last Free Practice selection when it recognizes the stage and car. Before starting, it backs up an existing player save. For a standard Quick Drive installation, backups are under `%LOCALAPPDATA%\CreatorRallyQuickDrive\backups`. The adapter stops if a rally is in progress, a saved race event exists, or the local session checks fail.
 
+**Time of day** shows the starting clock for the selected stage. Morning and Evening light use its daylight window where known. Game setting uses ACR’s Free Practice selection.
+
 ## Troubleshooting
 
 | What you see | What to do |

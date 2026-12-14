@@ -18,6 +18,20 @@ local raw = read_file(dir .. "request.txt", 600)
 if not raw then return end
 local id, expiry, build, mode, track, car, level = raw:match(
     "^ACRQ1 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+)\r?\n$")
+local time_choice
+if not id then
+    id, expiry, build, mode, track, car, level, time_choice = raw:match(
+        "^ACRQ2 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+)\r?\n$")
+end
+local minute_token
+if not id then
+    id, expiry, build, mode, track, car, level, time_choice, minute_token = raw:match(
+        "^ACRQ3 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%d+)\r?\n$")
+end
+local legacy_times = {morning=360, noon=720, evening=1080, night=1380}
+local start_minute = tonumber(minute_token) or legacy_times[time_choice]
+local start_seconds = start_minute and start_minute * 60
+local start_clock
 if not id or #id ~= 32 then return end
 local claimed = dir .. "claimed-" .. id .. ".txt"
 if not os.rename(dir .. "request.txt", claimed) then return end
@@ -50,6 +64,11 @@ local ok, why = pcall(function()
     check_request()
     assert(build == "26756580", "Unaudited game build")
     assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
+    assert(not time_choice or legacy_times[time_choice], "Unknown time of day")
+    if minute_token then
+        assert(#minute_token <= 4 and start_minute >= 0 and start_minute < 1440, "Invalid starting time")
+        start_clock = ("%02d:%02d"):format(math.floor(start_minute / 60), start_minute % 60)
+    end
     assert(#track <= 128 and #car <= 128 and #level <= 128, "Invalid row length")
 end)
 if not ok then status("error", why); return end
@@ -203,6 +222,7 @@ local function selection(lib, pc, settings)
     if not valid(data) then return false end
     return lib:GetCurrentTrackId(pc):ToString() == track and data.CarId:ToString() == car
         and settings.FreePracticeRaceOptions.bFreeDrive == (mode == "freedrive")
+        and (not time_choice or settings.WeatherOptions.StartingTime.TimeSeconds == start_seconds)
 end
 
 local phase = "menu"
@@ -250,9 +270,12 @@ local function tick()
         if not current_object("WB_ServiceParkPage_C", world, shown) then return false end
         local settings = typed_settings(lib, pc)
         if not settings or not selection(lib, pc, settings) then
-            error("Service park visible but selected car, stage or mode could not be confirmed")
+            error("Service park visible but the requested session settings could not be confirmed")
         end
-        status("park", "Service park confirmed " .. track .. " " .. car .. " " .. mode .. " " .. map)
+        local proof = "Service park confirmed " .. track .. " " .. car .. " " .. mode .. " " .. map
+        if time_choice then proof = proof .. " " .. time_choice end
+        if start_clock then proof = proof .. " " .. start_clock end
+        status("park", proof)
         trace("park", map)
         return true
     end
@@ -301,6 +324,11 @@ local function tick()
         cfg:ServerSetTrack(FName(track))
         cfg:ServerSetCar(FName(car))
         settings.FreePracticeRaceOptions.bFreeDrive = mode == "freedrive"
+        if time_choice then
+            settings.WeatherOptions.StartingTime.TimeSeconds = start_seconds
+            assert(settings.WeatherOptions.StartingTime.TimeSeconds == start_seconds,
+                "Free Practice did not accept the selected starting time")
+        end
         phase = "verify"
         status("setup", "Waiting for the game to report the requested stage, car and mode")
         return false

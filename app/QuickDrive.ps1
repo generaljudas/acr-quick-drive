@@ -4,6 +4,7 @@ param(
     [string]$Stage,
     [string]$Car,
     [ValidateSet('hotlap','freedrive')][string]$Mode = 'hotlap',
+    [ValidateSet('default','morning','noon','evening','night')][string]$TimeOfDay = 'default',
     [switch]$KeepLogos,
     [string]$RequestId,
     [string]$PlanId,
@@ -30,7 +31,7 @@ try {
         . (Join-Path $PSScriptRoot 'RecoveryWindow.ps1')
         Show-QDWindow -CheckForm:$CheckForm
     } elseif ($Action -eq 'Start') {
-        $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos)
+        $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos) $TimeOfDay.ToLowerInvariant()
         try {
             Write-QDJson @{id=$run.Request.id; state='launching'; detail='Starting ACR through Steam.'}
             $last = ''
@@ -60,9 +61,9 @@ try {
                 $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $install.Bridge
                 if ($Action -eq 'Catalog') {
                     Write-QDJson @{build=$install.Build; stages=$catalog.Stages; cars=$catalog.Cars;
-                        saved=$catalog.Saved; modes=@('hotlap','freedrive'); adapter_ready=$install.Ready}
+                        saved=$catalog.Saved; modes=@('hotlap','freedrive'); times=@($script:QDTimeLabels.Keys); adapter_ready=$install.Ready}
                 } else {
-                    $selection = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode.ToLowerInvariant()
+                    $selection = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode.ToLowerInvariant() $TimeOfDay.ToLowerInvariant()
                     Write-QDJson @{state='preview'; selection=$selection; skip_logos=(!$KeepLogos); adapter_ready=$install.Ready}
                 }
             }

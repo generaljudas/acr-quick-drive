@@ -9,7 +9,8 @@ end
 local adapter = adapter_source or read("mod/CreatorRallySession/Scripts/main.lua")
 local fixture = fixture_source or read("tests/MockGame.lua")
 local cases = {"timed", "freedrive", "title", "busy", "saved", "online", "forged-mode",
-               "wrong-world", "wrong-car", "cancel", "upload", "late-upload", "expired", "idle"}
+               "wrong-world", "wrong-car", "cancel", "upload", "late-upload", "expired", "idle", "night", "wrong-time", "unknown-time",
+               "morning", "noon", "evening", "explicit_night", "invalid_minute"}
 for _, scenario in ipairs(cases) do
     local env = setmetatable({scenario = scenario}, {__index = _G})
     assert(load(fixture, "@mock-game", "t", env))()
@@ -17,4 +18,4 @@ for _, scenario in ipairs(cases) do
     local ok, reason = pcall(env.finish_test)
     assert(ok, scenario .. ": " .. tostring(reason))
 end
-print("14 offline session scenarios passed")
+print(#cases .. " offline session scenarios passed")

@@ -1,4 +1,48 @@
-# Host side of the ACRQ1 single-player session protocol. Windows PowerShell 5.1.
+# Host side of the single-player session protocol. Windows PowerShell 5.1.
+$script:QDTimeLabels = [ordered]@{
+    default='Game setting'; morning='Morning'; noon='Noon'
+    evening='Evening light'; night='Night'
+}
+
+# UE sky CardinalHours for Steam build 26756580. A unit is 1/100 of an hour.
+# The Contour-generated LiDAR worlds inherit the Hafren South sky.
+$script:QDDaylight = @{
+    AlsaceS2Munster          = @(690, 2001)
+    AlsaceS4Saverne          = @(696, 1998)
+    GreeceS3Elatia           = @(497, 1991)
+    GreeceS4Loutraki         = @(514, 1978)
+    LivignoIceDrivingSchool  = @(709, 1792)
+    MonteCarloS2Sisteron     = @(808, 1752)
+    SwedenS1Vargasen         = @(785, 1671)
+    SwedenS3Fredriksberg     = @(781, 1667)
+    WalesS3HafrenNorth       = @(735, 1649)
+    WalesS4HafrenSouth       = @(735, 1649)
+}
+
+function Get-QDTimeOptions([string]$World, [string]$Build) {
+    # Use conservative daylight hours for worlds with no verified sky schedule.
+    $morning = 9 * 60
+    $evening = 15 * 60
+    if ($Build -ceq '26756580') {
+        if ($World -cmatch '\AContourLidar[a-f0-9]{12}\z') { $World = 'WalesS4HafrenSouth' }
+        if ($World -ceq 'MonteCarloS1Bollene') { $World = 'MonteCarloS2Sisteron' }
+        if ($script:QDDaylight.ContainsKey($World)) {
+            $sunrise, $sunset = $script:QDDaylight[$World]
+            $morning = [int](5 * [Math]::Round(($sunrise * 0.6 + 45) / 5))
+            $evening = [int](5 * [Math]::Round(($sunset * 0.6 - 45) / 5))
+        }
+    }
+    $minutes = @{morning=$morning; noon=720; evening=$evening; night=1380}
+    foreach ($key in $script:QDTimeLabels.Keys) {
+        if ($key -ceq 'default') {
+            [pscustomobject]@{id=$key; name=$script:QDTimeLabels[$key]; minute=$null; clock=$null}
+        } else {
+            $minute = $minutes[$key]
+            $clock = '{0:00}:{1:00}' -f [Math]::Floor($minute / 60),($minute % 60)
+            [pscustomobject]@{id=$key; name=('{0} ({1})' -f $script:QDTimeLabels[$key],$clock); minute=$minute; clock=$clock}
+        }
+    }
+}
 
 function Write-QDText([string]$Path, [string]$Text) {
     $tmp = $Path + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
@@ -36,9 +80,13 @@ function Get-QDState([string]$Bridge, $Request) {
     } catch [IO.IOException] { } # The adapter publishes a new status between reads.
     if ($state -ceq 'park') {
         $proof = 'Service park confirmed {0} {1} {2} {3}' -f $Request.stage,$Request.car,$Request.mode,$Request.world
+        if ($Request.time_of_day -and $Request.time_of_day -cne 'default') {
+            $proof += ' ' + $Request.time_of_day
+            if ($Request.start_clock) { $proof += ' ' + $Request.start_clock }
+        }
         if ($detail -cne $proof) {
             $state = 'error'
-            $detail = 'The service park did not match the selected stage, car and mode.'
+            $detail = 'The service park did not match the requested session settings.'
         }
     }
     if ($state -notin 'park','error') {
@@ -53,7 +101,8 @@ function Get-QDState([string]$Bridge, $Request) {
     [pscustomobject]@{id=$id; state=$state; detail=$detail}
 }
 
-function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$Car, [string]$Mode) {
+function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$Car, [string]$Mode, [string]$TimeOfDay='default') {
+    if ($TimeOfDay -cnotin $script:QDTimeLabels.Keys) { throw 'Choose an available time of day.' }
     if ($Mode -cnotin 'hotlap','freedrive') { throw 'Choose a local Hot Lap or Free Roam session.' }
     if (!$Stage) { $Stage = $Catalog.Saved.Stage }
     if (!$Car) { $Car = $Catalog.Saved.Car }
@@ -67,8 +116,9 @@ function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$
         if ($value -cnotmatch '\A[A-Za-z0-9_]{1,120}\z') { throw 'Invalid selection identifier.' }
     }
     if ($Build -cnotmatch '\A[0-9]+\z') { throw 'Unrecognized Steam build.' }
-    [pscustomobject]@{stage=$Stage; car=$Car; world=$world; mode=$Mode; build=$Build;
-        stage_name=$stageRows[0].Name; car_name=$carRows[0].Name}
+    $time = Get-QDTimeOptions $world $Build | Where-Object id -CEQ $TimeOfDay
+    [pscustomobject]@{stage=$Stage; car=$Car; world=$world; mode=$Mode; time_of_day=$TimeOfDay; build=$Build;
+        start_minute=$time.minute; start_clock=$time.clock; stage_name=$stageRows[0].Name; car_name=$carRows[0].Name}
 }
 
 function Assert-QDGameClosed {
@@ -133,13 +183,13 @@ function Close-QDLaunch($Run) {
     } finally { $Run.Lock.Dispose() }
 }
 
-function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$SkipLogos) {
+function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$SkipLogos, [string]$TimeOfDay='default') {
     Assert-QDGameClosed
     $install = Get-QuickDriveInstallation
     if (!$install.Ready) { throw $install.Detail }
     $bridge = $install.Bridge
     $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $bridge
-    $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode
+    $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode $TimeOfDay
     [void][IO.Directory]::CreateDirectory($bridge)
     $lock = $null
     $run = $null
@@ -157,9 +207,12 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
         $id = [guid]::NewGuid().ToString('N')
         $expiry = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 300
         $request = [ordered]@{id=$id; expires=$expiry; build=$s.build; mode=$s.mode; stage=$s.stage; car=$s.car;
-            world=$s.world; stage_name=$s.stage_name; car_name=$s.car_name; skip_logos=$SkipLogos;
+            world=$s.world; time_of_day=$s.time_of_day; start_minute=$s.start_minute; start_clock=$s.start_clock; stage_name=$s.stage_name; car_name=$s.car_name; skip_logos=$SkipLogos;
             profile_backup=(Backup-QDProfile $bridge)}
         $wire = "ACRQ1 $id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world)" + [char]10
+        if ($s.time_of_day -cne 'default') {
+            $wire = "ACRQ3 $id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world) $($s.time_of_day) $($s.start_minute)" + [char]10
+        }
         Write-QDText (Join-Path $bridge 'last-session.json') ($request | ConvertTo-Json -Compress)
         $run = [pscustomobject]@{Request=[pscustomobject]$request; Wire=$wire; Lock=$lock;
             Bridge=$bridge; Timer=[Diagnostics.Stopwatch]::StartNew()}

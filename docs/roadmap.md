@@ -13,7 +13,7 @@ The Windows preview supports Steam build **26756580**. Guided setup verifies the
 
 ## Planned features
 
-- Add time-of-day selection after validating the local game interface in a driving session.
+- Confirm the stage-aware Morning and Evening light presets from the cockpit across different game skies.
 - Improve the handoff from Contour so creators can open a freshly installed stage in Quick Drive.
 - Show installed track versions and dependency health, and add saved session presets.
 - Assess each new Steam build before adding it to the supported list.

@@ -12,7 +12,7 @@ Requires **Windows x64**, Windows PowerShell 5.1 and a Steam copy of Assetto Cor
 
 1. Close ACR. Extract the entire Windows ZIP to its own folder and open **Quick Drive.exe**.
 2. If prompted, choose **Locate ACR…** and select the game folder under `steamapps\common`. Choose **Set up launcher…**, review the nine files it will add, then choose **Install add-on**. The included UE4SS add-on passes your selections to ACR and can be installed offline.
-3. Pick a stage, car and mode. **Hot Lap** starts timed Free Practice. **Free Roam** turns timing off. Click **Start Session** and wait for the service park.
+3. Pick a stage, car and mode. **Hot Lap** starts timed Free Practice. **Free Roam** turns timing off. Use **Time of day** to choose stage-local lighting or keep **Game setting**. Click **Start Session** and wait for the service park.
 
 Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks you already have installed. It reads your last Free Practice selection when available. Clear **Skip startup logos** to keep the normal intro. [Setup, troubleshooting and removal](docs/getting-started.md)
 
