@@ -28,6 +28,18 @@ if not id then
     id, expiry, build, mode, track, car, level, time_choice, minute_token = raw:match(
         "^ACRQ3 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%d+)\r?\n$")
 end
+local weather
+if not id then
+    id, expiry, build, mode, track, car, level, time_choice, minute_token, weather = raw:match(
+        "^ACRQ4 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%S+) (%a+)\r?\n$")
+    if time_choice == "default" and minute_token == "-" then time_choice, minute_token = nil, nil end
+end
+-- EWeatherType values in DT_WeatherTypes for Steam build 26756580.
+local weather_types = {
+    clear=0, lightclouds=1, heavyclouds=2, lightfog=3, heavyfog=4, lightrain=5,
+    heavyrain=6, storm=7, lightsnow=8, heavysnow=9, blizzard=10
+}
+local weather_type = weather_types[weather]
 local legacy_times = {morning=360, noon=720, evening=1080, night=1380}
 local start_minute = tonumber(minute_token) or legacy_times[time_choice]
 local start_seconds = start_minute and start_minute * 60
@@ -64,9 +76,10 @@ local ok, why = pcall(function()
     check_request()
     assert(build == "26756580", "Unaudited game build")
     assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
+    assert(not weather or weather_type ~= nil, "Unknown weather preset")
     assert(not time_choice or legacy_times[time_choice], "Unknown time of day")
     if minute_token then
-        assert(#minute_token <= 4 and start_minute >= 0 and start_minute < 1440, "Invalid starting time")
+        assert(minute_token:match("^%d+$") and #minute_token <= 4 and start_minute < 1440, "Invalid starting time")
         start_clock = ("%02d:%02d"):format(math.floor(start_minute / 60), start_minute % 60)
     end
     assert(#track <= 128 and #car <= 128 and #level <= 128, "Invalid row length")
@@ -217,12 +230,18 @@ local function typed_settings(lib, pc)
     return settings
 end
 
+local function weather_matches(options)
+    return options.Preset.WeatherType == weather_type and options.Preset.bRandom == false
+        and options.bDynamicWeather == false
+end
+
 local function selection(lib, pc, settings)
     local data = lib:GetLocalPlayerParticipantDataComponent(pc, 0)
     if not valid(data) then return false end
     return lib:GetCurrentTrackId(pc):ToString() == track and data.CarId:ToString() == car
         and settings.FreePracticeRaceOptions.bFreeDrive == (mode == "freedrive")
         and (not time_choice or settings.WeatherOptions.StartingTime.TimeSeconds == start_seconds)
+        and (not weather or weather_matches(settings.WeatherOptions))
 end
 
 local phase = "menu"
@@ -275,6 +294,7 @@ local function tick()
         local proof = "Service park confirmed " .. track .. " " .. car .. " " .. mode .. " " .. map
         if time_choice then proof = proof .. " " .. time_choice end
         if start_clock then proof = proof .. " " .. start_clock end
+        if weather then proof = proof .. " " .. weather end
         status("park", proof)
         trace("park", map)
         return true
@@ -329,8 +349,15 @@ local function tick()
             assert(settings.WeatherOptions.StartingTime.TimeSeconds == start_seconds,
                 "Free Practice did not accept the selected starting time")
         end
+        if weather then
+            local options = settings.WeatherOptions
+            options.bDynamicWeather = false
+            options.Preset.bRandom = false
+            options.Preset.WeatherType = weather_type
+            assert(weather_matches(settings.WeatherOptions), "Free Practice did not accept the selected weather")
+        end
         phase = "verify"
-        status("setup", "Waiting for the game to report the requested stage, car and mode")
+        status("setup", "Waiting for the game to confirm the session settings")
         return false
     end
     if phase == "verify" then

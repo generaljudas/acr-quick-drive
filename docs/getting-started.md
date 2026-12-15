@@ -23,6 +23,18 @@ Quick Drive reads your last Free Practice selection when it recognizes the stage
 
 **Time of day** shows the starting clock for the selected stage. Morning and Evening light use its daylight window where known. On both Contour showcases these are 08:05 and 15:45. Noon is 12:00 and Night is 23:00. Quick Drive checks the selected clock at the service park. Game setting uses ACR’s Free Practice selection.
 
+## Weather
+
+The weather preview requires the new launcher and its matching add-on. The published v0.2.0-beta.1 download has the earlier time picker. If you have a previous add-on, follow the [update steps](#update-or-remove-quick-drive) first.
+
+Select **Weather** beside **Time of day**. Try **Noon** with **Heavy rain** to see the rain in daylight. To change only the weather, leave the clock on **Game setting**. The controls work with both local modes and already installed Contour tracks. No rebuild is needed.
+
+- **Game setting** leaves Free Practice weather as ACR supplies it. Choose **Clear** to request clear skies explicitly.
+- Choose **Light rain**, **Heavy rain** or **Storm** for rain. **Light clouds**, **Heavy clouds**, **Light fog** and **Heavy fog** are also available.
+- **Light snow**, **Heavy snow** and **Blizzard** appear on Contour LiDAR tracks and the stock tracks outside Greece. Switching to a stage without the selected preset resets Weather to **Game setting**.
+
+Quick Drive requests a fixed preset, turns off random selection and dynamic weather for that request, and checks the settings at the service park. ACR controls local conditions and the road surface. A snow preset does not replace the stage scenery or guarantee snow cover.
+
 ## Troubleshooting
 
 | What you see | What to do |
@@ -63,6 +75,14 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.p
 ```
 
 Use `-TimeOfDay morning`, `noon`, `evening` or `night` with Preview or Start. The default leaves the clock to ACR. Preview reports the resolved clock for an explicit choice.
+
+Use `-Weather` with Preview or Start. Each stage in Catalog lists its supported IDs under `weather`. For example, preview an afternoon downpour with the following command.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Preview -Stage WelesS4HafrenSouthFullForward -Car SubaruImprezaS3 -TimeOfDay evening -Weather heavyrain
+```
+
+The common choices are `default`, `clear`, `lightclouds`, `heavyclouds`, `lightrain`, `heavyrain`, `storm`, `lightfog` and `heavyfog`. Snow-enabled stages also list `lightsnow`, `heavysnow` and `blizzard`.
 
 Use `-Mode freedrive` for Free Roam and `-KeepLogos` for standard logo playback. `-Action Status` reads the current request. `-Action Cancel -RequestId <id>` cancels a pending request with that ID.
 

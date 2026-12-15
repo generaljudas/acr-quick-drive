@@ -12,7 +12,9 @@ Requires **Windows x64**, Windows PowerShell 5.1 and a Steam copy of Assetto Cor
 
 1. Close ACR. Extract the entire Windows ZIP to its own folder and open **Quick Drive.exe**.
 2. If prompted, choose **Locate ACR…** and select the game folder under `steamapps\common`. Choose **Set up launcher…**, review the nine files it will add, then choose **Install add-on**. The included UE4SS add-on passes your selections to ACR and can be installed offline.
-3. Pick a stage, car and mode. **Hot Lap** starts timed Free Practice. **Free Roam** turns timing off. Use **Time of day** to choose stage-local lighting or keep **Game setting**. Click **Start Session** and wait for the service park.
+3. Pick a stage, car and mode. **Hot Lap** starts timed Free Practice. **Free Roam** turns timing off. Choose **Time of day** and click **Start Session**. Wait for the service park.
+
+**Weather preview** is available in this branch with the matching add-on. The published beta.1 predates this feature. Try **Heavy rain** at **Noon** on an installed Contour stage. You can choose weather and time independently, or leave either on **Game setting**. [Presets and stage support](docs/getting-started.md#weather)
 
 Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks you already have installed. It reads your last Free Practice selection when available. Clear **Skip startup logos** to keep the normal intro. [Setup, troubleshooting and removal](docs/getting-started.md)
 

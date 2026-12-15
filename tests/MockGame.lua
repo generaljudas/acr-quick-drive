@@ -18,6 +18,22 @@ local requested = (scenario=='explicit_night' or scenario=='invalid_minute') and
 if minute then
  v[root..'request.txt']=('ACRQ3 %s %d 26756580 %s ZeliForward Car306 GreeceS3Elatia %s %d\n'):format(rid,expires,m,requested,minute)
 end
+local presets = {clear=0,lightclouds=1,heavyclouds=2,lightfog=3,heavyfog=4,lightrain=5,heavyrain=6,
+                 storm=7,lightsnow=8,heavysnow=9,blizzard=10}
+local park_change = scenario=='wrong-weather' or scenario=='random-weather' or scenario=='dynamic-weather'
+local weather_ok = presets[scenario] or scenario=='rain-evening'
+local weather_case = weather_ok or park_change or scenario=='unknown-weather' or scenario=='bad-clock'
+                     or scenario=='missing-minute' or scenario=='rejected-weather'
+local level = weather_case and 'ContourLidar123456789abc' or 'GreeceS3Elatia'
+local weather = presets[scenario] and scenario or 'heavyrain'
+if weather_case then
+ local time = 'default -'
+ if scenario=='rain-evening' then time='evening 945'; m='freedrive' end
+ if scenario=='unknown-weather' then weather='ash' end
+ if scenario=='bad-clock' then time='default 720' end
+ if scenario=='missing-minute' then time='morning -' end
+ v[root..'request.txt']=('ACRQ4 %s %d 26756580 %s ZeliForward Car306 %s %s %s\n'):format(rid,expires,m,level,time,weather)
+end
 v['D:/mod/bridge-path.txt']='D:\\bridge'
 io={open=function(path,mode)
  if mode=='rb' and not v[path] then return nil end
@@ -32,13 +48,19 @@ rename=function(a,b) if not v[a] or v[b] then return nil end v[b]=v[a];v[a]=nil;
 local function name(n)return {ToString=function()return n end} end
 FName=name
 local world={IsValid=function()return true end}
-function world:GetFName()return name(park and (scenario=='wrong-world' and 'Other' or 'GreeceS3Elatia') or 'MainMenuWales') end
+function world:GetFName()return name(park and (scenario=='wrong-world' and 'Other' or level) or 'MainMenuWales') end
 function world:GetFullName()return self:GetFName():ToString() end
 local function obj(n)
  return {IsValid=function()return true end,GetFullName=function()return n end,GetWorld=function()return world end, IsVisible=function()return true end,IsA=function(self,cls)return cls=='/Script/UMG.UserWidget' end, IsInViewport=function()return true end}
 end
 local pc=obj('pc'); local cfg=obj('cfg');local flow=obj('flow');local title=obj('title');local settings=obj('settings')
-settings.WeatherOptions={StartingTime={TimeSeconds=34200}}
+local options={StartingTime={TimeSeconds=34200},Preset={WeatherType=1,bRandom=true,RandomUniform=0.4},
+               bDynamicWeather=true,StartingWetness=0.35,StartingGripLevel=2,TimeSpeed=1}
+settings.WeatherOptions=options
+if scenario=='rejected-weather' then
+ options.Preset.WeatherType=nil
+ setmetatable(options.Preset,{__newindex=function() end})
+end
 settings.FreePracticeRaceOptions={bFreeDrive=false};settings.bTimeUploadAllowed=scenario=='upload'
 function settings:IsA(cls)return cls=='/Script/acr.RaceEventRaceSettingsFreePracticeComponent' end
 function cfg:GetOwner()return pc end;function flow:GetOwner()return pc end
@@ -48,7 +70,13 @@ function cfg:ServerSetRaceEventConfigurationId(t) cfgid=t.Row:ToString();assert(
 function cfg:ServerSetTrack(t)stage=t:ToString() end
 function cfg:ServerSetCar(x)savedcar=x:ToString() end
 function flow:ServerExecuteFlow(x)
- if x:ToString()=='FSM.Flow.SetupRaceEvent' then packed=true else assert(x:ToString()=='FSM.Flow.StartRaceEvent');nstart=nstart+1;park=true; if scenario=='wrong-time' then settings.WeatherOptions.StartingTime.TimeSeconds=34200 end end
+ if x:ToString()=='FSM.Flow.SetupRaceEvent' then packed=true; return end
+ assert(x:ToString()=='FSM.Flow.StartRaceEvent')
+ nstart=nstart+1;park=true
+ if scenario=='wrong-time' then options.StartingTime.TimeSeconds=34200 end
+ if scenario=='wrong-weather' then options.Preset.WeatherType=0 end
+ if scenario=='random-weather' then options.Preset.bRandom=true end
+ if scenario=='dynamic-weather' then options.bDynamicWeather=true end
 end
 function FindAllOf(c)
  if c=='WB_MainMenu_C' and not park and not testtitle then return {obj('main')} end
@@ -80,13 +108,25 @@ function finish_test()
  if callback then for i=1,8 do if i==3 and scenario=='late-upload' then settings.bTimeUploadAllowed=true end; if callback() then break end end end
  local status=v[root..'status.txt']
  assert(status,'missing status');local good=scenario=='timed' or scenario=='freedrive' or scenario=='title' or scenario=='night' or minute and scenario~='invalid_minute'
- if good then
-    assert(settings.WeatherOptions.StartingTime.TimeSeconds==(minute and minute*60 or scenario=='night' and 82800 or 34200))
+ assert(options.StartingWetness==0.35 and options.StartingGripLevel==2 and options.TimeSpeed==1 and options.Preset.RandomUniform==0.4)
+ if not weather_case then assert(options.Preset.WeatherType==1 and options.Preset.bRandom and options.bDynamicWeather) end
+ if good or weather_ok then
+    assert(options.StartingTime.TimeSeconds==(minute and minute*60 or scenario=='night' and 82800 or scenario=='rain-evening' and 56700 or 34200))
+    if weather_ok then
+        assert(options.Preset.WeatherType==presets[weather] and not options.Preset.bRandom and not options.bDynamicWeather)
+        local suffix = scenario=='rain-evening' and ' evening 15:45 ' or ' '
+        assert(status:find(level..suffix..weather..'\n',1,true),status)
+    end
     if minute then
         local clock = ('%02d:%02d'):format(math.floor(minute/60),minute%60)
         assert(status:find(' GreeceS3Elatia '..requested..' '..clock..'\n',1,true),status)
     end
     if scenario=='night' then assert(status:match(' GreeceS3Elatia night\n$')) end
-    assert(status:find(' park Service park confirmed ZeliForward Car306 '..m..' GreeceS3Elatia',1,true),status);assert(nstart==1 and nset==1); assert(ntitle==(scenario=='title' and 1 or 0))
- else assert(status:find(' error ',1,true),status);if scenario~='wrong-world' and scenario~='wrong-car' and scenario~='wrong-time' then assert(nstart==0) end; if scenario=='forged-mode' or scenario=='online' then assert(nset==0) end end
+    assert(status:find(' park Service park confirmed ZeliForward Car306 '..m..' '..level,1,true),status);assert(nstart==1 and nset==1); assert(ntitle==(scenario=='title' and 1 or 0))
+ else
+    assert(status:find(' error ',1,true),status)
+    local late = park_change or scenario=='wrong-world' or scenario=='wrong-car' or scenario=='wrong-time'
+    assert(nstart==(late and 1 or 0))
+    if scenario=='forged-mode' or scenario=='online' or scenario=='unknown-weather' or scenario=='bad-clock' or scenario=='missing-minute' then assert(nset==0) end
+ end
 end

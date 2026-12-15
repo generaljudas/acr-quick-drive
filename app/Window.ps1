@@ -21,12 +21,12 @@ function Show-QDWindow([switch]$CheckForm) {
         $form.Controls.Add($item)
         return $item
     }
-    function Add-QDPicker($Text, $Y) {
-        [void](Add-QDLabel $Text 24 $Y 495 23)
+    function Add-QDPicker($Text, $Y, $X=24, $Width=500) {
+        [void](Add-QDLabel $Text $X $Y $Width 23)
         $box = New-Object Windows.Forms.ComboBox
         $box.AccessibleName = $Text
-        $box.Location = New-Object Drawing.Point(24,($Y + 23))
-        $box.Width = 500
+        $box.Location = New-Object Drawing.Point($X,($Y + 23))
+        $box.Width = $Width
         $box.DropDownStyle = 'DropDownList'
         $box.MaxDropDownItems = 14
         $form.Controls.Add($box)
@@ -59,7 +59,8 @@ function Show-QDWindow([switch]$CheckForm) {
     [void]$modeBox.Items.Add('Hot Lap (timed Free Practice)')
     [void]$modeBox.Items.Add('Free Roam (untimed Free Drive)')
     $modeBox.SelectedIndex = 0
-    $timeBox = Add-QDPicker 'Time of day' 210
+    $timeBox = Add-QDPicker 'Time of day' 210 24 242
+    $weatherBox = Add-QDPicker 'Weather' 210 282 242
     $logos = New-Object Windows.Forms.CheckBox
     $logos.Location = New-Object Drawing.Point(24,274)
     $logos.Size = New-Object Drawing.Size(230,32)
@@ -88,8 +89,9 @@ function Show-QDWindow([switch]$CheckForm) {
     $form.AcceptButton = $start
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 400
-    $ui = @{Run=$null; Install=$null; Stages=@(); Cars=@(); Times=@()}
-    $refreshTimes = {
+    $ui = @{Run=$null; Install=$null; Stages=@(); Cars=@(); Times=@(); Weather=@()}
+    $pickers = @($stageBox,$carBox,$modeBox,$timeBox,$weatherBox,$logos)
+    $refreshConditions = {
         $previous = $timeBox.SelectedIndex
         $world = if ($stageBox.SelectedIndex -ge 0) { $ui.Stages[$stageBox.SelectedIndex].World }
         $build = if ($ui.Install) { $ui.Install.Build }
@@ -97,8 +99,13 @@ function Show-QDWindow([switch]$CheckForm) {
         $timeBox.Items.Clear()
         foreach ($time in $ui.Times) { [void]$timeBox.Items.Add($time.name) }
         $timeBox.SelectedIndex = [Math]::Max(0,$previous)
+        $weather = if ($weatherBox.SelectedIndex -ge 0) { $ui.Weather[$weatherBox.SelectedIndex] }
+        $ui.Weather = @(Get-QDWeatherOptions $world $build)
+        $weatherBox.Items.Clear()
+        foreach ($key in $ui.Weather) { [void]$weatherBox.Items.Add($script:QDWeatherLabels[$key]) }
+        $weatherBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Weather,$weather))
     }
-    $stageBox.Add_SelectedIndexChanged($refreshTimes)
+    $stageBox.Add_SelectedIndexChanged($refreshConditions)
 
     $refresh = {
         $ui.Install = Get-QuickDriveInstallation
@@ -132,8 +139,8 @@ function Show-QDWindow([switch]$CheckForm) {
                 }
             }
         } catch { $status.Text = $_.Exception.Message }
-        & $refreshTimes
-        foreach ($box in @($stageBox,$carBox,$modeBox,$timeBox,$logos)) { $box.Enabled = $ui.Install.Ready }
+        & $refreshConditions
+        foreach ($box in $pickers) { $box.Enabled = $ui.Install.Ready }
     }
     $start.Add_Click({
         try {
@@ -155,9 +162,9 @@ function Show-QDWindow([switch]$CheckForm) {
                 return
             }
             $mode = if ($modeBox.SelectedIndex -eq 0) {'hotlap'} else {'freedrive'}
-            $ui.Run = Start-QDLaunch $ui.Stages[$stageBox.SelectedIndex].Id $ui.Cars[$carBox.SelectedIndex].Id $mode $logos.Checked $ui.Times[$timeBox.SelectedIndex].id
+            $ui.Run = Start-QDLaunch $ui.Stages[$stageBox.SelectedIndex].Id $ui.Cars[$carBox.SelectedIndex].Id $mode $logos.Checked -TimeOfDay $ui.Times[$timeBox.SelectedIndex].id -Weather $ui.Weather[$weatherBox.SelectedIndex]
             $start.Enabled = $false
-            foreach ($box in @($stageBox,$carBox,$modeBox,$timeBox,$logos,$remove,$manage)) { $box.Enabled = $false }
+            foreach ($box in $pickers + @($remove,$manage)) { $box.Enabled = $false }
             $cancel.Visible = $true
             $status.Text = 'Starting ACR through Steam...'
             $timer.Start()
@@ -191,11 +198,14 @@ function Show-QDWindow([switch]$CheckForm) {
                 $timer.Stop()
                 if ($result.state -eq 'park') {
                     $status.Text = "At service park: $($ui.Run.Request.stage_name) / $($ui.Run.Request.car_name)."
+                    if ($ui.Run.Request.weather -cne 'default') {
+                        $status.Text += " Weather: $($weatherBox.Text)."
+                    }
                 }
                 Close-QDLaunch $ui.Run
                 $ui.Run = $null
                 $cancel.Visible = $false
-                foreach ($box in @($stageBox,$carBox,$modeBox,$timeBox,$logos,$start,$remove,$manage)) { $box.Enabled = $true }
+                foreach ($box in $pickers + @($start,$remove,$manage)) { $box.Enabled = $true }
             }
         } catch { $status.Text = $_.Exception.Message }
     })
@@ -204,6 +214,7 @@ function Show-QDWindow([switch]$CheckForm) {
         if ($CheckForm) {
             [void]$form.CreateControl()
             Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$modeBox.Text; time_of_day=$timeBox.Text; times=@($timeBox.Items);
+                weather=$weatherBox.Text; weather_options=@($weatherBox.Items);
                 stages=$stageBox.Items.Count; cars=$carBox.Items.Count; modes=@($modeBox.Items | ForEach-Object { [string]$_ });
                 button=$start.Text; enabled=$start.Enabled; skip_logos=$logos.Checked; detail=$status.Text}
         } else { [void]$form.ShowDialog() }

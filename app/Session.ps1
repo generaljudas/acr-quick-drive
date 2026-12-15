@@ -3,6 +3,22 @@ $script:QDTimeLabels = [ordered]@{
     default='Game setting'; morning='Morning'; noon='Noon'
     evening='Evening light'; night='Night'
 }
+$script:QDWeatherLabels = [ordered]@{
+    default='Game setting'; clear='Clear'; lightclouds='Light clouds'; heavyclouds='Heavy clouds'
+    lightrain='Light rain'; heavyrain='Heavy rain'; storm='Storm'; lightfog='Light fog'; heavyfog='Heavy fog'
+    lightsnow='Light snow'; heavysnow='Heavy snow'; blizzard='Blizzard'
+}
+
+function Get-QDWeatherOptions([string]$World, [string]$Build) {
+    # Only these location configs enable snow on 26756580. Contour inherits Wales.
+    $snow = $Build -ceq '26756580' -and ($World -cmatch '\AContourLidar[a-f0-9]{12}\z' -or
+        $World -cin 'WalesS3HafrenNorth','WalesS4HafrenSouth','AlsaceS2Munster','AlsaceS4Saverne',
+                   'MonteCarloS1Bollene','MonteCarloS2Sisteron','SwedenS1Vargasen','SwedenS3Fredriksberg','LivignoIceDrivingSchool')
+    foreach ($key in $script:QDWeatherLabels.Keys) {
+        if (!$snow -and $key -cin 'lightsnow','heavysnow','blizzard') { continue }
+        $key
+    }
+}
 
 # UE sky CardinalHours for Steam build 26756580. A unit is 1/100 of an hour.
 # The Contour-generated LiDAR worlds inherit the Hafren South sky.
@@ -84,6 +100,7 @@ function Get-QDState([string]$Bridge, $Request) {
             $proof += ' ' + $Request.time_of_day
             if ($Request.start_clock) { $proof += ' ' + $Request.start_clock }
         }
+        if ($Request.weather -and $Request.weather -cne 'default') { $proof += ' ' + $Request.weather }
         if ($detail -cne $proof) {
             $state = 'error'
             $detail = 'The service park did not match the requested session settings.'
@@ -101,7 +118,8 @@ function Get-QDState([string]$Bridge, $Request) {
     [pscustomobject]@{id=$id; state=$state; detail=$detail}
 }
 
-function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$Car, [string]$Mode, [string]$TimeOfDay='default') {
+function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$Car, [string]$Mode,
+                             [string]$TimeOfDay='default', [string]$Weather='default') {
     if ($TimeOfDay -cnotin $script:QDTimeLabels.Keys) { throw 'Choose an available time of day.' }
     if ($Mode -cnotin 'hotlap','freedrive') { throw 'Choose a local Hot Lap or Free Roam session.' }
     if (!$Stage) { $Stage = $Catalog.Saved.Stage }
@@ -116,8 +134,9 @@ function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$
         if ($value -cnotmatch '\A[A-Za-z0-9_]{1,120}\z') { throw 'Invalid selection identifier.' }
     }
     if ($Build -cnotmatch '\A[0-9]+\z') { throw 'Unrecognized Steam build.' }
+    if ($Weather -cnotin @(Get-QDWeatherOptions $world $Build)) { throw 'Choose available weather for this stage.' }
     $time = Get-QDTimeOptions $world $Build | Where-Object id -CEQ $TimeOfDay
-    [pscustomobject]@{stage=$Stage; car=$Car; world=$world; mode=$Mode; time_of_day=$TimeOfDay; build=$Build;
+    [pscustomobject]@{stage=$Stage; car=$Car; world=$world; mode=$Mode; time_of_day=$TimeOfDay; weather=$Weather; build=$Build;
         start_minute=$time.minute; start_clock=$time.clock; stage_name=$stageRows[0].Name; car_name=$carRows[0].Name}
 }
 
@@ -183,13 +202,14 @@ function Close-QDLaunch($Run) {
     } finally { $Run.Lock.Dispose() }
 }
 
-function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$SkipLogos, [string]$TimeOfDay='default') {
+function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$SkipLogos,
+                        [string]$TimeOfDay='default', [string]$Weather='default') {
     Assert-QDGameClosed
     $install = Get-QuickDriveInstallation
     if (!$install.Ready) { throw $install.Detail }
     $bridge = $install.Bridge
     $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $bridge
-    $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode $TimeOfDay
+    $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode $TimeOfDay $Weather
     [void][IO.Directory]::CreateDirectory($bridge)
     $lock = $null
     $run = $null
@@ -207,12 +227,19 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
         $id = [guid]::NewGuid().ToString('N')
         $expiry = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 300
         $request = [ordered]@{id=$id; expires=$expiry; build=$s.build; mode=$s.mode; stage=$s.stage; car=$s.car;
-            world=$s.world; time_of_day=$s.time_of_day; start_minute=$s.start_minute; start_clock=$s.start_clock; stage_name=$s.stage_name; car_name=$s.car_name; skip_logos=$SkipLogos;
+            world=$s.world; time_of_day=$s.time_of_day; start_minute=$s.start_minute; start_clock=$s.start_clock;
+            weather=$s.weather; stage_name=$s.stage_name; car_name=$s.car_name; skip_logos=$SkipLogos;
             profile_backup=(Backup-QDProfile $bridge)}
-        $wire = "ACRQ1 $id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world)" + [char]10
-        if ($s.time_of_day -cne 'default') {
-            $wire = "ACRQ3 $id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world) $($s.time_of_day) $($s.start_minute)" + [char]10
+        $fields = "$id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world)"
+        if ($s.weather -cne 'default') {
+            $minute = if ($s.time_of_day -ceq 'default') { '-' } else { $s.start_minute }
+            $wire = "ACRQ4 $fields $($s.time_of_day) $minute $($s.weather)"
+        } elseif ($s.time_of_day -cne 'default') {
+            $wire = "ACRQ3 $fields $($s.time_of_day) $($s.start_minute)"
+        } else {
+            $wire = "ACRQ1 $fields"
         }
+        $wire += [char]10
         Write-QDText (Join-Path $bridge 'last-session.json') ($request | ConvertTo-Json -Compress)
         $run = [pscustomobject]@{Request=[pscustomobject]$request; Wire=$wire; Lock=$lock;
             Bridge=$bridge; Timer=[Diagnostics.Stopwatch]::StartNew()}

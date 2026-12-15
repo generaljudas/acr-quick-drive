@@ -15,6 +15,14 @@ The original Quick Drive icon is embedded in the desktop executable and used by 
 
 The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receipt live in `Game.ps1` and `Install.ps1`. `Catalog.ps1` resolves stock and custom selections. `Session.ps1` writes short-lived local requests and reads progress from the game adapter in `mod/CreatorRallySession/Scripts/main.lua`. The adapter checks the world, Free Practice configuration, time-upload setting and final selection before confirming arrival. Quick Drive resolves morning and evening from the stage sky times audited for the supported Steam build. Explicit launches carry the selected minute of the day and confirm the clock at service park. Game setting leaves the Free Practice time as ACR supplies it.
 
+## Free Practice weather
+
+On Steam build 26756580, `DT_WeatherTypes` maps the eleven preset rows to `EWeatherType`. Check `DT_Tracks.WeatherTypesDistribution`, `DT_TracksVariants.WeatherConfig` and each location's `bSnowAllowed` when adding a build. Contour LiDAR stages use Wales for both references. Greece omits the snow rows. Keep snow off for unrecognized worlds.
+
+An explicit preset uses `ACRQ4` with the usual request fields through the world, followed by the time ID, start minute and weather ID. The pair `default -` keeps ACR's clock. With no preset the launcher continues to send `ACRQ1` or `ACRQ3`. The adapter also accepts legacy `ACRQ2`. For explicit weather, set `WeatherOptions.Preset.WeatherType`, clear `Preset.bRandom` and `bDynamicWeather`, and check all three before travel and again at the service park. The confirmation ends with the weather ID after any clock proof. Leave wetness, accumulated snow, grip, seed and time speed to ACR.
+
+For a live check, use the matching adapter, a local Free Practice stage and a car with a visible windscreen. Compare the requested clock and weather with the service park, then inspect the sky, windscreen, road and spray separately. The settings check alone cannot establish how the stage renders or drives.
+
 ## Fixtures
 
 Run each command from the repository root. PowerShell fixtures create disposable game and profile data. The Lua tests exercise the adapter against a mock game.
