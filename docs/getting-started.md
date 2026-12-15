@@ -33,7 +33,15 @@ Select **Weather** beside **Time of day**. Try **Noon** with **Heavy rain** to s
 - Choose **Light rain**, **Heavy rain** or **Storm** for rain. **Light clouds**, **Heavy clouds**, **Light fog** and **Heavy fog** are also available.
 - **Light snow**, **Heavy snow** and **Blizzard** appear on Contour LiDAR tracks and the stock tracks outside Greece. Switching to a stage without the selected preset resets Weather to **Game setting**.
 
-Quick Drive requests a fixed preset, turns off random selection and dynamic weather for that request, and checks the settings at the service park. ACR controls local conditions and the road surface. A snow preset does not replace the stage scenery or guarantee snow cover.
+Choosing a weather preset turns off random selection and dynamic weather for that request. Quick Drive checks the settings at the service park. A snow preset does not replace the stage scenery or guarantee snow cover.
+
+### Starting road wetness
+
+For a wet road without rain, choose **Clear**, **Noon** and **100% (fully wet)**. For an overcast start after a shower, try **Heavy clouds** and **50%**. The picker uses 5% steps. **Game setting** leaves ACR's starting wetness alone, while **0% (dry)** explicitly requests a dry start.
+
+Light rain requires at least 20% wetness. Heavy rain and Storm require at least 25%. If you switch to a preset that rules out your selection, the wetness picker returns to **Game setting**. If the game's own weather conflicts with your choice, select an explicit preset such as **Clear**.
+
+This sets the water present at the start. ACR can dry or wet the road as conditions change. Quick Drive leaves the separate grip and snow accumulation settings untouched.
 
 ## Troubleshooting
 
@@ -83,6 +91,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.p
 ```
 
 The common choices are `default`, `clear`, `lightclouds`, `heavyclouds`, `lightrain`, `heavyrain`, `storm`, `lightfog` and `heavyfog`. Snow-enabled stages also list `lightsnow`, `heavysnow` and `blizzard`.
+
+Use `-Wetness` with a whole percentage from 0 to 100 or `default`. For example, use `-Weather clear -Wetness 100` to start on a wet road under clear skies. Preview reports `wetness_percent` as a number or null when ACR chooses. Catalog reports the wetness range and minimums by weather.
 
 Use `-Mode freedrive` for Free Roam and `-KeepLogos` for standard logo playback. `-Action Status` reads the current request. `-Action Cancel -RequestId <id>` cancels a pending request with that ID.
 

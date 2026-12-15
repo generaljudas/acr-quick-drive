@@ -28,18 +28,25 @@ if not id then
     id, expiry, build, mode, track, car, level, time_choice, minute_token = raw:match(
         "^ACRQ3 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%d+)\r?\n$")
 end
-local weather
+local weather, wetness_token
 if not id then
     id, expiry, build, mode, track, car, level, time_choice, minute_token, weather = raw:match(
         "^ACRQ4 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%S+) (%a+)\r?\n$")
-    if time_choice == "default" and minute_token == "-" then time_choice, minute_token = nil, nil end
 end
+if not id then
+    id, expiry, build, mode, track, car, level, time_choice, minute_token, weather, wetness_token = raw:match(
+        "^ACRQ5 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%S+) (%a+) (%S+)\r?\n$")
+    if weather == "default" then weather = nil end
+end
+if time_choice == "default" and minute_token == "-" then time_choice, minute_token = nil, nil end
 -- EWeatherType values in DT_WeatherTypes for Steam build 26756580.
 local weather_types = {
     clear=0, lightclouds=1, heavyclouds=2, lightfog=3, heavyfog=4, lightrain=5,
     heavyrain=6, storm=7, lightsnow=8, heavysnow=9, blizzard=10
 }
 local weather_type = weather_types[weather]
+local min_wetness = {[weather_types.lightrain]=20, [weather_types.heavyrain]=25, [weather_types.storm]=25}
+local wetness_percent = tonumber(wetness_token)
 local legacy_times = {morning=360, noon=720, evening=1080, night=1380}
 local start_minute = tonumber(minute_token) or legacy_times[time_choice]
 local start_seconds = start_minute and start_minute * 60
@@ -77,6 +84,11 @@ local ok, why = pcall(function()
     assert(build == "26756580", "Unaudited game build")
     assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
     assert(not weather or weather_type ~= nil, "Unknown weather preset")
+    if wetness_token then
+        assert(#wetness_token <= 3 and wetness_token:match("^%d+$") and wetness_percent <= 100
+            and tostring(wetness_percent) == wetness_token, "Invalid starting road wetness")
+        assert(wetness_percent >= (min_wetness[weather_type] or 0), "Starting wetness below the weather minimum")
+    end
     assert(not time_choice or legacy_times[time_choice], "Unknown time of day")
     if minute_token then
         assert(minute_token:match("^%d+$") and #minute_token <= 4 and start_minute < 1440, "Invalid starting time")
@@ -235,6 +247,11 @@ local function weather_matches(options)
         and options.bDynamicWeather == false
 end
 
+local function wetness_matches(options)
+    -- StartingWetness is a single-precision fraction. The live surface can evolve.
+    return math.abs(options.StartingWetness - wetness_percent / 100) < 0.000001
+end
+
 local function selection(lib, pc, settings)
     local data = lib:GetLocalPlayerParticipantDataComponent(pc, 0)
     if not valid(data) then return false end
@@ -242,6 +259,7 @@ local function selection(lib, pc, settings)
         and settings.FreePracticeRaceOptions.bFreeDrive == (mode == "freedrive")
         and (not time_choice or settings.WeatherOptions.StartingTime.TimeSeconds == start_seconds)
         and (not weather or weather_matches(settings.WeatherOptions))
+        and (not wetness_percent or wetness_matches(settings.WeatherOptions))
 end
 
 local phase = "menu"
@@ -295,6 +313,7 @@ local function tick()
         if time_choice then proof = proof .. " " .. time_choice end
         if start_clock then proof = proof .. " " .. start_clock end
         if weather then proof = proof .. " " .. weather end
+        if wetness_percent then proof = proof .. " wetness=" .. wetness_token .. "%" end
         status("park", proof)
         trace("park", map)
         return true
@@ -355,6 +374,16 @@ local function tick()
             options.Preset.bRandom = false
             options.Preset.WeatherType = weather_type
             assert(weather_matches(settings.WeatherOptions), "Free Practice did not accept the selected weather")
+        end
+        if wetness_percent then
+            local options = settings.WeatherOptions
+            if not weather and not options.Preset.bRandom then
+                local minimum = min_wetness[options.Preset.WeatherType] or 0
+                assert(wetness_percent >= minimum,
+                    "Game weather requires at least " .. minimum .. "% wetness. Choose Clear for a dry start.")
+            end
+            options.StartingWetness = wetness_percent / 100
+            assert(wetness_matches(settings.WeatherOptions), "Free Practice did not accept the starting road wetness")
         end
         phase = "verify"
         status("setup", "Waiting for the game to confirm the session settings")
