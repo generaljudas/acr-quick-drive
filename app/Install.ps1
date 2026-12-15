@@ -60,6 +60,18 @@ function Get-QdReceipt($Game) {
             throw "Unexpected ownership digest for $name"
         }
     }
+    # The script and receipt can live on different drives. If interrupted between
+    # their atomic replacements, accept only the two digests recorded before the swap.
+    if ($r.PSObject.Properties['NextAdapter']) {
+        if ($r.State -cne 'installed' -or $r.NextAdapter -cnotmatch '\A[a-f0-9]{64}\z') { throw 'Invalid pending add-on update.' }
+        $lua = $script:QuickDriveScripts + 'main.lua'
+        $target = Join-Path $Game.Win64 $lua
+        Assert-QdPlainPath $target
+        if ([IO.File]::Exists($target) -and (Get-QdFileHash $target) -ceq $r.NextAdapter) {
+            $r.Files.$lua = $r.NextAdapter
+        }
+        $r.PSObject.Properties.Remove('NextAdapter')
+    }
     return $r
 }
 
@@ -81,9 +93,59 @@ function Test-QdFiles($Game, $Files) {
     return $true
 }
 
+function Get-QdAdapterUpdatePlan {
+    $ErrorActionPreference = 'Stop'
+    $g = Find-QuickDriveGame
+    $r = Get-QdReceipt $g
+    if (!$r -or $r.State -cne 'installed' -or $g.Build -cne $script:QuickDriveBuild) {
+        throw 'Only a complete Quick Drive installation on a supported build can update its add-on.'
+    }
+    $lua = $script:QuickDriveScripts + 'main.lua'
+    $files = Get-QdManifest $r.Bridge
+    $after = $files[$lua]
+    $before = $r.Files.$lua
+    if ($before -ceq $after) { throw 'This add-on is already current.' }
+    $files[$lua] = $before
+    if (!(Test-QdFiles $g $files)) { throw 'The installed add-on has been edited or is incomplete. No files were replaced.' }
+    $id = Get-QdPlanId $g $files 'update-adapter' ($r.Transaction + ';' + $after)
+    $target = Join-Path $g.Win64 $lua
+    $backup = Join-Path (Get-QuickDriveDataPath) "adapter-backups\$before.lua"
+    Assert-QdPlainPath $backup
+    $desc = "With ACR closed, replace the Quick Drive session script at`n$target`n`nKeep a copy at`n$backup`n`nUE4SS, stages and other mods stay in place.`n`nPlan $id"
+    [pscustomobject]@{Id=$id; Description=$desc; Receipt=$r; Target=$target; Backup=$backup; Before=$before; After=$after}
+}
+
+function Update-QdAdapter([Parameter(Mandatory)][string]$Approval) {
+    $ErrorActionPreference = 'Stop'
+    $lock = Enter-QdSetupLock
+    try {
+        Assert-QuickDriveGameClosed
+        $p = Get-QdAdapterUpdatePlan
+        if ($Approval -cne $p.Id) { throw 'Approval does not match the current add-on update.' }
+        $r = $p.Receipt
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($p.Backup))
+        if (![IO.File]::Exists($p.Backup)) { [IO.File]::Copy($p.Target,$p.Backup) }
+        if ((Get-QdFileHash $p.Backup) -cne $p.Before) { throw 'Could not verify the previous add-on backup.' }
+        $tmp = "$($p.Target).$($r.Transaction).partial"
+        Assert-QdPlainPath $tmp
+        if (![IO.File]::Exists($tmp)) { [IO.File]::Copy($script:QuickDriveMod,$tmp) }
+        if ((Get-QdFileHash $tmp) -cne $p.After) { throw 'The staged add-on differs from the reviewed plan.' }
+        $r | Add-Member -NotePropertyName NextAdapter -NotePropertyValue $p.After
+        Write-QdReceipt $r
+        Assert-QuickDriveGameClosed
+        if ((Get-QdFileHash $p.Target) -cne $p.Before) { throw 'The installed add-on changed before replacement.' }
+        [IO.File]::Replace($tmp,$p.Target,[NullString]::Value)
+        if ((Get-QdFileHash $p.Target) -cne $p.After) { throw 'The installed add-on could not be verified.' }
+        $lua = $script:QuickDriveScripts + 'main.lua'
+        $r.Files.$lua = $p.After
+        $r.PSObject.Properties.Remove('NextAdapter')
+        Write-QdReceipt $r
+    } finally { $lock.Dispose() }
+}
+
 function Get-QuickDriveInstallation {
     $ErrorActionPreference = 'Stop'
-    $s = [ordered]@{ Ready=$false; CanSetup=$false; Owned=$false; Installed=$false; Conflict=$false; Detail=''
+    $s = [ordered]@{ Ready=$false; CanSetup=$false; CanUpdateAdapter=$false; Owned=$false; Installed=$false; Conflict=$false; Detail=''
         Bridge=(Get-QdBridge); Build=''; GameDirectory=''; Win64=''; Paks='' }
     try {
         $g = Find-QuickDriveGame
@@ -93,6 +155,13 @@ function Get-QuickDriveInstallation {
         if ($g.Build -cne $script:QuickDriveBuild) { throw "Unsupported ACR build $($g.Build). This release supports $script:QuickDriveBuild." }
         if ($s.Owned) {
             if ($r.State -ne 'installed') { throw 'Setup was interrupted. Close ACR, then use Remove adapter to clean up. After that, choose Set up launcher again.' }
+            $lua = $script:QuickDriveScripts + 'main.lua'
+            if ($r.Files.$lua -cne (Get-QdFileHash $script:QuickDriveMod)) {
+                [void](Get-QdAdapterUpdatePlan)
+                $s.CanUpdateAdapter = $true
+                $s.Detail = 'Close ACR and choose Update add-on to review the session script change.'
+                return [pscustomobject]$s
+            }
             if (!(Test-QdFiles $g (Get-QdManifest $s.Bridge))) { throw 'The Quick Drive add-on is incomplete or has changed. Close ACR and choose Remove adapter to review what can be cleaned up, then set up again.' }
         } else {
             if (!(Test-Path -LiteralPath (Join-Path $g.Win64 'ue4ss')) -and !(Test-Path -LiteralPath (Join-Path $g.Win64 'dwmapi.dll'))) {

@@ -2,27 +2,46 @@
 
 # ACR Quick Drive
 
-Choose a stage and a car on your desktop and start a local Free Practice session in Assetto Corsa Rally. Quick Drive opens ACR through Steam and confirms when your selection reaches the service park. You start driving with the game’s own controls.
+Pick a stage, car, time of day, weather and starting road wetness for **Assetto Corsa Rally**. Quick Drive opens the game through Steam and takes you to the service park for local Free Practice.
 
-**[Download Quick Drive v0.2.0-beta.1 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.1/ACR-Quick-Drive-v0.2.0-beta.1-windows.zip)** · [Release notes and SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.1)
+**[Download Quick Drive v0.2.0-beta.2 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.2/ACR-Quick-Drive-v0.2.0-beta.2-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.2/ACR-Quick-Drive-v0.2.0-beta.2-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.2)
 
-Requires **Windows x64**, Windows PowerShell 5.1 and a Steam copy of Assetto Corsa Rally on build **26756580**. This is a Windows beta. Each game update needs a compatibility check.
+Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580**. Each game update needs a compatibility check.
+
+**Coming from beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
+
+## Try the same stage in different conditions
+
+![Quick Drive with a Subaru Impreza S3 on Afon Bidno to Severn at noon, with clear skies and 100% road wetness](docs/images/quick-drive.png)
+
+| Try this | Time of day | Weather | Starting road wetness |
+| --- | --- | --- | --- |
+| Dry reference run | Noon | Clear | 0% |
+| Sunshine after rain | Noon | Clear | 100% |
+| Fog at first light | Morning | Light fog | 50% |
+| Downpour in daylight | Evening light | Heavy rain | 75% |
+| Night storm | Night | Storm | Game setting |
+
+Choose up to **11 weather presets** and set wetness in **5% steps**. Leave any control on **Game setting** to use ACR’s choice. The game evolves the road as you drive. A Castle Creek driver confirmed sunshine on a very wet road, different rainfall in Heavy rain and Storm, and lightning during Storm. [Weather options and limits](docs/getting-started.md#weather)
 
 ## First session
 
-1. Close ACR. Extract the entire Windows ZIP to its own folder and open **Quick Drive.exe**.
+1. Close ACR. Extract the entire Windows ZIP to a writable local folder and open **Quick Drive.exe**.
 2. If prompted, choose **Locate ACR…** and select the game folder under `steamapps\common`. Choose **Set up launcher…**, review the nine files it will add, then choose **Install add-on**. The included UE4SS add-on passes your selections to ACR and can be installed offline.
-3. Pick a stage, car and mode. **Hot Lap** starts timed Free Practice. **Free Roam** turns timing off. Use **Time of day** to choose stage-local lighting or keep **Game setting**. Click **Start Session** and wait for the service park.
+3. Pick a stage and car. Choose **Hot Lap** for a timed run or **Free Roam** to explore without timing. Set your conditions and click **Start Session** once.
+4. Quick Drive confirms the session at the service park. Start driving with the game’s own controls. Sessions stay local with time uploads disabled.
 
 Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks you already have installed. It reads your last Free Practice selection when available. Clear **Skip startup logos** to keep the normal intro. [Setup, troubleshooting and removal](docs/getting-started.md)
 
 ## Custom tracks
 
-Build **El Habal – La Noria (6.00 km)** or **Pánuco – Copala (13.35 km)** in [Contour](https://github.com/generaljudas/contour-track-painter/releases) under **New Track → Showcase stages**. After installation, reopen Quick Drive and select the stage for offline practice. The optional Stage Manager download is on the same Contour release page.
+Build **El Habal – La Noria (6.00 km)** or **Pánuco – Copala (13.35 km)** in [Contour](https://github.com/generaljudas/contour-track-painter/releases) under **New Track → Showcase stages**. After installation, reopen Quick Drive and select the stage under **Local stages**. You can change the weather on an existing track without rebuilding it.
 
 Stage authors can supply a small catalog entry that ties a track to its installed menu files. The launcher checks those files before adding the stage to the picker. **Installed stages…** lists recognized custom tracks. Uninstall and restore are available with a separately registered Contour stage-management service. [Catalog format and an example](docs/custom-stages.md)
 
-> Online Uploads unsupported for now, tool was originally made for quickly testing custom tracks, feel free to implement the feature yourself, thank you!
+## One-click updates
+
+When a newer Windows build is available, click **Update to …**. Quick Drive downloads and checks the ZIP, replaces its packaged files, and reopens at the same shortcut with your session choices. If a release also changes the in-game script, **Update add-on…** shows the separate change for review with ACR closed.
 
 ## Project
 

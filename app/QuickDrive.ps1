@@ -5,6 +5,8 @@ param(
     [string]$Car,
     [ValidateSet('hotlap','freedrive')][string]$Mode = 'hotlap',
     [ValidateSet('default','morning','noon','evening','night')][string]$TimeOfDay = 'default',
+    [string]$Weather = 'default',
+    [string]$Wetness = 'default',
     [switch]$KeepLogos,
     [string]$RequestId,
     [string]$PlanId,
@@ -31,7 +33,7 @@ try {
         . (Join-Path $PSScriptRoot 'RecoveryWindow.ps1')
         Show-QDWindow -CheckForm:$CheckForm
     } elseif ($Action -eq 'Start') {
-        $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos) $TimeOfDay.ToLowerInvariant()
+        $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos) $TimeOfDay.ToLowerInvariant() $Weather.ToLowerInvariant() $Wetness.ToLowerInvariant()
         try {
             Write-QDJson @{id=$run.Request.id; state='launching'; detail='Starting ACR through Steam.'}
             $last = ''
@@ -60,10 +62,14 @@ try {
                 if (!$install.GameDirectory) { throw $install.Detail }
                 $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $install.Bridge
                 if ($Action -eq 'Catalog') {
+                    foreach ($row in $catalog.Stages) {
+                        $row | Add-Member -NotePropertyName weather -NotePropertyValue @(Get-QDWeatherOptions $row.World $install.Build)
+                    }
                     Write-QDJson @{build=$install.Build; stages=$catalog.Stages; cars=$catalog.Cars;
+                        wetness_percent=@{min=0; max=100; weather_minimums=$script:QDMinWetness};
                         saved=$catalog.Saved; modes=@('hotlap','freedrive'); times=@($script:QDTimeLabels.Keys); adapter_ready=$install.Ready}
                 } else {
-                    $selection = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode.ToLowerInvariant() $TimeOfDay.ToLowerInvariant()
+                    $selection = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode.ToLowerInvariant() $TimeOfDay.ToLowerInvariant() $Weather.ToLowerInvariant() $Wetness.ToLowerInvariant()
                     Write-QDJson @{state='preview'; selection=$selection; skip_logos=(!$KeepLogos); adapter_ready=$install.Ready}
                 }
             }

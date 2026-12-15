@@ -5,6 +5,7 @@ $testBridge = Join-Path ([IO.Path]::GetTempPath()) ('quick-drive-test-' + [guid]
 [void][IO.Directory]::CreateDirectory($testBridge)
 $testRoot = (Resolve-Path -LiteralPath $testBridge).Path
 $testsRun = 0
+$testWorld = 'ContourLidar123456789abc'
 
 function Assert-That([bool]$Ok, [string]$Detail) {
     if (!$Ok) { throw $Detail }
@@ -20,7 +21,7 @@ function Get-QuickDriveInstallation {
 function Get-QuickDriveCatalog {
     param($GameRoot, $Build, $Bridge)
     [pscustomobject]@{
-        Stages=@([pscustomobject]@{Id='TestGorgeForward'; World='TestGorge'; Name='Test Gorge'})
+        Stages=@([pscustomobject]@{Id='TestGorgeForward'; World=$testWorld; Name='Test Gorge'})
         Cars=@([pscustomobject]@{Id='TestCar'; Name='Test Car'})
         Saved=[pscustomobject]@{Stage='TestGorgeForward'; Car='TestCar'}
     }
@@ -29,9 +30,16 @@ function Assert-QDGameClosed { }
 function Backup-QDProfile { }
 function Start-QDSteam {
     $req = Read-QDRequest $testBridge
-    $expected = "ACRQ1 $($req.id) $($req.expires) 26756580 $($req.mode) TestGorgeForward TestCar TestGorge" + [char]10
-    if ($req.time_of_day -cne 'default') {
-        $expected = "ACRQ3 $($req.id) $($req.expires) 26756580 $($req.mode) TestGorgeForward TestCar TestGorge $($req.time_of_day) $($req.start_minute)" + [char]10
+    $fields = "$($req.id) $($req.expires) 26756580 $($req.mode) TestGorgeForward TestCar $testWorld"
+    $expected = "ACRQ1 $fields" + [char]10
+    if ($null -ne $req.wetness_percent) {
+        $minute = if ($req.time_of_day -ceq 'default') { '-' } else { $req.start_minute }
+        $expected = "ACRQ5 $fields $($req.time_of_day) $minute $($req.weather) $($req.wetness_percent)" + [char]10
+    } elseif ($req.weather -cne 'default') {
+        $minute = if ($req.time_of_day -ceq 'default') { '-' } else { $req.start_minute }
+        $expected = "ACRQ4 $fields $($req.time_of_day) $minute $($req.weather)" + [char]10
+    } elseif ($req.time_of_day -cne 'default') {
+        $expected = "ACRQ3 $fields $($req.time_of_day) $($req.start_minute)" + [char]10
     }
     Assert-That ([IO.File]::ReadAllText((Join-Path $testBridge 'request.txt')) -ceq $expected) 'Wrong session wire format.'
     Assert-That ($req.expires -gt [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) 'Expired request.'
@@ -47,6 +55,26 @@ try {
     $catalog = Get-QuickDriveCatalog
     Must-Fail { Resolve-QDSelection $catalog '26756580' '' '' 'online' } 'local Hot Lap or Free Roam'
     Must-Fail { Resolve-QDSelection $catalog '26756580' 'invented' '' 'hotlap' } 'available stage and car'
+    Must-Fail { Resolve-QDSelection $catalog '26756580' '' '' 'hotlap' 'default' 'unknown' } 'available weather'
+    foreach ($value in '101','-1','1.5','00','4%','rain','') {
+        Must-Fail { Resolve-QDSelection $catalog '26756580' '' '' 'hotlap' 'default' 'clear' $value } 'whole wetness percentage'
+    }
+    foreach ($weather in 'lightrain','heavyrain','storm') {
+        $min = if ($weather -ceq 'lightrain') {20} else {25}
+        Must-Fail { Resolve-QDSelection $catalog '26756580' '' '' 'hotlap' 'default' $weather ($min-1) } "at least $min%"
+        $options = @(Get-QDWetnessOptions $weather)
+        Assert-That ($options[0].id -ceq 'default' -and $options[1].id -ceq "$min" -and $options[-1].id -ceq '100') "Wrong minimum for $weather."
+    }
+    $options = @(Get-QDWetnessOptions 'clear')
+    Assert-That ($options.Count -eq 22 -and $options[1].id -ceq '0' -and $options[-1].id -ceq '100') 'Missing wetness choices.'
+    $catalog.Stages[0].World = 'GreeceS3Elatia'
+    Must-Fail { Resolve-QDSelection $catalog '26756580' '' '' 'hotlap' 'default' 'blizzard' } 'available weather'
+    $common = 'default,clear,lightclouds,heavyclouds,lightrain,heavyrain,storm,lightfog,heavyfog'
+    foreach ($world in 'GreeceS3Elatia','GreeceS4Loutraki','TestGorge') {
+        Assert-That (((Get-QDWeatherOptions $world '26756580') -join ',') -ceq $common) "Wrong weather for $world."
+    }
+    $presets = @(Get-QDWeatherOptions $testWorld '26756580')
+    Assert-That (($presets -join ',') -ceq "$common,lightsnow,heavysnow,blizzard") 'Wrong Contour weather.'
     foreach ($world in 'WalesS4HafrenSouth','ContourLidare87e31c4b60e','ContourLidar39a667ff8c65') {
         $opts = @(Get-QDTimeOptions $world '26756580')
         Assert-That (($opts.clock -join ',') -ceq ',08:05,12:00,15:45,23:00') "Wrong Wales sky times for $world."
@@ -55,12 +83,13 @@ try {
     Assert-That (($opts.clock -join ',') -ceq ',05:45,12:00,19:10,23:00') 'Wrong Greece sky times.'
     $opts = @(Get-QDTimeOptions 'TestGorge' '26756580')
     Assert-That (($opts.clock -join ',') -ceq ',09:00,12:00,15:00,23:00') 'Wrong fallback times.'
-    foreach ($time in 'default','morning','noon','evening','night') {
+    function Test-Selection($time, $weather, $wetness='default') {
         $mode = if ($time -ceq 'default') { 'freedrive' } else { 'hotlap' }
-        $run = Start-QDLaunch '' '' $mode ($mode -ceq 'hotlap') $time
+        $run = Start-QDLaunch '' '' $mode ($mode -ceq 'hotlap') $time $weather $wetness
         try {
             $req = $run.Request
-            $proof = "Service park confirmed TestGorgeForward TestCar $mode TestGorge"
+            Assert-That ($req.weather -ceq $weather -and $req.time_of_day -ceq $time) 'Requested conditions changed.'
+            $proof = "Service park confirmed TestGorgeForward TestCar $mode $testWorld"
             if ($time -cne 'default') {
                 Write-QDText (Join-Path $testBridge 'status.txt') "ACRS1 $($req.id) park $proof"
                 Assert-That ((Get-QDState $testBridge $req).state -ceq 'error') 'Missing time confirmation passed.'
@@ -69,15 +98,44 @@ try {
                 $proof += ' ' + $time + ' ' + $req.start_clock
             }
             $file = Join-Path $testBridge 'status.txt'
+            if ($weather -cne 'default') {
+                Write-QDText $file "ACRS1 $($req.id) park $proof"
+                Assert-That ((Get-QDState $testBridge $req).state -ceq 'error') 'Missing weather confirmation passed.'
+                Write-QDText $file "ACRS1 $($req.id) park $proof other"
+                Assert-That ((Get-QDState $testBridge $req).state -ceq 'error') 'Wrong weather passed.'
+                $proof += ' ' + $weather
+            }
+            if ($wetness -cne 'default') {
+                Assert-That ($null -ne $req.wetness_percent -and $req.wetness_percent -eq [int]$wetness) 'Wetness changed.'
+                Write-QDText $file "ACRS1 $($req.id) park $proof"
+                Assert-That ((Get-QDState $testBridge $req).state -ceq 'error') 'Missing wetness confirmation passed.'
+                Write-QDText $file "ACRS1 $($req.id) park $proof wetness=1%"
+                Assert-That ((Get-QDState $testBridge $req).state -ceq 'error') 'Wrong wetness passed.'
+                $proof += " wetness=$wetness%"
+            } else {
+                Assert-That ($null -eq $req.wetness_percent) 'Default wetness became explicit.'
+            }
             Write-QDText $file ('ACRS1 '+('0'*32)+' park '+$proof)
             Assert-That ((Get-QDState $testBridge $req).state -ceq 'waiting') 'Stale request passed.'
-            Write-QDText $file "ACRS1 $($req.id) park Service park confirmed Other TestCar $mode TestGorge"
+            Write-QDText $file "ACRS1 $($req.id) park Service park confirmed Other TestCar $mode $testWorld"
             Assert-That ((Get-QDState $testBridge $req).state -ceq 'error') 'Wrong selection passed.'
             Write-QDText $file "ACRS1 $($req.id) park $proof"
             Assert-That ((Get-QDState $testBridge $req).state -ceq 'park') 'Correct selection failed.'
         } finally { Close-QDLaunch $run }
-        $testsRun++
     }
+    foreach ($time in 'default','morning','noon','evening','night') {
+        foreach ($weather in $presets) {
+            Test-Selection $time $weather
+            Test-Selection $time $weather '100'
+            $testsRun += 2
+        }
+    }
+    Test-Selection 'default' 'default' '0'
+    Test-Selection 'noon' 'clear' '0'
+    Test-Selection 'morning' 'lightrain' '20'
+    Test-Selection 'default' 'storm' '25'
+    Test-Selection 'evening' 'default' '37'
+    $testsRun += 5
     $run = Start-QDLaunch '' '' 'hotlap' $false
     try {
         Must-Fail { Start-QDLaunch '' '' 'hotlap' $false } 'launcher or setup operation'
@@ -85,7 +143,29 @@ try {
         $end = Stop-QDRequest $testBridge $run.Request.id
         Assert-That ($end.state -ceq 'cancelled') 'Cancellation was lost.'
     } finally { Close-QDLaunch $run }
-    Write-Output "Passed $testsRun time selections, daylight schedules, session modes, logo markers, request ownership, cancellation, and park identity checks."
+    . (Join-Path (Split-Path -Parent $PSScriptRoot) 'app/Window.ps1')
+    $script:QuickDriveBuild = '26756580'
+    function Write-QDJson($Value) { $Value }
+    function Get-QuickDriveCatalog {
+        param($GameRoot,$Build,$Bridge)
+        [pscustomobject]@{
+            Stages=@([pscustomobject]@{Id='Other';World='GreeceS3Elatia';Name='Other'},
+                     [pscustomobject]@{Id='TestGorgeForward';World=$testWorld;Name='Test Gorge'})
+            Cars=@([pscustomobject]@{Id='OtherCar';Name='Other car'},[pscustomobject]@{Id='TestCar';Name='Test Car'})
+            Saved=[pscustomobject]@{Stage='Other';Car='OtherCar'}
+        }
+    }
+    $QDUpdateResume = @{Stage='TestGorgeForward'; Car='TestCar'; Time='evening'; Weather='storm'
+                        Wetness='75'; Mode=1; Logos=$false} | ConvertTo-Json -Compress
+    $form = Show-QDWindow -CheckForm
+    Assert-That ($form.stage -ceq 'Test Gorge' -and $form.car -ceq 'Test Car' -and
+        $form.mode -like 'Free Roam*' -and !$form.skip_logos -and $form.time_of_day -like '*15:45*' -and
+        $form.weather -ceq 'Storm' -and $form.wetness -ceq '75%' -and $form.wetness_options[1] -ceq '25%') 'Update lost the active selection.'
+    $QDUpdateResume = '{"Stage":"Other","Car":"TestCar","Time":"night","Mode":0,"Logos":true}'
+    $form = Show-QDWindow -CheckForm
+    Assert-That ($form.weather -ceq 'Game setting' -and $form.wetness -ceq 'Game setting' -and
+        $form.time_of_day -like '*23:00*') 'Older update payload changed the weather.'
+    Write-Output "Passed $testsRun time, weather and wetness combinations, daylight schedules, session modes, logo markers, request ownership, cancellation, and park identity checks."
 } finally {
     # Only the directory exclusively created for this fixture may be removed.
     if ((Resolve-Path -LiteralPath $testBridge).Path -ceq $testRoot -and

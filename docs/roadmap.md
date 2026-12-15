@@ -7,8 +7,9 @@ The Windows beta supports Steam build **26756580**. Guided setup verifies the bu
 | Area | Evidence | Next check |
 | --- | --- | --- |
 | Hot Lap | A driver confirmed Ajo Mountain Drive – Elatia Style (Forward), Citroën Xsara WRC and service-park arrival with the current Lua adapter. | Repeat on a different stock stage and car on another PC. |
+| Weather and road water | A Castle Creek driver confirmed sunshine with a very wet road at Noon, Clear and 100% starting wetness. Heavy rain and Storm differed in intensity. The driver saw lightning in Storm. | Test fog and snow on Contour and stock stages. Measure drying time and compare handling separately. |
 | Free Roam | Mock game scenarios cover free-drive selection, standalone play and disabled time uploads. | Have a driver confirm untimed Free Practice in ACR. |
-| Setup and updates | Fixtures cover Steam discovery, folder selection, installation, conflicts, interrupted setup and removal. | Walk through the downloaded ZIP, first install, update and removal on an independent Windows gaming PC. |
+| Setup and updates | Fixtures cover Steam discovery, installation, one-click app updates, restored selections, add-on upgrades, conflicts, interrupted updates and removal. | Walk through the downloaded ZIP, first install, update and removal on an independent Windows gaming PC. |
 | Custom stages | Catalog fixtures check matching providers and protect unknown stages. The Contour integration supports reviewed removal and recovery. | Drive a retained track after removal and a restored track after recovery on another installation. |
 
 ## Planned features

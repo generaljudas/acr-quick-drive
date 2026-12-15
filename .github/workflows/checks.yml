@@ -22,6 +22,7 @@ jobs:
           .\tests\Catalog.Tests.ps1
           .\tests\Test-Session.ps1
           .\tests\Stages.Tests.ps1
+          .\build\TestDesktopUpdate.ps1
       - name: Verify pinned runtime, rehearse installation and build the ZIP
         run: |
           . .\app\Install.ps1

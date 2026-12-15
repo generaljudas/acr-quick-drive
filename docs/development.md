@@ -15,6 +15,18 @@ The original Quick Drive icon is embedded in the desktop executable and used by 
 
 The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receipt live in `Game.ps1` and `Install.ps1`. `Catalog.ps1` resolves stock and custom selections. `Session.ps1` writes short-lived local requests and reads progress from the game adapter in `mod/CreatorRallySession/Scripts/main.lua`. The adapter checks the world, Free Practice configuration, time-upload setting and final selection before confirming arrival. Quick Drive resolves morning and evening from the stage sky times audited for the supported Steam build. Explicit launches carry the selected minute of the day and confirm the clock at service park. Game setting leaves the Free Practice time as ACR supplies it.
 
+## Free Practice weather
+
+On Steam build 26756580, `DT_WeatherTypes` maps the eleven preset rows to `EWeatherType`. Check `DT_Tracks.WeatherTypesDistribution`, `DT_TracksVariants.WeatherConfig` and each location's `bSnowAllowed` when adding a build. Contour LiDAR stages use Wales for both references. Greece omits the snow rows. Keep snow off for unrecognized worlds.
+
+With default road wetness, an explicit preset uses `ACRQ4` with the usual request fields through the world, followed by the time ID, start minute and weather ID. The pair `default -` keeps ACR's clock. With no preset or wetness override the launcher continues to send `ACRQ1` or `ACRQ3`. The adapter also accepts legacy `ACRQ2`. For explicit weather, set `WeatherOptions.Preset.WeatherType`, clear `Preset.bRandom` and `bDynamicWeather`, and check all three before travel and again at the service park. The weather ID follows any clock proof.
+
+`ACRQ5` carries the same fields as `ACRQ4` plus a whole wetness percentage from 0 to 100. Weather ID `default` leaves the preset and random and dynamic settings alone. The adapter sets `WeatherOptions.StartingWetness` to the percentage divided by 100. It checks the single-precision value within 0.000001 before travel and at service park, then appends `wetness=100%` or the requested percentage to the confirmation. Check the starting option independently of the evolving surface. Leave accumulated snow, grip, seed and time speed alone.
+
+The supported build's `DA_OptionHandlersConfigurationDataAsset` stores `OptionHandlerStartingTrackWetness.PerWeatherTypeMin` as fractions of 0.20 for Light rain and 0.25 for Heavy rain and Storm. The stock fixed challenges include full wetness at 1.0. Recheck these values and the native field type with each build.
+
+For a live check, use the matching adapter, a local Free Practice stage and a car with a visible windscreen. Compare the requested clock and weather with the service park, then inspect the sky, windscreen, road and spray separately. The settings check alone cannot establish how the stage renders or drives.
+
 ## Fixtures
 
 Run each command from the repository root. PowerShell fixtures create disposable game and profile data. The Lua tests exercise the adapter against a mock game.
@@ -24,6 +36,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Game.Tests
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Catalog.Tests.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Test-Session.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Stages.Tests.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\TestDesktopUpdate.ps1
 lua tests/Session.lua
 lua tests/Logos.lua
 ```
@@ -45,10 +58,14 @@ Use a clean checkout of the intended tag and the verified runtime from the previ
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\Package.ps1 -RuntimeZip $runtime
-python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-beta.1-windows.zip
+python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-beta.2-windows.zip
 ```
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.
+
+The in-app updater reads the public GitHub release list and verifies the ZIP against the asset's SHA-256 digest. Keep the release tag, package version, Windows ZIP name and update inventory aligned. Beta installs can pick up newer betas and stable releases. Stable installs check for stable releases.
+
+The desktop host passes a session selection to the new process after a verified update. Resume the stage before the time and weather fields, then apply the wetness limit for the restored weather. Test the case where the prior process supplied only a time selection. The app update affects the extracted application folder. When the separate in-game Lua needs an update, the launcher verifies ownership and every installed file, reviews a plan tied to both Lua digests, saves the previous file and replaces only that script with ACR closed. The receipt temporarily records both digests to recognize either side of an interrupted replacement. Exercise both cases with the installer fixture.
 
 On Windows, extract the finished ZIP and run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -CheckForm` inside its application folder to construct the window and report its state as JSON. On a PC without ACR, expect **Locate ACR...**. On a supported installation, `-Action Catalog` and `-Action Preview` exercise discovery and selection without launching Steam. A full driver test starts with the downloaded ZIP and ends at the selected service park.
 

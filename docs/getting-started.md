@@ -2,14 +2,16 @@
 
 ## Install the Windows beta
 
-1. Download **ACR-Quick-Drive-v0.2.0-beta.1-windows.zip** under **Assets** and the adjacent `.sha256` file to verify the download. The Windows ZIP contains the desktop executable, launcher scripts and pinned UE4SS add-on. GitHub’s **Source code** archives are for building the launcher yourself. [Quick Drive v0.2.0-beta.1 release](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.1)
+Already installed beta.1 or an earlier preview? [Move to the new updater](#update-or-remove-quick-drive).
+
+1. Download [ACR-Quick-Drive-v0.2.0-beta.2-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.2/ACR-Quick-Drive-v0.2.0-beta.2-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.2/ACR-Quick-Drive-v0.2.0-beta.2-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
 2. In PowerShell, run the command below from the download folder. Compare the full digest with the one on the release page or in the checksum file.
 
    ```powershell
-   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-beta.1-windows.zip -Algorithm SHA256
+   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-beta.2-windows.zip -Algorithm SHA256
    ```
 
-3. Close ACR, choose **Extract All** in Explorer, and open **Quick Drive.exe** inside the extracted folder. Keep `app`, `mod` and `runtime` with the executable.
+3. Close ACR, choose **Extract All** in Explorer and open **Quick Drive.exe** inside the extracted folder. Use a writable local folder. Keep all the files together, including `AppUpdater.exe` and `PACKAGE-MANIFEST.json`.
 4. If Steam discovery needs help, click **Locate ACR…** and choose the ACR game folder inside `steamapps\common`. Quick Drive verifies the Steam install record and remembers the folder for next time.
 5. Click **Set up launcher…**. Read the destination and file list, then select **Install add-on**. If you already see **Start Session**, the launcher recognized a compatible installation.
 
@@ -23,6 +25,26 @@ Quick Drive reads your last Free Practice selection when it recognizes the stage
 
 **Time of day** shows the starting clock for the selected stage. Morning and Evening light use its daylight window where known. On both Contour showcases these are 08:05 and 15:45. Noon is 12:00 and Night is 23:00. Quick Drive checks the selected clock at the service park. Game setting uses ACR’s Free Practice selection.
 
+## Weather
+
+![Quick Drive configured for a sunny session with a fully wet road](images/quick-drive.png)
+
+Select **Weather** beside **Time of day**. Try **Noon** with **Heavy rain** to see the rain in daylight. To change only the weather, leave the clock on **Game setting**. The controls work with both local modes and already installed Contour tracks. No rebuild is needed.
+
+- **Game setting** leaves Free Practice weather as ACR supplies it. Choose **Clear** to request clear skies explicitly.
+- Choose **Light rain**, **Heavy rain** or **Storm** for rain. **Light clouds**, **Heavy clouds**, **Light fog** and **Heavy fog** are also available.
+- **Light snow**, **Heavy snow** and **Blizzard** appear on Contour LiDAR tracks and the stock tracks outside Greece. Switching to a stage without the selected preset resets Weather to **Game setting**.
+
+Choosing a weather preset turns off random selection and dynamic weather for that request. Quick Drive checks the settings at the service park. A snow preset does not replace the stage scenery or guarantee snow cover.
+
+### Starting road wetness
+
+For a wet road without rain, choose **Clear**, **Noon** and **100% (fully wet)**. For an overcast start after a shower, try **Heavy clouds** and **50%**. The picker uses 5% steps. **Game setting** leaves ACR's starting wetness alone, while **0% (dry)** explicitly requests a dry start.
+
+Light rain requires at least 20% wetness. Heavy rain and Storm require at least 25%. If you switch to a preset that rules out your selection, the wetness picker returns to **Game setting**. If the game's own weather conflicts with your choice, select an explicit preset such as **Clear**.
+
+This sets the water present at the start. ACR can dry or wet the road as conditions change. Quick Drive leaves the separate grip and snow accumulation settings untouched.
+
 ## Troubleshooting
 
 | What you see | What to do |
@@ -32,6 +54,8 @@ Quick Drive reads your last Free Practice selection when it recognizes the stage
 | Another add-on or runtime already exists | Use the original add-on’s instructions to manage it. Quick Drive refuses to replace another installation’s files. |
 | Included add-on missing or damaged | Extract the complete Windows ZIP again. Alternatively, click **Get ZIP in browser**, then **Use a ZIP…** and select the original UE4SS ZIP while it is still compressed. Setup checks its SHA-256. |
 | Setup interrupted | Close ACR and use **Remove adapter** to review the previous installation. Once removal succeeds, choose **Set up launcher…** again. If a changed file blocks removal, keep it and include the message in a bug report. |
+| An update fails | Close other copies, check your connection and use **Retry update**. If a local file conflicts, keep your edits and extract the complete release to a fresh writable folder. |
+| No update button | The button appears when a newer compatible release is found and a session launch is idle. Open the desktop executable with an internet connection or use the [release page](https://github.com/generaljudas/acr-quick-drive/releases). |
 | The session expires | Quick Drive waited five minutes for a matching service park. Check the message and ACR’s screen. **Cancel request** stops a pending handoff. A stage load already dispatched to ACR can finish. |
 | A custom track is missing | Confirm it is installed for this game build and its catalog matches the current menu files. Reopen the launcher after installing or updating the track. [Custom stage catalogs](custom-stages.md) |
 
@@ -39,13 +63,26 @@ For a bug report, include the launcher version, Steam build, stage, car, mode an
 
 ## Update or remove Quick Drive
 
-Extract each new version to a fresh folder. If the launcher reports **Ready**, use it with the existing adapter. If an owned adapter needs replacement, close ACR, review **Remove adapter**, then run setup from the new folder. Keep the previous extracted folder if you want to return to that version. Check its supported game build first.
+### From beta.1 or an older preview
+
+1. Close ACR and the old launcher. Download and extract the [Windows beta](#install-the-windows-beta) into a new writable folder. Keep your previous folder until the upgrade works.
+2. Open the new **Quick Drive.exe** and point your shortcut to it once.
+3. If you see **Update add-on…**, review the file path and backup location, then choose **Yes**. This replaces the session script for a verified Quick Drive installation and saves the previous script under `%LOCALAPPDATA%\CreatorRallyQuickDrive\adapter-backups`. UE4SS, stages and unrelated mods stay in place.
+4. If you see **Start Session**, the add-on already matches. If you see **Set up launcher…**, follow the first-install instructions. For an externally managed add-on, use its original installer.
+
+### From beta.2 onward
+
+The desktop launcher checks GitHub in the background. A beta can pick up newer betas and stable releases. When **Update to …** appears next to **Start Session**, click it once. Quick Drive checks the download against GitHub’s SHA-256, updates the packaged app files and restarts at the same path. It restores the stage, car, mode, time, weather, wetness and logo preference when those choices are available. Files you added, custom stages and Stage Manager registration stay in place.
+
+Let any session launch finish before updating. If a release includes a new session script, close ACR and use **Update add-on…** as described above. A background update check never changes the game directory.
+
+### Remove Quick Drive
 
 To uninstall, close ACR, choose **Remove adapter** and review the files. Quick Drive verifies ownership, archives recognized runtime outputs and removes its loader. You can then delete the extracted application folder. User catalogs and player-save backups live separately in Local AppData. An adapter installed by a different tool must be managed through its original installer.
 
 ## Installed stages and recovery
 
-Open **Installed stages…** to see recognized custom tracks. A separate Contour stage-management service enables the following actions for supported LiDAR tracks with verified installation receipts. The public Quick Drive ZIP includes the launcher and UE4SS. You can launch installed stages without the Contour service. Download and verify the matching [Contour Stage Manager ZIP](https://github.com/generaljudas/contour-track-painter/releases), extract it to a permanent folder and run **Register with Quick Drive.cmd**.
+Open **Installed stages…** to see recognized custom tracks. You can launch them without any extra service. For removal and recovery, download the optional **Contour Stage Manager** ZIP and checksum from [Contour beta.6](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6), verify it, extract it to a permanent folder and run **Register with Quick Drive.cmd**.
 
 - **Uninstall…** shows the stage, exact file changes and recovery location. Close ACR and review the plan. Stage Manager 1.0.0-preview.5 or newer removes the selected stage from both menus and takes superseded Contour menu archives out of the game folder. Saved projects and drafts remain available for rebuilding.
 - **Recovery copies…** lists backups in the Contour workspace. **Restore track…** restores a completed removal. **Recover change…** handles an interrupted operation. Restore newer removals first when later menu changes block restoration.
@@ -63,6 +100,16 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.p
 ```
 
 Use `-TimeOfDay morning`, `noon`, `evening` or `night` with Preview or Start. The default leaves the clock to ACR. Preview reports the resolved clock for an explicit choice.
+
+Use `-Weather` with Preview or Start. Each stage in Catalog lists its supported IDs under `weather`. For example, preview an afternoon downpour with the following command.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Preview -Stage WelesS4HafrenSouthFullForward -Car SubaruImprezaS3 -TimeOfDay evening -Weather heavyrain
+```
+
+The common choices are `default`, `clear`, `lightclouds`, `heavyclouds`, `lightrain`, `heavyrain`, `storm`, `lightfog` and `heavyfog`. Snow-enabled stages also list `lightsnow`, `heavysnow` and `blizzard`.
+
+Use `-Wetness` with a whole percentage from 0 to 100 or `default`. For example, use `-Weather clear -Wetness 100` to start on a wet road under clear skies. Preview reports `wetness_percent` as a number or null when ACR chooses. Catalog reports the wetness range and minimums by weather.
 
 Use `-Mode freedrive` for Free Roam and `-KeepLogos` for standard logo playback. `-Action Status` reads the current request. `-Action Cancel -RequestId <id>` cancels a pending request with that ID.
 
