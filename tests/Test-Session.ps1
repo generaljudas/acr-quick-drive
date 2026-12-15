@@ -143,6 +143,28 @@ try {
         $end = Stop-QDRequest $testBridge $run.Request.id
         Assert-That ($end.state -ceq 'cancelled') 'Cancellation was lost.'
     } finally { Close-QDLaunch $run }
+    . (Join-Path (Split-Path -Parent $PSScriptRoot) 'app/Window.ps1')
+    $script:QuickDriveBuild = '26756580'
+    function Write-QDJson($Value) { $Value }
+    function Get-QuickDriveCatalog {
+        param($GameRoot,$Build,$Bridge)
+        [pscustomobject]@{
+            Stages=@([pscustomobject]@{Id='Other';World='GreeceS3Elatia';Name='Other'},
+                     [pscustomobject]@{Id='TestGorgeForward';World=$testWorld;Name='Test Gorge'})
+            Cars=@([pscustomobject]@{Id='OtherCar';Name='Other car'},[pscustomobject]@{Id='TestCar';Name='Test Car'})
+            Saved=[pscustomobject]@{Stage='Other';Car='OtherCar'}
+        }
+    }
+    $QDUpdateResume = @{Stage='TestGorgeForward'; Car='TestCar'; Time='evening'; Weather='storm'
+                        Wetness='75'; Mode=1; Logos=$false} | ConvertTo-Json -Compress
+    $form = Show-QDWindow -CheckForm
+    Assert-That ($form.stage -ceq 'Test Gorge' -and $form.car -ceq 'Test Car' -and
+        $form.mode -like 'Free Roam*' -and !$form.skip_logos -and $form.time_of_day -like '*15:45*' -and
+        $form.weather -ceq 'Storm' -and $form.wetness -ceq '75%' -and $form.wetness_options[1] -ceq '25%') 'Update lost the active selection.'
+    $QDUpdateResume = '{"Stage":"Other","Car":"TestCar","Time":"night","Mode":0,"Logos":true}'
+    $form = Show-QDWindow -CheckForm
+    Assert-That ($form.weather -ceq 'Game setting' -and $form.wetness -ceq 'Game setting' -and
+        $form.time_of_day -like '*23:00*') 'Older update payload changed the weather.'
     Write-Output "Passed $testsRun time, weather and wetness combinations, daylight schedules, session modes, logo markers, request ownership, cancellation, and park identity checks."
 } finally {
     # Only the directory exclusively created for this fixture may be removed.

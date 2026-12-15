@@ -13,7 +13,7 @@ function Find-QuickDriveGame {
     return [pscustomobject]@{ GameDirectory=$game; Win64=$bin; Build=$script:fixtureBuild; Paks=(Join-Path $game 'acr\Content\Paks') }
 }
 function Get-QuickDriveDataPath { return (Join-Path $fixture 'local data') }
-function Assert-QuickDriveGameClosed {}
+function Assert-QuickDriveGameClosed { if ($script:fixtureRunning) { throw 'Game running' } }
 function Check([bool]$Truth,[string]$Reason) { if (!$Truth) { throw $Reason } }
 function Fails([scriptblock]$Action,[string]$Message) {
     try { & $Action | Out-Null } catch {
@@ -57,6 +57,34 @@ try {
     Install-QuickDrive -Archive $RuntimeZip -Approval $p.Id
     $s = Get-QuickDriveInstallation
     Check ($s.Ready -and $s.Owned -and $s.Installed) "Failed installed readback: $($s.Detail)"
+    # Switch the packaged script while leaving the earlier installation and receipt in place.
+    $current = $script:QuickDriveMod
+    $script:QuickDriveMod = Join-Path $fixture 'next.lua'
+    [IO.File]::WriteAllText($script:QuickDriveMod,'-- next adapter')
+    $s = Get-QuickDriveInstallation
+    Check (!$s.Ready -and $s.CanUpdateAdapter) "No add-on update offered: $($s.Detail)"
+    $upgrade = Get-QdAdapterUpdatePlan
+    Fails { Update-QdAdapter 'incorrect' } 'Approval'
+    $script:fixtureRunning = $true
+    Fails { Update-QdAdapter $upgrade.Id } 'Game running'
+    $script:fixtureRunning = $false
+    [IO.File]::AppendAllText($upgrade.Target,'-- local edit')
+    Check (!(Get-QuickDriveInstallation).CanUpdateAdapter) 'Offered to update a modified adapter'
+    Fails { Update-QdAdapter $upgrade.Id } 'edited'
+    [IO.File]::Copy($current,$upgrade.Target,$true)
+    $pending = Get-QdReceipt (Find-QuickDriveGame)
+    $pending | Add-Member -NotePropertyName NextAdapter -NotePropertyValue $upgrade.After
+    Write-QdReceipt $pending
+    Check (Get-QuickDriveInstallation).CanUpdateAdapter 'Cannot retry an interrupted update before replacement'
+    Update-QdAdapter $upgrade.Id
+    Check ((Get-QdFileHash $upgrade.Backup) -ceq (Get-QdFileHash $current)) 'Missing original adapter backup'
+    Check (Get-QuickDriveInstallation).Ready 'Update failed to activate the new adapter'
+    Write-QdReceipt $pending
+    Check (Get-QuickDriveInstallation).Ready 'Could not recognize an interrupted update after replacement'
+    $script:QuickDriveMod = $current
+    Update-QdAdapter (Get-QdAdapterUpdatePlan).Id
+    Check ((Get-QdFileHash $upgrade.Target) -ceq (Get-QdFileHash $current)) 'Could not restore the previous adapter'
+    Check (Get-QuickDriveInstallation).Ready 'Restored adapter is unusable'
     $log = Join-Path $bin 'ue4ss\UE4SS.log'
     [IO.File]::WriteAllText($log,'fixture log')
     $removal = Get-QuickDriveRemovalPlan

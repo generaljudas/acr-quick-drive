@@ -98,6 +98,95 @@ function Show-QDWindow([switch]$CheckForm) {
         $ui.Wetness = @(Get-QDWetnessOptions $ui.Weather[$weatherBox.SelectedIndex])
         Set-QDRows $wetnessBox $ui.Wetness $previous $false
     })
+    $update = @{Task=$null; Release=$null; Ticket=$null; Installing=$false; Cancellation=$null; Closing=$false}
+    $updateTimer = New-Object Windows.Forms.Timer
+    $updateTimer.Interval = 200
+    $updateButton = New-Object Windows.Forms.Button
+    $updateButton.Text = 'Update and restart'
+    $updateButton.Location = New-Object Drawing.Point(190,342)
+    $updateButton.Size = New-Object Drawing.Size(196,40)
+    $updateButton.Visible = $false
+    $form.Controls.Add($updateButton)
+    $installUpdate = {
+        if ($ui.Run) {
+            $updateButton.Text = 'Restart to update'
+            $updateButton.Enabled = $true
+            return
+        }
+        $resume = @{
+            Stage = $(if ($stageBox.SelectedIndex -ge 0) { $ui.Stages[$stageBox.SelectedIndex].Id })
+            Car = $(if ($carBox.SelectedIndex -ge 0) { $ui.Cars[$carBox.SelectedIndex].Id })
+            Time = $ui.Times[$timeBox.SelectedIndex].id
+            Weather = $ui.Weather[$weatherBox.SelectedIndex]
+            Wetness = $ui.Wetness[$wetnessBox.SelectedIndex].id
+            Mode = $modeBox.SelectedIndex
+            Logos = $logos.Checked
+        } | ConvertTo-Json -Compress
+        $QDDesktopUpdate.Begin($update.Ticket, $resume)
+        $update.Installing = $true
+        $form.Close()
+    }
+    $updateButton.Add_Click({
+        if ($ui.Run -or $update.Task) { return }
+        $updateButton.Enabled = $false
+        try {
+            if ($update.Ticket) { & $installUpdate; return }
+            $updateButton.Text = 'Downloading update...'
+            $update.StartEnabled = $start.Enabled
+            $update.ManageEnabled = $manage.Enabled
+            $start.Enabled = $manage.Enabled = $remove.Enabled = $false
+            $update.Cancellation = [Threading.CancellationTokenSource]::new()
+            $update.Task = $QDDesktopUpdate.Prepare($update.Release, $null, $update.Cancellation.Token)
+            $updateTimer.Start()
+        } catch {
+            $start.Enabled = $update.StartEnabled
+            $manage.Enabled = $update.ManageEnabled
+            $remove.Enabled = $true
+            $status.Text = $_.Exception.GetBaseException().Message
+            $updateButton.Text = 'Retry update'
+            $updateButton.Enabled = $true
+        }
+    })
+    $updateTimer.Add_Tick({
+        if (!$update.Task.IsCompleted) { return }
+        $updateTimer.Stop()
+        $task = $update.Task
+        $update.Task = $null
+        try {
+            $result = $task.GetAwaiter().GetResult()
+            if (!$update.Release) {
+                if (!$result) { return }
+                $update.Release = $result
+                $updateButton.Text = "Update to $($result.Version)"
+                $updateButton.Visible = !$ui.Run
+                $updateButton.Enabled = !$ui.Run
+            } else {
+                $update.Ticket = $result
+                if (!$update.Closing) { & $installUpdate }
+            }
+        } catch {
+            if ($update.Release) {
+                $start.Enabled = $update.StartEnabled
+                $manage.Enabled = $update.ManageEnabled
+                $remove.Enabled = $true
+                $status.Text = $_.Exception.GetBaseException().Message
+                $updateButton.Text = 'Retry update'
+                $updateButton.Enabled = !$ui.Run
+            }
+        } finally {
+            if ($update.Cancellation) { $update.Cancellation.Dispose(); $update.Cancellation = $null }
+            if ($update.Closing) { $form.Close() }
+        }
+    })
+    $form.Add_FormClosing({
+        param($sender,$eventArgs)
+        if ($update.Release -and $update.Task) {
+            $eventArgs.Cancel = $true
+            $update.Closing = $true
+            $update.Cancellation.Cancel()
+            $status.Text = 'Cancelling the update download...'
+        }
+    })
     $refreshConditions = {
         $previous = $timeBox.SelectedIndex
         $world = if ($stageBox.SelectedIndex -ge 0) { $ui.Stages[$stageBox.SelectedIndex].World }
@@ -127,6 +216,9 @@ function Show-QDWindow([switch]$CheckForm) {
             $start.Enabled = $true
         } elseif ($ui.Install.Ready) {
             $start.Text = 'Start Session'
+        } elseif ($ui.Install.CanUpdateAdapter) {
+            $start.Text = 'Update add-on...'
+            $start.Enabled = $true
         } else {
             $start.Text = 'Set up launcher...'
             $start.Enabled = $ui.Install.CanSetup
@@ -162,6 +254,15 @@ function Show-QDWindow([switch]$CheckForm) {
                 & $refresh
                 return
             }
+            if ($ui.Install.CanUpdateAdapter) {
+                $plan = Get-QdAdapterUpdatePlan
+                if ([Windows.Forms.MessageBox]::Show($form, $plan.Description, 'Update Quick Drive add-on?', 'YesNo',
+                    'Question', [Windows.Forms.MessageBoxDefaultButton]::Button2) -eq 'Yes') {
+                    Update-QdAdapter -Approval $plan.Id
+                    & $refresh
+                }
+                return
+            }
             if (!$ui.Install.Ready) {
                 $setupMessage = Show-QDSetupWindow $form
                 & $refresh
@@ -175,6 +276,8 @@ function Show-QDWindow([switch]$CheckForm) {
                 Wetness=$ui.Wetness[$wetnessBox.SelectedIndex].id
             }
             $ui.Run = Start-QDLaunch $ui.Stages[$stageBox.SelectedIndex].Id $ui.Cars[$carBox.SelectedIndex].Id $mode $logos.Checked @conditions
+            $updateButton.Visible = $false
+            $updateButton.Enabled = $false
             $start.Enabled = $false
             foreach ($box in $pickers + @($remove,$manage)) { $box.Enabled = $false }
             $cancel.Visible = $true
@@ -219,13 +322,25 @@ function Show-QDWindow([switch]$CheckForm) {
                 }
                 Close-QDLaunch $ui.Run
                 $ui.Run = $null
+                $updateButton.Enabled = !$update.Task
                 $cancel.Visible = $false
+                $updateButton.Visible = $null -ne $update.Release
                 foreach ($box in $pickers + @($start,$remove,$manage)) { $box.Enabled = $true }
             }
         } catch { $status.Text = $_.Exception.Message }
     })
     try {
         & $refresh
+        if ($QDUpdateResume) {
+            $previous = $QDUpdateResume | ConvertFrom-Json
+            if ($ui.Stages.Count) { Set-QDRows $stageBox $ui.Stages $previous.Stage $true }
+            if ($ui.Cars.Count) { Set-QDRows $carBox $ui.Cars $previous.Car $false }
+            $modeBox.SelectedIndex = $previous.Mode
+            $logos.Checked = $previous.Logos
+            $timeBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Times.id,$previous.Time))
+            $weatherBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Weather,$previous.Weather))
+            $wetnessBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Wetness.id,$previous.Wetness))
+        }
         if ($CheckForm) {
             [void]$form.CreateControl()
             Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$modeBox.Text; time_of_day=$timeBox.Text; times=@($timeBox.Items);
@@ -233,8 +348,17 @@ function Show-QDWindow([switch]$CheckForm) {
                 wetness=$wetnessBox.Text; wetness_options=@($wetnessBox.Items);
                 stages=$stageBox.Items.Count; cars=$carBox.Items.Count; modes=@($modeBox.Items | ForEach-Object { [string]$_ });
                 button=$start.Text; enabled=$start.Enabled; skip_logos=$logos.Checked; detail=$status.Text}
-        } else { [void]$form.ShowDialog() }
+        } else {
+            if ($QDDesktopUpdate -and $QDDesktopUpdate.Available) {
+                $update.Task = $QDDesktopUpdate.Check()
+                $updateTimer.Start()
+            }
+            [void]$form.ShowDialog()
+        }
     } finally {
+        $updateTimer.Dispose()
+        if ($update.Cancellation) { $update.Cancellation.Dispose() }
+        if ($update.Ticket -and !$update.Installing) { $QDDesktopUpdate.Discard($update.Ticket) }
         $timer.Dispose()
         if ($ui.Run) { Close-QDLaunch $ui.Run }
         $form.Dispose()

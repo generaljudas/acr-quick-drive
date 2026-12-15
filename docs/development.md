@@ -36,6 +36,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Game.Tests
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Catalog.Tests.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Test-Session.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\Stages.Tests.ps1
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\TestDesktopUpdate.ps1
 lua tests/Session.lua
 lua tests/Logos.lua
 ```
@@ -57,10 +58,14 @@ Use a clean checkout of the intended tag and the verified runtime from the previ
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\Package.ps1 -RuntimeZip $runtime
-python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-beta.1-windows.zip
+python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-beta.2-windows.zip
 ```
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.
+
+The in-app updater reads the public GitHub release list and verifies the ZIP against the asset's SHA-256 digest. Keep the release tag, package version, Windows ZIP name and update inventory aligned. Beta installs can pick up newer betas and stable releases. Stable installs check for stable releases.
+
+The desktop host passes a session selection to the new process after a verified update. Resume the stage before the time and weather fields, then apply the wetness limit for the restored weather. Test the case where the prior process supplied only a time selection. The app update affects the extracted application folder. When the separate in-game Lua needs an update, the launcher verifies ownership and every installed file, reviews a plan tied to both Lua digests, saves the previous file and replaces only that script with ACR closed. The receipt temporarily records both digests to recognize either side of an interrupted replacement. Exercise both cases with the installer fixture.
 
 On Windows, extract the finished ZIP and run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -CheckForm` inside its application folder to construct the window and report its state as JSON. On a PC without ACR, expect **Locate ACR...**. On a supported installation, `-Action Catalog` and `-Action Preview` exercise discovery and selection without launching Steam. A full driver test starts with the downloaded ZIP and ends at the selected service park.
 
