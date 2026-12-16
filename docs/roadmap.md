@@ -19,4 +19,4 @@ The Windows beta supports Steam build **26756580**. Guided setup verifies the bu
 - Show installed track versions and dependency health, and add saved session presets.
 - Assess each new Steam build before adding it to the supported list.
 
-Multiplayer events and leaderboard integration need separate design and validation. The current launcher starts local Free Practice sessions.
+The Online Time Attack preview has simulated session coverage. Native event setup, service park arrival and leaderboard acceptance still need driver validation. Multiplayer lobbies and Online Rally Weekend remain separate work.

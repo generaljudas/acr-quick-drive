@@ -1,4 +1,4 @@
--- Start one local Free Practice session selected by the companion launcher.
+-- Start one standalone Free Practice or stock Time Attack session.
 -- This mod stays idle throughout ordinary game launches. No network or input injection.
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 if not here then return end
@@ -18,6 +18,13 @@ local raw = read_file(dir .. "request.txt", 600)
 if not raw then return end
 local id, expiry, build, mode, track, car, level = raw:match(
     "^ACRQ1 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+)\r?\n$")
+-- ACRQ6 is the only opt-in to a leaderboard event. It has no condition fields.
+local time_attack = raw:sub(1, 6) == "ACRQ6 "
+local extra
+if time_attack then
+    id, expiry, build, mode, track, car, level, extra = raw:match(
+        "^ACRQ6 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+)([^\r\n]*)\r?\n$")
+end
 local time_choice
 if not id then
     id, expiry, build, mode, track, car, level, time_choice = raw:match(
@@ -79,10 +86,53 @@ local function check_request()
     if cancelled then cancelled:close(); error("Cancelled by launcher") end
 end
 
+-- Validate the bridge independently of desktop catalog descriptors. Exact IDs
+-- include the spelling exceptions in the supported game's variant table.
+local function check_stock()
+    local variants = {}
+    local function route(world, cuts, prefix)
+        prefix = prefix or world
+        local function section(suffix)
+            variants[prefix .. suffix .. "Forward"] = world
+            variants[prefix .. suffix .. "Reverse"] = world
+        end
+        section("Full")
+        for i = 1, cuts do
+            section((prefix:match("^Alsace") and "Short" or "Cut") .. i)
+        end
+    end
+    route("AlsaceS2Munster", 2)
+    route("AlsaceS4Saverne", 1)
+    route("MonteCarloS1Bollene", 3)
+    route("MonteCarloS2Sisteron", 2)
+    route("WalesS3HafrenNorth", 2, "WelesS3HafrenNorth")
+    route("WalesS4HafrenSouth", 0, "WelesS4HafrenSouth")
+    route("LivignoIceDrivingSchool", 0, "LivignoTestTrack01")
+    route("GreeceS3Elatia", 2)
+    route("GreeceS4Loutraki", 2)
+    route("SwedenS1Vargasen", 3)
+    route("SwedenS3Fredriksberg", 2)
+    variants.SwedenS3FredriksbergCut1Reverse = nil
+    variants.SwedenS3FredriksbergCu1Reverse = "SwedenS3Fredriksberg"
+    local cars = {
+        AlfaRomeoGTA1300=true, AlpineA110=true, AudiQuattroGr4=true, CitroenXsaraWRC=true,
+        Fiat124Abarth=true, Fiat131Abarth=true, HyundaiI20NRally2=true, LanciaDeltaIntegraleEvo=true,
+        LanciaDeltaS4=true, LanciaDeltaS4Evo2=true, LanciaFulviaHF=true, LanciaRally037Evo2=true,
+        LanciaStratosHF=true, MiniCooperS1275=true, Peugeot206=true, Peugeot208Rally4=true,
+        Peugeot306IIMaxiKitCar=true, SkodaFabiaRSRally2=true, SubaruImprezaS3=true, VWPoloGTIR5=true
+    }
+    assert(variants[track] == level and cars[car], "Time Attack requires a stock stage, world and car")
+end
+
 local ok, why = pcall(function()
     check_request()
     assert(build == "26756580", "Unaudited game build")
-    assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
+    if time_attack then
+        assert(mode == "timeattack" and extra == "", "Expected Time Attack without condition overrides")
+        check_stock()
+    else
+        assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
+    end
     assert(not weather or weather_type ~= nil, "Unknown weather preset")
     if wetness_token then
         assert(#wetness_token <= 3 and wetness_token:match("^%d+$") and wetness_percent <= 100
@@ -229,13 +279,22 @@ local function player_component(class, world, pc)
     end)
 end
 
+local configuration = time_attack and "DefaultTimeAttack" or "DefaultFreePractice"
+local event_name = time_attack and "Time Attack" or "Free Practice"
+
 local function typed_settings(lib, pc)
     local event = lib:GetRaceEvent(pc)
     if not valid(event) then return nil end
-    assert(lib:GetRaceEventConfigurationId(pc):ToString() == "DefaultFreePractice",
+    assert(lib:GetRaceEventConfigurationId(pc):ToString() == configuration,
         "A different race event is active")
     local settings = lib:GetRaceEventRaceSettingsComponent(pc)
     if not valid(settings) then return nil end
+    if time_attack then
+        assert(settings:IsA("/Script/acr.RaceEventRaceSettingsTimeAttackComponent"),
+            "Expected Time Attack settings")
+        assert(settings.bTimeUploadAllowed == true, "ACR has not enabled Time Attack uploads")
+        return settings
+    end
     assert(settings:IsA("/Script/acr.RaceEventRaceSettingsFreePracticeComponent"),
         "Event has a different settings type")
     assert(settings.bTimeUploadAllowed == false, "Free Practice allows uploading times")
@@ -256,7 +315,7 @@ local function selection(lib, pc, settings)
     local data = lib:GetLocalPlayerParticipantDataComponent(pc, 0)
     if not valid(data) then return false end
     return lib:GetCurrentTrackId(pc):ToString() == track and data.CarId:ToString() == car
-        and settings.FreePracticeRaceOptions.bFreeDrive == (mode == "freedrive")
+        and (time_attack or settings.FreePracticeRaceOptions.bFreeDrive == (mode == "freedrive"))
         and (not time_choice or settings.WeatherOptions.StartingTime.TimeSeconds == start_seconds)
         and (not weather or weather_matches(settings.WeatherOptions))
         and (not wetness_percent or wetness_matches(settings.WeatherOptions))
@@ -345,10 +404,10 @@ local function tick()
         assert(game:HasSavedRaceEvent(pc) == false, "A saved race event exists; left it intact")
         assert(lib:IsRallyInProgress(pc) == false, "A rally is in progress; left it intact")
         check_request()
-        cfg:ServerSetRaceEventConfigurationId({Table=FName("DefaultRaceEventConfigurations"), Row=FName("DefaultFreePractice")})
+        cfg:ServerSetRaceEventConfigurationId({Table=FName("DefaultRaceEventConfigurations"), Row=FName(configuration)})
         flow:ServerExecuteFlow(FName("FSM.Flow.SetupRaceEvent"))
         phase = "select"
-        status("setup", "Requested native Free Practice")
+        status("setup", "Requested native " .. event_name)
         return false
     end
 
@@ -359,10 +418,10 @@ local function tick()
         if not cfg then return false end
         check_request()
         assert(lib:IsRaceEventTrackVariantEligible(pc, FName(track)) == true,
-            "Free Practice did not accept the selected track variant")
+            event_name .. " did not accept the selected track variant")
         cfg:ServerSetTrack(FName(track))
         cfg:ServerSetCar(FName(car))
-        settings.FreePracticeRaceOptions.bFreeDrive = mode == "freedrive"
+        if not time_attack then settings.FreePracticeRaceOptions.bFreeDrive = mode == "freedrive" end
         if time_choice then
             settings.WeatherOptions.StartingTime.TimeSeconds = start_seconds
             assert(settings.WeatherOptions.StartingTime.TimeSeconds == start_seconds,
@@ -392,7 +451,7 @@ local function tick()
     if phase == "verify" then
         if not selection(lib, pc, settings) then return false end
         if not lib:IsRaceEventConsistent(pc) then
-            error("The game reports inconsistent Free Practice setup")
+            error("The game reports inconsistent " .. event_name .. " setup")
         end
         local flow = player_component("PlayerFlowComponent", world, pc)
         assert(flow, "Missing local player flow before start")

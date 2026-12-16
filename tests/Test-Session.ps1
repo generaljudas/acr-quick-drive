@@ -1,6 +1,8 @@
 # Offline host test. Replaces the Steam entry point, install discovery and player-save backup.
 $ErrorActionPreference = 'Stop'
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'app/Catalog.ps1')
 . (Join-Path (Split-Path -Parent $PSScriptRoot) 'app/Session.ps1')
+$stockChoices = Get-QuickDriveStockChoices
 $testBridge = Join-Path ([IO.Path]::GetTempPath()) ('quick-drive-test-' + [guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($testBridge)
 $testRoot = (Resolve-Path -LiteralPath $testBridge).Path
@@ -21,8 +23,8 @@ function Get-QuickDriveInstallation {
 function Get-QuickDriveCatalog {
     param($GameRoot, $Build, $Bridge)
     [pscustomobject]@{
-        Stages=@([pscustomobject]@{Id='TestGorgeForward'; World=$testWorld; Name='Test Gorge'})
-        Cars=@([pscustomobject]@{Id='TestCar'; Name='Test Car'})
+        Stages=@([pscustomobject]@{Id='TestGorgeForward'; World=$testWorld; Name='Test Gorge'; Stock=$false}) + $stockChoices.Stages
+        Cars=@([pscustomobject]@{Id='TestCar'; Name='Test Car'}) + $stockChoices.Cars
         Saved=[pscustomobject]@{Stage='TestGorgeForward'; Car='TestCar'}
     }
 }
@@ -30,6 +32,11 @@ function Assert-QDGameClosed { }
 function Backup-QDProfile { }
 function Start-QDSteam {
     $req = Read-QDRequest $testBridge
+    if ($req.mode -ceq 'timeattack') {
+        $expected = "ACRQ6 $($req.id) $($req.expires) 26756580 timeattack WelesS4HafrenSouthFullForward SubaruImprezaS3 WalesS4HafrenSouth" + [char]10
+        Assert-That ([IO.File]::ReadAllText((Join-Path $testBridge 'request.txt')) -ceq $expected) 'Wrong Time Attack request.'
+        return
+    }
     $fields = "$($req.id) $($req.expires) 26756580 $($req.mode) TestGorgeForward TestCar $testWorld"
     $expected = "ACRQ1 $fields" + [char]10
     if ($null -ne $req.wetness_percent) {
@@ -53,7 +60,30 @@ function Start-QDSteam {
 }
 try {
     $catalog = Get-QuickDriveCatalog
-    Must-Fail { Resolve-QDSelection $catalog '26756580' '' '' 'online' } 'local Hot Lap or Free Roam'
+    Must-Fail { Resolve-QDSelection $catalog '26756580' '' '' 'online' } 'Choose Hot Lap'
+    $stage = 'WelesS4HafrenSouthFullForward'
+    $car = 'SubaruImprezaS3'
+    Must-Fail { Start-QDLaunch '' $car 'timeattack' $false } 'stock stage'
+    Must-Fail { Start-QDLaunch $stage '' 'timeattack' $false } 'stock car'
+    Must-Fail { Start-QDLaunch $stage $car 'timeattack' $false 'noon' } 'Game setting'
+    Must-Fail { Start-QDLaunch $stage $car 'timeattack' $false 'default' 'clear' } 'Game setting'
+    Must-Fail { Start-QDLaunch $stage $car 'timeattack' $false 'default' 'default' '0' } 'Game setting'
+    Must-Fail { Resolve-QDSelection $catalog '1234' $stage $car 'timeattack' } '26756580'
+    $fake = $catalog.Stages[0]
+    $fake.Stock = $true
+    $fake.World = 'WalesS4HafrenSouth'
+    Must-Fail { Resolve-QDSelection $catalog '26756580' '' $car 'timeattack' } 'stock stage'
+    $fake.Stock = $false
+    Assert-That (!(Test-Path (Join-Path $testBridge 'request.txt'))) 'Rejected request was published.'
+    $run = Start-QDLaunch $stage $car 'timeattack' $false
+    try {
+        $file = Join-Path $testBridge 'status.txt'
+        $prefix = "ACRS1 $($run.Request.id) park Service park confirmed $stage $car"
+        Write-QDText $file "$prefix hotlap WalesS4HafrenSouth"
+        Assert-That ((Get-QDState $testBridge $run.Request).state -ceq 'error') 'Free Practice was mistaken for Time Attack.'
+        Write-QDText $file "$prefix timeattack WalesS4HafrenSouth"
+        Assert-That ((Get-QDState $testBridge $run.Request).state -ceq 'park') 'Time Attack park proof failed.'
+    } finally { Close-QDLaunch $run }
     Must-Fail { Resolve-QDSelection $catalog '26756580' 'invented' '' 'hotlap' } 'available stage and car'
     Must-Fail { Resolve-QDSelection $catalog '26756580' '' '' 'hotlap' 'default' 'unknown' } 'available weather'
     foreach ($value in '101','-1','1.5','00','4%','rain','') {
@@ -149,8 +179,8 @@ try {
     function Get-QuickDriveCatalog {
         param($GameRoot,$Build,$Bridge)
         [pscustomobject]@{
-            Stages=@([pscustomobject]@{Id='Other';World='GreeceS3Elatia';Name='Other'},
-                     [pscustomobject]@{Id='TestGorgeForward';World=$testWorld;Name='Test Gorge'})
+            Stages=@([pscustomobject]@{Id='Other';World='GreeceS3Elatia';Name='Other';Stock=$true},
+                     [pscustomobject]@{Id='TestGorgeForward';World=$testWorld;Name='Test Gorge';Stock=$false})
             Cars=@([pscustomobject]@{Id='OtherCar';Name='Other car'},[pscustomobject]@{Id='TestCar';Name='Test Car'})
             Saved=[pscustomobject]@{Stage='Other';Car='OtherCar'}
         }
@@ -165,7 +195,22 @@ try {
     $form = Show-QDWindow -CheckForm
     Assert-That ($form.weather -ceq 'Game setting' -and $form.wetness -ceq 'Game setting' -and
         $form.time_of_day -like '*23:00*') 'Older update payload changed the weather.'
-    Write-Output "Passed $testsRun time, weather and wetness combinations, daylight schedules, session modes, logo markers, request ownership, cancellation, and park identity checks."
+    Assert-That (!$form.time_attack_available) 'Night allowed online.'
+    $resume = @{Stage='Other'; Car='TestCar'; Time='default'; Weather='default'; Wetness='default'
+                Mode=1; Logos=$true; TimeAttack=$true}
+    $QDUpdateResume = $resume | ConvertTo-Json -Compress
+    $form = Show-QDWindow -CheckForm
+    Assert-That ($form.time_attack_available -and !$form.conditions_enabled -and $form.stages -eq 1 -and
+        $form.mode -ceq 'Online Time Attack') 'Time Attack did not restrict the form.'
+    foreach ($field in 'Stage','Time','Weather','Wetness') {
+        $invalid = $resume.Clone()
+        $invalid[$field] = @{Stage='TestGorgeForward'; Time='night'; Weather='clear'; Wetness='0'}[$field]
+        $QDUpdateResume = $invalid | ConvertTo-Json -Compress
+        $form = Show-QDWindow -CheckForm
+        Assert-That (!$form.time_attack_available -and $form.conditions_enabled -and $form.stages -eq 2 -and
+            $form.mode -like 'Free Roam*') "Time Attack accepted incompatible $field."
+    }
+    Write-Output "Passed $testsRun time, weather and wetness combinations, daylight schedules, local modes, stock Time Attack, online restrictions, logo markers, request ownership, cancellation, and park identity checks."
 } finally {
     # Only the directory exclusively created for this fixture may be removed.
     if ((Resolve-Path -LiteralPath $testBridge).Path -ceq $testRoot -and

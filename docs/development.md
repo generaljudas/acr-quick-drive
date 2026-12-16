@@ -15,6 +15,14 @@ The original Quick Drive icon is embedded in the desktop executable and used by 
 
 The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receipt live in `Game.ps1` and `Install.ps1`. `Catalog.ps1` resolves stock and custom selections. `Session.ps1` writes short-lived local requests and reads progress from the game adapter in `mod/CreatorRallySession/Scripts/main.lua`. The adapter checks the world, Free Practice configuration, time-upload setting and final selection before confirming arrival. Quick Drive resolves morning and evening from the stage sky times audited for the supported Steam build. Explicit launches carry the selected minute of the day and confirm the clock at service park. Game setting leaves the Free Practice time as ACR supplies it.
 
+## Time Attack preview
+
+The audited build lists `DefaultTimeAttack` in `DT_RaceEventConfigurations` and has a separate `RaceEventRaceSettingsTimeAttackComponent`. These names establish the intended types. Driver confirmation of setup, service park arrival and actual leaderboard behavior remains outstanding.
+
+Only an explicit `timeattack` selection can produce `ACRQ6 <id> <expiry> <build> timeattack <stage> <car> <world>`. The launcher resolves saved choices first, then checks the original stock catalog, including the exact world, and rejects any condition overrides. Custom descriptors cannot set the stock marker. The adapter checks the stock IDs independently. Keep both lists in sync when adding a build. This is a selection check, not an integrity scan of mounted assets.
+
+All modes require a standalone world. ACRQ1 through ACRQ5 require Free Practice with uploads off. ACRQ6 requires the native Time Attack event, its specific settings class and upload permission from ACR during selection, before travel and at the service park. No code sets upload permission. The game owns weather, time, wetness, scoring and network behavior. Test with the mock game only. A service park proof cannot certify leaderboard acceptance.
+
 ## Free Practice weather
 
 On Steam build 26756580, `DT_WeatherTypes` maps the eleven preset rows to `EWeatherType`. Check `DT_Tracks.WeatherTypesDistribution`, `DT_TracksVariants.WeatherConfig` and each location's `bSnowAllowed` when adding a build. Contour LiDAR stages use Wales for both references. Greece omits the snow rows. Keep snow off for unrecognized worlds.

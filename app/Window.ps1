@@ -7,7 +7,7 @@ function Show-QDWindow([switch]$CheckForm) {
     $form.Icon = $icon
     $form.Text = 'Quick Drive | Assetto Corsa Rally'
     $form.AutoScaleMode = 'Dpi'
-    $form.ClientSize = New-Object Drawing.Size(550,493)
+    $form.ClientSize = New-Object Drawing.Size(550,523)
     $form.FormBorderStyle = 'FixedDialog'
     $form.MaximizeBox = $false
     $form.StartPosition = 'CenterScreen'
@@ -55,55 +55,85 @@ function Show-QDWindow([switch]$CheckForm) {
     $form.Controls.Add($manage)
     $manage.BringToFront()
     $carBox = Add-QDPicker 'Car' 82
-    $modeBox = Add-QDPicker 'Local session' 146
+    $modeBox = Add-QDPicker 'Local session' 146 24 258
     [void]$modeBox.Items.Add('Hot Lap (timed Free Practice)')
     [void]$modeBox.Items.Add('Free Roam (untimed Free Drive)')
     $modeBox.SelectedIndex = 0
-    $timeBox = Add-QDPicker 'Time of day' 210 24 242
-    $weatherBox = Add-QDPicker 'Weather' 210 282 242
-    $wetnessBox = Add-QDPicker 'Starting road wetness' 274 24 242
+    $online = New-Object Windows.Forms.CheckBox
+    $online.Text = 'Online Time Attack'
+    $online.Location = New-Object Drawing.Point(300,166)
+    $online.Size = New-Object Drawing.Size(224,32)
+    $form.Controls.Add($online)
+    $hint = Add-QDLabel '' 24 204 500 26
+    $hint.ForeColor = [Drawing.Color]::FromArgb(65,71,78)
+    $hint.AccessibleName = 'Time Attack requirements'
+    $timeBox = Add-QDPicker 'Time of day' 240 24 242
+    $weatherBox = Add-QDPicker 'Weather' 240 282 242
+    $wetnessBox = Add-QDPicker 'Starting road wetness' 304 24 242
     $logos = New-Object Windows.Forms.CheckBox
-    $logos.Location = New-Object Drawing.Point(282,294)
+    $logos.Location = New-Object Drawing.Point(282,324)
     $logos.Size = New-Object Drawing.Size(230,32)
     $logos.Text = 'Skip startup logos'
     $logos.Checked = $true
     $form.Controls.Add($logos)
     $start = New-Object Windows.Forms.Button
     $start.Text = 'Start Session'
-    $start.Location = New-Object Drawing.Point(24,342)
+    $start.Location = New-Object Drawing.Point(24,372)
     $start.Size = New-Object Drawing.Size(155,40)
     $form.Controls.Add($start)
     $cancel = New-Object Windows.Forms.Button
     $cancel.Text = 'Cancel request'
-    $cancel.Location = New-Object Drawing.Point(191,342)
+    $cancel.Location = New-Object Drawing.Point(191,372)
     $cancel.Size = New-Object Drawing.Size(135,40)
     $cancel.Visible = $false
     $form.Controls.Add($cancel)
     $remove = New-Object Windows.Forms.LinkLabel
     $remove.Text = 'Remove adapter'
-    $remove.Location = New-Object Drawing.Point(395,353)
+    $remove.Location = New-Object Drawing.Point(395,383)
     $remove.Size = New-Object Drawing.Size(130,24)
     $form.Controls.Add($remove)
-    $status = Add-QDLabel '' 24 397 500 77
+    $status = Add-QDLabel '' 24 427 500 77
     $status.AccessibleName = 'Session status'
     $status.ForeColor = [Drawing.Color]::FromArgb(65,71,78)
     $form.AcceptButton = $start
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 400
     $ui = @{Run=$null; Install=$null; Stages=@(); Cars=@(); Times=@(); Weather=@(); Wetness=@()}
-    $pickers = @($stageBox,$carBox,$modeBox,$timeBox,$weatherBox,$wetnessBox,$logos)
+    $pickers = @($stageBox,$carBox,$modeBox,$online,$timeBox,$weatherBox,$wetnessBox,$logos)
+    $refreshOnline = {
+        $ready = $ui.Install.Ready -and !$ui.Run
+        $stock = $stageBox.SelectedIndex -ge 0 -and $ui.Stages[$stageBox.SelectedIndex].Stock
+        $defaults = $timeBox.SelectedIndex -eq 0 -and $weatherBox.SelectedIndex -eq 0 -and $wetnessBox.SelectedIndex -eq 0
+        $online.Enabled = $ready -and $stock -and $defaults
+        $modeBox.Enabled = $timeBox.Enabled = $weatherBox.Enabled = $wetnessBox.Enabled = $ready -and !$online.Checked
+        $hint.Text = if (!$ui.Install.Ready) { '' }
+            elseif ($online.Checked) { 'ACR sets conditions and may publish your time to the leaderboard.' }
+            elseif (!$stock) { 'Choose a stock stage to enable Online Time Attack.' }
+            elseif (!$defaults) { 'Set time, weather and wetness to Game setting for Time Attack.' }
+            else { 'Online Time Attack uses stock stages and ACR conditions.' }
+    }
+    $online.Add_CheckedChanged({
+        $selected = $ui.Stages[$stageBox.SelectedIndex].Id
+        $ui.Stages = $ui.AllStages
+        if ($online.Checked) { $ui.Stages = @($ui.AllStages | Where-Object Stock) }
+        Set-QDRows $stageBox $ui.Stages $selected $true
+        & $refreshOnline
+    })
+    $timeBox.Add_SelectedIndexChanged($refreshOnline)
+    $wetnessBox.Add_SelectedIndexChanged($refreshOnline)
     $weatherBox.Add_SelectedIndexChanged({
         if ($weatherBox.SelectedIndex -lt 0) { return }
         $previous = if ($wetnessBox.SelectedIndex -ge 0) { $ui.Wetness[$wetnessBox.SelectedIndex].id }
         $ui.Wetness = @(Get-QDWetnessOptions $ui.Weather[$weatherBox.SelectedIndex])
         Set-QDRows $wetnessBox $ui.Wetness $previous $false
+        & $refreshOnline
     })
     $update = @{Task=$null; Release=$null; Ticket=$null; Installing=$false; Cancellation=$null; Closing=$false}
     $updateTimer = New-Object Windows.Forms.Timer
     $updateTimer.Interval = 200
     $updateButton = New-Object Windows.Forms.Button
     $updateButton.Text = 'Update and restart'
-    $updateButton.Location = New-Object Drawing.Point(190,342)
+    $updateButton.Location = New-Object Drawing.Point(190,372)
     $updateButton.Size = New-Object Drawing.Size(196,40)
     $updateButton.Visible = $false
     $form.Controls.Add($updateButton)
@@ -120,6 +150,7 @@ function Show-QDWindow([switch]$CheckForm) {
             Weather = $ui.Weather[$weatherBox.SelectedIndex]
             Wetness = $ui.Wetness[$wetnessBox.SelectedIndex].id
             Mode = $modeBox.SelectedIndex
+            TimeAttack = $online.Checked
             Logos = $logos.Checked
         } | ConvertTo-Json -Compress
         $QDDesktopUpdate.Begin($update.Ticket, $resume)
@@ -204,6 +235,7 @@ function Show-QDWindow([switch]$CheckForm) {
     $stageBox.Add_SelectedIndexChanged($refreshConditions)
 
     $refresh = {
+        $online.Checked = $false
         $ui.Install = Get-QuickDriveInstallation
         $manage.Enabled = [bool]$ui.Install.GameDirectory
         $ui.Stages = @()
@@ -228,7 +260,7 @@ function Show-QDWindow([switch]$CheckForm) {
             $carBox.Items.Clear()
             if ($ui.Install.GameDirectory -and $ui.Install.Build -ceq $script:QuickDriveBuild) {
                 $catalog = Get-QuickDriveCatalog -GameRoot $ui.Install.GameDirectory -Build $ui.Install.Build -Bridge $ui.Install.Bridge
-                $ui.Stages = @($catalog.Stages | Sort-Object Region,Name,Id)
+                $ui.AllStages = $ui.Stages = @($catalog.Stages | Sort-Object Region,Name,Id)
                 $ui.Cars = @($catalog.Cars | Sort-Object Name,Id)
                 Set-QDRows $stageBox $ui.Stages $catalog.Saved.Stage $true
                 Set-QDRows $carBox $ui.Cars $catalog.Saved.Car $false
@@ -240,6 +272,7 @@ function Show-QDWindow([switch]$CheckForm) {
         } catch { $status.Text = $_.Exception.Message }
         & $refreshConditions
         foreach ($box in $pickers) { $box.Enabled = $ui.Install.Ready }
+        & $refreshOnline
     }
     $start.Add_Click({
         try {
@@ -269,7 +302,7 @@ function Show-QDWindow([switch]$CheckForm) {
                 if ($setupMessage -and $ui.Install.Ready) { $status.Text = $setupMessage }
                 return
             }
-            $mode = if ($modeBox.SelectedIndex -eq 0) {'hotlap'} else {'freedrive'}
+            $mode = if ($online.Checked) {'timeattack'} elseif ($modeBox.SelectedIndex -eq 0) {'hotlap'} else {'freedrive'}
             $conditions = @{
                 TimeOfDay=$ui.Times[$timeBox.SelectedIndex].id
                 Weather=$ui.Weather[$weatherBox.SelectedIndex]
@@ -313,6 +346,9 @@ function Show-QDWindow([switch]$CheckForm) {
                 $timer.Stop()
                 if ($result.state -eq 'park') {
                     $status.Text = "At service park: $($ui.Run.Request.stage_name) / $($ui.Run.Request.car_name)."
+                    if ($ui.Run.Request.mode -ceq 'timeattack') {
+                        $status.Text += ' Time Attack confirmed. Check ACR for leaderboard results.'
+                    }
                     if ($ui.Run.Request.weather -cne 'default') {
                         $status.Text += " Weather: $($weatherBox.Text)."
                     }
@@ -326,6 +362,7 @@ function Show-QDWindow([switch]$CheckForm) {
                 $cancel.Visible = $false
                 $updateButton.Visible = $null -ne $update.Release
                 foreach ($box in $pickers + @($start,$remove,$manage)) { $box.Enabled = $true }
+                & $refreshOnline
             }
         } catch { $status.Text = $_.Exception.Message }
     })
@@ -340,10 +377,18 @@ function Show-QDWindow([switch]$CheckForm) {
             $timeBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Times.id,$previous.Time))
             $weatherBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Weather,$previous.Weather))
             $wetnessBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Wetness.id,$previous.Wetness))
+            if ($previous.TimeAttack -eq $true -and $online.Enabled -and
+                $ui.Stages[$stageBox.SelectedIndex].Id -ceq $previous.Stage -and
+                $ui.Cars[$carBox.SelectedIndex].Id -ceq $previous.Car -and
+                $previous.Time -ceq 'default' -and $previous.Weather -ceq 'default' -and $previous.Wetness -ceq 'default') {
+                $online.Checked = $true
+            }
         }
         if ($CheckForm) {
             [void]$form.CreateControl()
-            Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$modeBox.Text; time_of_day=$timeBox.Text; times=@($timeBox.Items);
+            Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$(if ($online.Checked) { $online.Text } else { $modeBox.Text })
+                time_attack_available=$online.Enabled; conditions_enabled=$timeBox.Enabled; hint=$hint.Text
+                time_of_day=$timeBox.Text; times=@($timeBox.Items);
                 weather=$weatherBox.Text; weather_options=@($weatherBox.Items);
                 wetness=$wetnessBox.Text; wetness_options=@($wetnessBox.Items);
                 stages=$stageBox.Items.Count; cars=$carBox.Items.Count; modes=@($modeBox.Items | ForEach-Object { [string]$_ });

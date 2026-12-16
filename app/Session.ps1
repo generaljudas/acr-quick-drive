@@ -135,7 +135,7 @@ function Get-QDState([string]$Bridge, $Request) {
 function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$Car, [string]$Mode,
                              [string]$TimeOfDay='default', [string]$Weather='default', [string]$Wetness='default') {
     if ($TimeOfDay -cnotin $script:QDTimeLabels.Keys) { throw 'Choose an available time of day.' }
-    if ($Mode -cnotin 'hotlap','freedrive') { throw 'Choose a local Hot Lap or Free Roam session.' }
+    if ($Mode -cnotin 'hotlap','freedrive','timeattack') { throw 'Choose Hot Lap, Free Roam or Time Attack.' }
     if (!$Stage) { $Stage = $Catalog.Saved.Stage }
     if (!$Car) { $Car = $Catalog.Saved.Car }
     $stageRows = @($Catalog.Stages | Where-Object { $_.Id -ceq $Stage })
@@ -148,6 +148,17 @@ function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$
         if ($value -cnotmatch '\A[A-Za-z0-9_]{1,120}\z') { throw 'Invalid selection identifier.' }
     }
     if ($Build -cnotmatch '\A[0-9]+\z') { throw 'Unrecognized Steam build.' }
+    if ($Mode -ceq 'timeattack') {
+        if ($Build -cne '26756580') { throw 'Time Attack requires ACR build 26756580.' }
+        if ($TimeOfDay -cne 'default' -or $Weather -cne 'default' -or $Wetness -cne 'default') {
+            throw 'Time Attack requires Game setting for time, weather and starting road wetness.'
+        }
+        $stock = Get-QuickDriveStockChoices
+        if (!$stageRows[0].Stock -or !($stock.Stages | Where-Object { $_.Id -ceq $Stage -and $_.World -ceq $world })) {
+            throw 'Time Attack requires a stock stage. Choose Hot Lap or Free Roam for custom tracks.'
+        }
+        if ($Car -cnotin $stock.Cars.Id) { throw 'Time Attack requires a stock car.' }
+    }
     if ($Weather -cnotin @(Get-QDWeatherOptions $world $Build)) { throw 'Choose available weather for this stage.' }
     $percent = $null
     if ($Wetness -cne 'default') {
@@ -253,7 +264,9 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
             profile_backup=(Backup-QDProfile $bridge)}
         $fields = "$id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world)"
         $minute = if ($s.time_of_day -ceq 'default') { '-' } else { $s.start_minute }
-        if ($null -ne $s.wetness_percent) {
+        if ($s.mode -ceq 'timeattack') {
+            $wire = "ACRQ6 $fields"
+        } elseif ($null -ne $s.wetness_percent) {
             $wire = "ACRQ5 $fields $($s.time_of_day) $minute $($s.weather) $($s.wetness_percent)"
         } elseif ($s.weather -cne 'default') {
             $wire = "ACRQ4 $fields $($s.time_of_day) $minute $($s.weather)"

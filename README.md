@@ -10,6 +10,12 @@ Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580*
 
 **Coming from beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
 
+## Online Time Attack preview
+
+This branch adds **Online Time Attack** for [ACR's leaderboard mode](https://store.steampowered.com/app/3917090/). The linked beta.2 download still provides local Free Practice only. The preview needs the matching in-game add-on and has been tested with a simulated game.
+
+Choose a stock stage and leave time, weather and starting road wetness on **Game setting**. Check **Online Time Attack** to let ACR manage conditions and leaderboard submissions. Uncheck it to use custom tracks or change conditions. [How the preview works](docs/getting-started.md#online-time-attack-preview)
+
 ## Try the same stage in different conditions
 
 ![Quick Drive with a Subaru Impreza S3 on Afon Bidno to Severn at noon, with clear skies and 100% road wetness](docs/images/quick-drive.png)
@@ -29,7 +35,7 @@ Choose up to **11 weather presets** and set wetness in **5% steps**. Leave any c
 1. Close ACR. Extract the entire Windows ZIP to a writable local folder and open **Quick Drive.exe**.
 2. If prompted, choose **Locate ACR…** and select the game folder under `steamapps\common`. Choose **Set up launcher…**, review the nine files it will add, then choose **Install add-on**. The included UE4SS add-on passes your selections to ACR and can be installed offline.
 3. Pick a stage and car. Choose **Hot Lap** for a timed run or **Free Roam** to explore without timing. Set your conditions and click **Start Session** once.
-4. Quick Drive confirms the session at the service park. Start driving with the game’s own controls. Sessions stay local with time uploads disabled.
+4. Quick Drive confirms the session at the service park. Start driving with the game’s own controls. Both Free Practice modes keep time uploads disabled.
 
 Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks you already have installed. It reads your last Free Practice selection when available. Clear **Skip startup logos** to keep the normal intro. [Setup, troubleshooting and removal](docs/getting-started.md)
 

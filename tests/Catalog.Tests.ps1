@@ -28,7 +28,7 @@ try {
     $descriptor = @{
         schema=1; build='26756580'; provider=[IO.Path]::GetFileName($toc); sha256=(Get-FileHash $toc).Hash
         stages=@(
-            @{id='TestRouteFullForward'; name='Test route'; region='Test'; world='TestRoute'; length_km=6.25}
+            @{id='TestRouteFullForward'; name='Test route'; region='Test'; world='TestRoute'; length_km=6.25; stock=$true}
             @{id='Invalid/Row'; name='Malformed'; region='Test'; world='TestRoute'}
             @{id='WelesS4HafrenSouthFullForward'; name='Duplicate'; region='Test'; world='WrongWorld'}
         )
@@ -54,6 +54,8 @@ try {
     $custom = Get-QuickDriveCatalog @argsForCatalog
     Assert-QuickDriveTest ($custom.Stages.Count -eq 61 -and $custom.Cars.Count -eq 20) 'The catalog accepted invalid or duplicate entries.'
     Assert-QuickDriveTest (($custom.Stages | Where-Object Id -ceq 'TestRouteFullForward').LengthKm -eq 6.25) 'Descriptor distance missing.'
+    Assert-QuickDriveTest (@($custom.Stages | Where-Object Stock).Count -eq 60 -and
+        !($custom.Stages | Where-Object Id -ceq 'TestRouteFullForward').Stock) 'A descriptor could mark a custom stage as stock.'
     $invalidRows = @{}; Add-QuickDriveCatalogStage $invalidRows 'InvalidLength' 'Invalid length' 'TestRoute' 'Test' -1
     Assert-QuickDriveTest ($null -eq $invalidRows.InvalidLength.LengthKm) 'Invalid distance accepted.'
     Assert-QuickDriveTest ($custom.Saved.Stage -ceq 'TestRouteFullForward' -and $custom.Saved.Car -ceq 'CitroenXsaraWRC') 'The saved selection was not recognized.'

@@ -49,6 +49,20 @@ elseif weather_case then
  if scenario=='missing-minute' then time='morning -' end
  v[root..'request.txt']=('ACRQ4 %s %d 26756580 %s ZeliForward Car306 %s %s %s\n'):format(rid,expires,m,level,time,weather)
 end
+local attack = scenario:match('^attack') ~= nil
+local track, car = 'ZeliForward', 'Car306'
+if attack then
+ m,track,car = 'timeattack','WelesS4HafrenSouthFullForward','SubaruImprezaS3'
+ level = 'WalesS4HafrenSouth'
+ if scenario=='attack-custom' then track='CustomFullForward' end
+ if scenario=='attack-world' then level='ContourLidar123456789abc' end
+ if scenario=='attack-car' then car='CustomCar' end
+ if scenario=='attack-wrong-mode' then m='hotlap' end
+ if scenario=='attack-sweden' then track='SwedenS3FredriksbergCu1Reverse';level='SwedenS3Fredriksberg' end
+ local version = scenario=='attack-legacy' and 'ACRQ1' or 'ACRQ6'
+ local extra = scenario=='attack-conditions' and ' default - clear 0' or ''
+ v[root..'request.txt']=('%s %s %d 26756580 %s %s %s %s%s\n'):format(version,rid,expires,m,track,car,level,extra)
+end
 v['D:/mod/bridge-path.txt']='D:\\bridge'
 io={open=function(path,mode)
  if mode=='rb' and not v[path] then return nil end
@@ -82,17 +96,26 @@ if scenario=='rejected-weather' then
  setmetatable(options.Preset,{__newindex=function() end})
 end
 settings.FreePracticeRaceOptions={bFreeDrive=false};settings.bTimeUploadAllowed=scenario=='upload'
-function settings:IsA(cls)return cls=='/Script/acr.RaceEventRaceSettingsFreePracticeComponent' end
+if attack then
+ settings.FreePracticeRaceOptions=nil
+ settings.bTimeUploadAllowed=scenario~='attack-no-upload'
+end
+function settings:IsA(cls)
+ local kind=attack and scenario~='attack-settings' and 'TimeAttack' or 'FreePractice'
+ return cls=='/Script/acr.RaceEventRaceSettings'..kind..'Component'
+end
 function cfg:GetOwner()return pc end;function flow:GetOwner()return pc end
 local nset,nstart,ntitle=0,0,0
 function title:HandleAnyKey()testtitle=false; ntitle=ntitle+1 end
-function cfg:ServerSetRaceEventConfigurationId(t) cfgid=t.Row:ToString();assert(cfgid=='DefaultFreePractice');nset=nset+1 end
+function cfg:ServerSetRaceEventConfigurationId(t) cfgid=t.Row:ToString();assert(cfgid==(attack and 'DefaultTimeAttack' or 'DefaultFreePractice'));nset=nset+1 end
 function cfg:ServerSetTrack(t)stage=t:ToString() end
 function cfg:ServerSetCar(x)savedcar=x:ToString() end
 function flow:ServerExecuteFlow(x)
  if x:ToString()=='FSM.Flow.SetupRaceEvent' then packed=true; return end
  assert(x:ToString()=='FSM.Flow.StartRaceEvent')
  nstart=nstart+1;park=true
+ if scenario=='attack-park-upload' then settings.bTimeUploadAllowed=false end
+ if scenario=='attack-park-config' then cfgid='DefaultFreePractice' end
  if scenario=='wrong-time' then options.StartingTime.TimeSeconds=34200 end
  if scenario=='wrong-weather' then options.Preset.WeatherType=0 end
  if scenario=='random-weather' then options.Preset.bRandom=true end
@@ -115,9 +138,9 @@ GetRaceEventRaceSettingsComponent=function()return settings end,
 GetCurrentTrackId=function()return name(stage)end,
 GetLocalPlayerParticipantDataComponent=function(self,ctx,index) assert(index==0);local d=obj('data');d.CarId=name((park and scenario=='wrong-car') and 'wrong' or savedcar);return d end,
 IsRaceEventConsistent=function()return true end,
-IsRaceEventTrackVariantEligible=function(self,ctx,variant)return variant:ToString()=='ZeliForward' end}
+IsRaceEventTrackVariantEligible=function(self,ctx,variant)return variant:ToString()==track and scenario~='attack-ineligible' end}
 function StaticFindObject(path)
- if path:find('KismetSystemLibrary') then return {IsValid=function()return true end,IsStandalone=function()return scenario~='online' end} end
+ if path:find('KismetSystemLibrary') then return {IsValid=function()return true end,IsStandalone=function()return scenario~='online' and scenario~='attack-network' end} end
  if path:find('AcrGameUtilsFunctionLibrary') then return {IsValid=function()return true end,HasSavedRaceEvent=function()return scenario=='saved' end} end
  assert(path:find('RaceEventUtilsFunctionLibrary')); return lib
 end
@@ -133,6 +156,19 @@ function finish_test()
  assert(options.StartingAccumulatedSnow==0.1 and options.StartingGripLevel==2 and options.TimeSpeed==1 and options.Preset.RandomUniform==0.4)
  if not wet then assert(options.StartingWetness==0.35) end
  if not weather_case and (not wet or scenario=='wet-only') then assert(options.Preset.WeatherType==1 and options.Preset.bRandom and options.bDynamicWeather) end
+ if attack then
+    assert(options.StartingTime.TimeSeconds==34200 and settings.FreePracticeRaceOptions==nil)
+    if scenario=='attack' or scenario=='attack-sweden' then
+        assert(status:find(' park Service park confirmed '..track..' '..car..' timeattack '..level,1,true),status)
+        assert(nset==1 and nstart==1)
+    else
+        assert(status:find(' error ',1,true),status)
+        assert(nstart==(scenario:match('^attack%-park') and 1 or 0))
+        if scenario~='attack-settings' and scenario~='attack-no-upload' and scenario~='attack-ineligible'
+           and not scenario:match('^attack%-park') then assert(nset==0) end
+    end
+    return
+ end
  if good or weather_ok or (wet and wet[2]) then
     assert(options.StartingTime.TimeSeconds==(minute and minute*60 or scenario=='night' and 82800 or scenario=='rain-evening' and 56700 or scenario=='clear-wet' and 43200 or 34200))
     if wet then

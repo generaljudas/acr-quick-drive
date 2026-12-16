@@ -25,6 +25,17 @@ Quick Drive reads your last Free Practice selection when it recognizes the stage
 
 **Time of day** shows the starting clock for the selected stage. Morning and Evening light use its daylight window where known. On both Contour showcases these are 08:05 and 15:45. Noon is 12:00 and Night is 23:00. Quick Drive checks the selected clock at the service park. Game setting uses ACR’s Free Practice selection.
 
+## Online Time Attack preview
+
+Available in this branch with its matching add-on. The beta.2 download is still local only. This option targets single-player Time Attack with online leaderboards. It does not join multiplayer lobbies or start Online Rally Weekend.
+
+1. Choose a stock stage and car. If your last selection was a custom stage, switch to a stock stage first.
+2. Set **Time of day**, **Weather** and **Starting road wetness** to **Game setting**. Even **Clear** and **0%** count as custom settings.
+3. Check **Online Time Attack**. The stage list now shows only stock variants. The local mode and condition controls stay disabled until you uncheck the box.
+4. Select **Start Session**. ACR decides whether the stage is eligible and may publish your time. Service park confirmation verifies the requested session. Check results in ACR for actual leaderboard placement.
+
+Quick Drive checks stage identifiers and worlds. It cannot detect every mod that replaces original content under the same identifiers. Use original, unmodified stages for leaderboard attempts. If ACR declines the event or disallows uploads, Quick Drive stops. It never changes the upload permission or submits scores itself.
+
 ## Weather
 
 ![Quick Drive configured for a sunny session with a fully wet road](images/quick-drive.png)
@@ -110,6 +121,12 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.p
 The common choices are `default`, `clear`, `lightclouds`, `heavyclouds`, `lightrain`, `heavyrain`, `storm`, `lightfog` and `heavyfog`. Snow-enabled stages also list `lightsnow`, `heavysnow` and `blizzard`.
 
 Use `-Wetness` with a whole percentage from 0 to 100 or `default`. For example, use `-Weather clear -Wetness 100` to start on a wet road under clear skies. Preview reports `wetness_percent` as a number or null when ACR chooses. Catalog reports the wetness range and minimums by weather.
+
+For a Time Attack preview, use the following command. Replace `Preview` with `Start` to request a run. Omit the three condition flags or set each to `default`. The catalog lists stock stages with `Stock` set to `true`.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Preview -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode timeattack
+```
 
 Use `-Mode freedrive` for Free Roam and `-KeepLogos` for standard logo playback. `-Action Status` reads the current request. `-Action Cancel -RequestId <id>` cancels a pending request with that ID.
 

@@ -187,7 +187,7 @@ function Get-QuickDriveInstallation {
             }
             $s.Bridge=$bridge; $s.Conflict=$false
         }
-        $s.Ready=$true; $s.Detail='Ready for local Free Practice.'
+        $s.Ready=$true; $s.Detail='Ready to start a session.'
     } catch { $s.Detail=$_.Exception.Message }
     return [pscustomobject]$s
 }

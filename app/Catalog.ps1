@@ -1,4 +1,4 @@
-# Offline selection catalog. The row IDs are interoperability keys for the audited
+# Session selection catalog. The row IDs are interoperability keys for the audited
 # Steam build. Stock distances are audited from that build's TracksVariants table.
 . (Join-Path $PSScriptRoot 'Workshop.ps1')
 
@@ -29,7 +29,7 @@ function Get-QuickDriveStockChoices {
                 $id = $route[2] + $section + $direction
                 if ($id -ceq 'SwedenS3FredriksbergCut1Reverse') { $id = 'SwedenS3FredriksbergCu1Reverse' }
                 $length = $lengths.PSObject.Properties[$id].Value
-                $stages.Add([pscustomobject]@{ Id=$id; Name="$name ($direction)"; World=$route[3]; Region=$route[0]; LengthKm=$length })
+                $stages.Add([pscustomobject]@{ Id=$id; Name="$name ($direction)"; World=$route[3]; Region=$route[0]; LengthKm=$length; Stock=$true })
             }
         }
     }
@@ -89,7 +89,7 @@ function Add-QuickDriveCatalogStage ($Stages, $Id, $Name, $World, $Region, $Leng
         $value = [double]$LengthKm
         if (![double]::IsNaN($value) -and ![double]::IsInfinity($value) -and $value -gt 0 -and $value -le 1000) { $length = $value }
     }
-    $Stages[$Id] = [pscustomobject]@{ Id=$Id; Name=$Name; World=$World; Region=$Region; LengthKm=$length }
+    $Stages[$Id] = [pscustomobject]@{ Id=$Id; Name=$Name; World=$World; Region=$Region; LengthKm=$length; Stock=$false }
 }
 
 function Get-QuickDriveSavedChoice ($Stages, $Cars, [string]$SavePath) {
