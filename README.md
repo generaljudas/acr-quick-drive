@@ -14,16 +14,6 @@ Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580*
 
 ![Quick Drive showing the Citroën Xsara WRC preview, specifications and livery settings](docs/images/quick-drive.png)
 
-| Try this | Time of day | Weather | Starting road wetness |
-| --- | --- | --- | --- |
-| Dry reference run | Noon | Clear | 0% |
-| Sunshine after rain | Noon | Clear | 100% |
-| Fog at first light | Morning | Light fog | 50% |
-| Downpour in daylight | Evening light | Heavy rain | 75% |
-| Night storm | Night | Storm | Game setting |
-
-Choose up to **11 weather presets** and set wetness in **5% steps**. Leave any control on **Game setting** to use ACR’s choice. The game evolves the road as you drive. A Castle Creek driver confirmed sunshine on a very wet road, different rainfall in Heavy rain and Storm, and lightning during Storm. [Weather options and limits](docs/getting-started.md#weather)
-
 ## First session
 
 1. Close ACR. Extract the entire Windows ZIP to a writable local folder and open **Quick Drive.exe**.
