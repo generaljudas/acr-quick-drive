@@ -12,7 +12,7 @@ Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580*
 
 ## Try the same stage in different conditions
 
-![Quick Drive with a Subaru Impreza S3 on Afon Bidno to Severn at noon, with clear skies and 100% road wetness](docs/images/quick-drive.png)
+![Quick Drive showing the Citroën Xsara WRC preview, specifications and livery settings](docs/images/quick-drive.png)
 
 | Try this | Time of day | Weather | Starting road wetness |
 | --- | --- | --- | --- |
