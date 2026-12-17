@@ -41,6 +41,9 @@ function Start-QDSteam {
     } elseif ($req.time_of_day -cne 'default') {
         $expected = "ACRQ3 $fields $($req.time_of_day) $($req.start_minute)" + [char]10
     }
+    if ($req.livery_token) {
+        $expected = "ACRQ7 $fields default - default - $($req.livery_token)" + [char]10
+    }
     Assert-That ([IO.File]::ReadAllText((Join-Path $testBridge 'request.txt')) -ceq $expected) 'Wrong session wire format.'
     Assert-That ($req.expires -gt [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) 'Expired request.'
     Assert-That ($req.mode -cin 'freedrive','hotlap') 'Wrong event mode.'
@@ -136,6 +139,28 @@ try {
     Test-Selection 'default' 'storm' '25'
     Test-Selection 'evening' 'default' '37'
     $testsRun += 5
+    function Get-QDLiveryRoot { Join-Path $testBridge 'Liveries' }
+    foreach ($folder in 'Blue Team','_hidden','Bad') {
+        $dir = Join-Path (Get-QDLiveryRoot) "TestCar/$folder"
+        [void][IO.Directory]::CreateDirectory($dir)
+        [IO.File]::WriteAllText((Join-Path $dir 'livery.json'),$(if ($folder -eq 'Bad') {'['} else {'{"UseStickers":true}'}))
+    }
+    Assert-That (@(Get-QDLiveries TestCar).Count -eq 3) 'Invalid or hidden livery listed.'
+    Must-Fail { Get-QDLiveryToken OtherCar 'user:Blue Team' } 'no longer available'
+    Must-Fail { Get-QDLiveryToken TestCar 'user:../bad' } 'no longer available'
+    foreach ($choice in 'factory','user:Blue Team') {
+        $run = Start-QDLaunch '' '' hotlap $false -Livery $choice
+        try {
+            $req = $run.Request
+            $token = if ($choice -eq 'factory') {'factory'} else {'user-426c7565205465616d'}
+            Assert-That ($req.livery_token -ceq $token) 'Livery changed'
+            $proof = "ACRS1 $($req.id) park Service park confirmed TestGorgeForward TestCar hotlap $testWorld"
+            Write-QDText (Join-Path $testBridge 'status.txt') $proof
+            Assert-That ((Get-QDState $testBridge $req).state -ceq 'error') 'Missing livery accepted'
+            Write-QDText (Join-Path $testBridge 'status.txt') "$proof livery=$token"
+            Assert-That ((Get-QDState $testBridge $req).state -ceq 'park') 'Correct livery rejected'
+        } finally { Close-QDLaunch $run }
+    }
     $run = Start-QDLaunch '' '' 'hotlap' $false
     try {
         Must-Fail { Start-QDLaunch '' '' 'hotlap' $false } 'launcher or setup operation'

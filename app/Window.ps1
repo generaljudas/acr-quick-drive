@@ -160,6 +160,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
             Time = $ui.Times[$timeBox.SelectedIndex].id
             Weather = $ui.Weather[$weatherBox.SelectedIndex]
             Wetness = $ui.Wetness[$wetnessBox.SelectedIndex].id
+            Livery = $(if ($carBox.SelectedIndex -ge 0) { [string]$choices[$ui.Cars[$carBox.SelectedIndex].Id].Key })
             Mode = $modeBox.SelectedIndex
             Logos = $logos.Checked
         } | ConvertTo-Json -Compress
@@ -244,7 +245,40 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     }
     $stageBox.Add_SelectedIndexChanged($refreshConditions)
 
+    $specs = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'CarSpecs.json')) | ConvertFrom-Json
+    $choices = @{}
+    $gear = New-Object Windows.Forms.Button
+    $gear.AccessibleName = 'Choose car livery'
+    $gear.Text = [char]0x2699
+    $gear.Font = [Drawing.Font]::new('Segoe UI Symbol',14)
+    $gear.SetBounds(341,5,34,34)
+    $gear.FlatStyle = 'Flat'
+    $gear.FlatAppearance.BorderSize = 0
+    $gear.BackColor = $preview.BackColor
+    $gear.ForeColor = [Drawing.Color]::White
+    $gear.Visible = $false
+    $preview.Controls.Add($gear)
+    $hint = New-Object Windows.Forms.ToolTip
+    $hint.SetToolTip($gear,'Choose a livery for this car')
+    $ui.Vehicle = $false
     $showPreview = {
+        $gear.Visible = $previewToggle.Checked -and $ui.Vehicle -and $carBox.SelectedIndex -ge 0
+        if ($previewToggle.Checked -and $ui.Vehicle -and $carBox.SelectedIndex -ge 0) {
+            $row = $ui.Cars[$carBox.SelectedIndex]
+            $spec = $specs.($row.Id)
+            if (!$spec) {
+                $preview.Display($PSScriptRoot,'','',$row.Name,'Car details unavailable')
+                $gear.Visible = $false
+                return
+            }
+            $choice = $choices[$row.Id]
+            $years = if ($spec.first -ne $spec.last) { "$($spec.first)-$($spec.last)" } else { $spec.year }
+            $summary = '{0}   /   {1}   /   {2}' -f $years,($spec.group -replace 'Group','Group '),($spec.category -replace '_',' ')
+            $label = if ($choice) { $choice.Label } else { 'Game setting' }
+            $preview.DisplayCar($PSScriptRoot,$ui.Install.GameDirectory,$row.Id,$row.Name,$summary,
+                [string[]]@(Get-QDCarLines $spec),$label,$choice.Photo)
+            return
+        }
         if (!$previewToggle.Checked -or $stageBox.SelectedIndex -lt 0 -or !$ui.Stages.Count) {
             $preview.Display($PSScriptRoot,'','','Stage preview','Choose a stage')
             return
@@ -258,12 +292,50 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     $browse = New-Object Windows.Forms.Timer
     $browse.Interval = 80
     $browse.Add_Tick($showPreview)
-    $stageBox.Add_DropDown({ $browse.Start() })
+    $showStage = { $ui.Vehicle=$false; & $showPreview }
+    $showCar = { $ui.Vehicle=$true; & $showPreview }
+    $stageBox.Add_Enter($showStage)
+    $stageBox.Add_MouseDown($showStage)
+    $carBox.Add_Enter($showCar)
+    $carBox.Add_MouseDown($showCar)
+    $carBox.Add_DropDown({ & $showCar; $browse.Start() })
+    $carBox.Add_DropDownClosed({ $browse.Stop(); & $showCar })
+    $carBox.Add_SelectedIndexChanged({ if ($ui.Vehicle) { & $showPreview } })
+    $stageBox.Add_DropDown({ & $showStage; $browse.Start() })
     $stageBox.Add_DropDownClosed({ $browse.Stop(); & $showPreview })
-    $stageBox.Add_SelectedIndexChanged($showPreview)
+    $stageBox.Add_SelectedIndexChanged($showStage)
     $previewToggle.Add_CheckedChanged($showPreview)
 
+    $menu = New-Object Windows.Forms.ContextMenuStrip
+    $gear.Add_Click({
+        if ($carBox.SelectedIndex -lt 0 -or $ui.Run) { return }
+        $carId = $ui.Cars[$carBox.SelectedIndex].Id
+        $available = @(Get-QDLiveries $carId)
+        foreach ($oldItem in @($menu.Items)) { $oldItem.Dispose() }
+        $menu.Items.Clear()
+        foreach ($entry in $available) {
+            $item = $menu.Items.Add($entry.Label.Replace('&','&&'))
+            $item.Tag = $entry
+            if ($ui.Install.LegacyAdapter -and $entry.Key) { $item.Enabled = $false }
+            $item.Checked = $entry.Key -ceq [string]$choices[$carId].Key
+            $item.Add_Click({
+                param($sender,$eventArgs)
+                $choices[$ui.Cars[$carBox.SelectedIndex].Id] = $sender.Tag
+                & $showCar
+            })
+        }
+        if ($available.Count -eq 2) {
+            $empty = $menu.Items.Add('No custom liveries installed')
+            $empty.Enabled = $false
+        }
+        if ($ui.Install.LegacyAdapter) {
+            $info = $menu.Items.Add('External add-on needs a livery update')
+            $info.Enabled = $false
+        }
+        $menu.Show($gear,[Drawing.Point]::new($gear.Width,$gear.Height),'BelowLeft')
+    })
     $refresh = {
+        $ui.Vehicle = $false
         $ui.Install = Get-QuickDriveInstallation
         $manage.Enabled = [bool]$ui.Install.GameDirectory
         $ui.Stages = @()
@@ -332,11 +404,13 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
             }
             $mode = if ($modeBox.SelectedIndex -eq 0) {'hotlap'} else {'freedrive'}
             $conditions = @{
+                Livery=[string]$choices[$ui.Cars[$carBox.SelectedIndex].Id].Key
                 TimeOfDay=$ui.Times[$timeBox.SelectedIndex].id
                 Weather=$ui.Weather[$weatherBox.SelectedIndex]
                 Wetness=$ui.Wetness[$wetnessBox.SelectedIndex].id
             }
             $ui.Run = Start-QDLaunch $ui.Stages[$stageBox.SelectedIndex].Id $ui.Cars[$carBox.SelectedIndex].Id $mode $logos.Checked @conditions
+            $gear.Enabled = $false
             $updateButton.Visible = $false
             $updateButton.Enabled = $false
             $start.Enabled = $false
@@ -383,6 +457,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
                 }
                 Close-QDLaunch $ui.Run
                 $ui.Run = $null
+                $gear.Enabled = $true
                 $updateButton.Enabled = !$update.Task
                 $cancel.Visible = $false
                 $updateButton.Visible = $null -ne $update.Release
@@ -396,6 +471,9 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
             $previous = $QDUpdateResume | ConvertFrom-Json
             if ($ui.Stages.Count) { Set-QDRows $stageBox $ui.Stages $previous.Stage $true }
             if ($ui.Cars.Count) { Set-QDRows $carBox $ui.Cars $previous.Car $false }
+            if ($previous.Livery -and $carBox.SelectedIndex -ge 0 -and $ui.Cars[$carBox.SelectedIndex].Id -ceq $previous.Car) {
+                $choices[$previous.Car] = Get-QDLiveries $previous.Car | Where-Object { $_.Key -ceq $previous.Livery }
+            }
             $modeBox.SelectedIndex = $previous.Mode
             $logos.Checked = $previous.Logos
             $timeBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Times.id,$previous.Time))
@@ -422,6 +500,8 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
         $updateTimer.Dispose()
         if ($update.Cancellation) { $update.Cancellation.Dispose() }
         if ($update.Ticket -and !$update.Installing) { $QDDesktopUpdate.Discard($update.Ticket) }
+        $menu.Dispose()
+        $hint.Dispose()
         $browse.Dispose()
         $timer.Dispose()
         if ($ui.Run) { Close-QDLaunch $ui.Run }

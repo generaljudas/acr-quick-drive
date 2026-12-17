@@ -27,6 +27,14 @@ The supported build's `DA_OptionHandlersConfigurationDataAsset` stores `OptionHa
 
 For a live check, use the matching adapter, a local Free Practice stage and a car with a visible windscreen. Compare the requested clock and weather with the service park, then inspect the sky, windscreen, road and spray separately. The settings check alone cannot establish how the stage renders or drives.
 
+## Vehicle previews and livery verification
+
+Regenerate app/CarSpecs.json and preview/cars.txt with build/IndexCars.py using the same --stage-lab argument as [the stage audit](stage-previews.md). The source is DT_Cars, its steering, class and texture references. Power per tonne uses the listed mass. Rebuild the locked Rust helper when an image index changes. Review the dependency notices when Cargo.lock changes.
+
+The default livery keeps the existing ACRQ1–5 requests. ACRQ7 carries the ACRQ5 fields with a dash for unchanged wetness and one final token, either factory or user- followed by the hex-encoded UTF-8 folder name. The launcher rechecks the car directory before launch. The add-on resolves the active game instance’s LiveryCustomizationSubsystem and requires one matching registered entry for the selected car. It sets the actual FName in PlayerProfile.PlayerData.CarsLivery. The adapter checks that preference before travel and at service park. Confirmation includes the request token. No save is edited directly.
+
+Run tests/Test-Session.ps1 and tests/Session.lua for request and mock-game coverage. The development form checks also exercise the gear menu with a synthetic design. Verify the registered name, visible paint and persistence with real custom liveries in offline Free Practice before claiming in-game acceptance.
+
 ## Fixtures
 
 Run each command from the repository root. PowerShell fixtures create disposable game and profile data. The Lua tests exercise the adapter against a mock game.
@@ -58,7 +66,7 @@ Use a clean checkout of the intended tag and the verified runtime from the previ
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\Package.ps1 -RuntimeZip $runtime
-python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-beta.3-windows.zip
+python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-beta.4-windows.zip
 ```
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.

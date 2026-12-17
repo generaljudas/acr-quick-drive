@@ -6,7 +6,7 @@ if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 Add-Type -AssemblyName System.IO.Compression
-$version = '0.2.0-beta.3'
+$version = '0.2.0-beta.4'
 $name = "ACR-Quick-Drive-v$version-windows.zip"
 $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
@@ -14,7 +14,7 @@ $launcher = $temporary + '.exe'
 $updater = $temporary + '.updater.exe'
 $files = @(
     'preview/NOTICES.txt', 'docs/stage-previews.md', 'app/preview.exe',
-    'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/QuickDrive.ico', 'app/Catalog.ps1', 'app/StockStageLengths.json',
+    'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/QuickDrive.ico', 'app/Catalog.ps1', 'app/StockStageLengths.json', 'app/CarSpecs.json', 'app/Liveries.ps1',
     'app/Game.ps1', 'app/Install.ps1', 'app/RuntimeArchive.ps1', 'app/SetupWindow.ps1',
     'app/QuickDrive.ps1', 'app/Session.ps1', 'app/Window.ps1', 'app/Theme.ps1',
     'app/Workshop.ps1', 'app/Stages.ps1', 'app/StagesWindow.ps1', 'app/RecoveryWindow.ps1', 'docs/custom-stages.md', 'docs/getting-started.md',

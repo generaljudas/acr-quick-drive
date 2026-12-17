@@ -1,3 +1,4 @@
+. (Join-Path $PSScriptRoot 'Liveries.ps1')
 # Host side of the single-player session protocol. Windows PowerShell 5.1.
 $script:QDTimeLabels = [ordered]@{
     default='Game setting'; morning='Morning'; noon='Noon'
@@ -115,6 +116,7 @@ function Get-QDState([string]$Bridge, $Request) {
         }
         if ($Request.weather -and $Request.weather -cne 'default') { $proof += ' ' + $Request.weather }
         if ($null -ne $Request.wetness_percent) { $proof += " wetness=$($Request.wetness_percent)%" }
+        if ($Request.livery_token) { $proof += " livery=$($Request.livery_token)" }
         if ($detail -cne $proof) {
             $state = 'error'
             $detail = 'The service park did not match the requested session settings.'
@@ -224,13 +226,16 @@ function Close-QDLaunch($Run) {
 }
 
 function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$SkipLogos,
-                        [string]$TimeOfDay='default', [string]$Weather='default', [string]$Wetness='default') {
+                        [string]$TimeOfDay='default', [string]$Weather='default', [string]$Wetness='default',
+                        [string]$Livery='') {
     Assert-QDGameClosed
     $install = Get-QuickDriveInstallation
     if (!$install.Ready) { throw $install.Detail }
     $bridge = $install.Bridge
     $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $bridge
     $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode $TimeOfDay $Weather $Wetness
+    if ($Livery -and $install.LegacyAdapter) { throw 'The external session add-on needs a livery update. Choose Game setting in the gear menu to use the current add-on.' }
+    $liveryToken = Get-QDLiveryToken $s.car $Livery
     [void][IO.Directory]::CreateDirectory($bridge)
     $lock = $null
     $run = $null
@@ -250,10 +255,13 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
         $request = [ordered]@{id=$id; expires=$expiry; build=$s.build; mode=$s.mode; stage=$s.stage; car=$s.car;
             world=$s.world; time_of_day=$s.time_of_day; start_minute=$s.start_minute; start_clock=$s.start_clock;
             weather=$s.weather; wetness_percent=$s.wetness_percent; stage_name=$s.stage_name; car_name=$s.car_name; skip_logos=$SkipLogos;
-            profile_backup=(Backup-QDProfile $bridge)}
+            livery_token=$liveryToken; profile_backup=(Backup-QDProfile $bridge)}
         $fields = "$id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world)"
         $minute = if ($s.time_of_day -ceq 'default') { '-' } else { $s.start_minute }
-        if ($null -ne $s.wetness_percent) {
+        if ($liveryToken) {
+            $wet = if ($null -ne $s.wetness_percent) { $s.wetness_percent } else { '-' }
+            $wire = "ACRQ7 $fields $($s.time_of_day) $minute $($s.weather) $wet $liveryToken"
+        } elseif ($null -ne $s.wetness_percent) {
             $wire = "ACRQ5 $fields $($s.time_of_day) $minute $($s.weather) $($s.wetness_percent)"
         } elseif ($s.weather -cne 'default') {
             $wire = "ACRQ4 $fields $($s.time_of_day) $minute $($s.weather)"

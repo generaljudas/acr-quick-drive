@@ -14,7 +14,7 @@ end
 local dir = read_file(here .. "bridge-path.txt", 512)
 if not dir or not dir:match("^%a:[/\\]") or dir:find("[%c]") then return end
 dir = dir .. "\\"
-local raw = read_file(dir .. "request.txt", 600)
+local raw = read_file(dir .. "request.txt", 800)
 if not raw then return end
 local id, expiry, build, mode, track, car, level = raw:match(
     "^ACRQ1 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+)\r?\n$")
@@ -38,6 +38,13 @@ if not id then
         "^ACRQ5 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%S+) (%a+) (%S+)\r?\n$")
     if weather == "default" then weather = nil end
 end
+local livery_token, custom_name, selected_id
+if not id then
+    id, expiry, build, mode, track, car, level, time_choice, minute_token, weather, wetness_token, livery_token = raw:match(
+        "^ACRQ7 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%S+) (%a+) (%S+) (%S+)\r?\n$")
+    if weather == "default" then weather = nil end
+    if wetness_token == "-" then wetness_token = nil end
+end
 if time_choice == "default" and minute_token == "-" then time_choice, minute_token = nil, nil end
 -- EWeatherType values in DT_WeatherTypes for Steam build 26756580.
 local weather_types = {
@@ -55,10 +62,10 @@ if not id or #id ~= 32 then return end
 local claimed = dir .. "claimed-" .. id .. ".txt"
 if not os.rename(dir .. "request.txt", claimed) then return end
 -- Detect replacement between inspecting and claiming a freshly published request.
-if read_file(claimed, 600) ~= raw then return end
+if read_file(claimed, 800) ~= raw then return end
 
 local function status(state, message)
-    message = tostring(message):gsub("[%c]", " "):sub(1, 480)
+    message = tostring(message):gsub("[%c]", " "):sub(1, 768)
     local path = dir .. "status.txt"
     local tmp = dir .. "status-" .. id .. ".tmp"
     local file, reason = io.open(tmp, "wb")
@@ -83,6 +90,12 @@ local ok, why = pcall(function()
     check_request()
     assert(build == "26756580", "Unaudited game build")
     assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
+    if livery_token and livery_token ~= "factory" then
+        local hex = livery_token:match("^user%-([0-9a-f]+)$")
+        assert(hex and #hex <= 192 and #hex % 2 == 0, "Invalid livery name")
+        custom_name = hex:gsub("..", function(pair) return string.char(tonumber(pair, 16)) end)
+        assert(not custom_name:find("[%c/\\]") and not custom_name:match("^_"), "Invalid livery name")
+    end
     assert(not weather or weather_type ~= nil, "Unknown weather preset")
     if wetness_token then
         assert(#wetness_token <= 3 and wetness_token:match("^%d+$") and wetness_percent <= 100
@@ -252,7 +265,58 @@ local function wetness_matches(options)
     return math.abs(options.StartingWetness - wetness_percent / 100) < 0.000001
 end
 
+-- The game stores a per-car FName in LocalPlayerData.CarsLivery.
+-- Resolve the actual ID through the active game's registry, never make
+-- an ID from a folder name or rewrite a save file.
+local function livery_map(world)
+    local instance = world.OwningGameInstance
+    assert(valid(instance) and valid(instance.PlayerProfile), "Player profile unavailable")
+    return instance.PlayerProfile.PlayerData.CarsLivery
+end
+
+local function choose_livery(world)
+    local game = world.OwningGameInstance
+    local registry
+    for _, obj in ipairs(FindAllOf("LiveryCustomizationSubsystem") or {}) do
+        if valid(obj) and not obj:GetFullName():find("Default__", 1, true)
+            and valid(obj:GetOuter()) and obj:GetOuter():GetFullName() == game:GetFullName() then
+            assert(not registry, "Ambiguous livery registry")
+            registry = obj.CarLiveriesMap
+        end
+    end
+    local key = FName(car)
+    assert(registry and registry:Contains(key), "No registered liveries for this car")
+    local entries = registry:Find(key):get().Liveries
+    local chosen
+    entries:ForEach(function(entry, value)
+        local skin = value:get()
+        if not valid(skin) then return end
+        local name = entry:get():ToString()
+        local is_user = skin:IsA("/Script/acr.UserAcrLivery")
+        local match = not custom_name and not is_user and name == car
+        if custom_name and is_user then
+            match = name:lower() == custom_name:lower()
+                or skin.DisplayName:ToString():lower() == custom_name:lower()
+        end
+        if match then
+            assert(not chosen, "Ambiguous livery name")
+            chosen = name
+        end
+    end)
+    assert(chosen, "ACR did not register this livery. Choose another livery or Game setting.")
+    selected_id = chosen
+    livery_map(world):Add(key, FName(chosen))
+end
+
+local function check_livery(world)
+    if not livery_token then return end
+    local map, key = livery_map(world), FName(car)
+    assert(selected_id and map:Contains(key) and map:Find(key):get():ToString() == selected_id,
+        "ACR did not retain the selected livery")
+end
+
 local function selection(lib, pc, settings)
+    check_livery(pc:GetWorld())
     local data = lib:GetLocalPlayerParticipantDataComponent(pc, 0)
     if not valid(data) then return false end
     return lib:GetCurrentTrackId(pc):ToString() == track and data.CarId:ToString() == car
@@ -314,6 +378,7 @@ local function tick()
         if start_clock then proof = proof .. " " .. start_clock end
         if weather then proof = proof .. " " .. weather end
         if wetness_percent then proof = proof .. " wetness=" .. wetness_token .. "%" end
+        if livery_token then proof = proof .. " livery=" .. livery_token end
         status("park", proof)
         trace("park", map)
         return true
@@ -361,6 +426,10 @@ local function tick()
         assert(lib:IsRaceEventTrackVariantEligible(pc, FName(track)) == true,
             "Free Practice did not accept the selected track variant")
         cfg:ServerSetTrack(FName(track))
+        if livery_token then
+            choose_livery(world)
+            check_livery(world)
+        end
         cfg:ServerSetCar(FName(car))
         settings.FreePracticeRaceOptions.bFreeDrive = mode == "freedrive"
         if time_choice then

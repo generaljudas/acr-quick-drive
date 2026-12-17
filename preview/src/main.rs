@@ -6,7 +6,7 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 
-const INDEX: &str = include_str!("../stock.txt");
+const INDEX: &str = concat!(include_str!("../stock.txt"), "\n", include_str!("../cars.txt"));
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 fn frame(file: &mut File, key: &str, out: &mut impl Write) -> Result<()> {
@@ -70,6 +70,9 @@ fn main() -> Result<()> {
     let id = args.next().ok_or("Variant required")?.into_string().map_err(|_| "Invalid ID")?;
     let mut file = File::open(game.join("acr/Content/Paks/pakchunk1-Windows.ucas"))?;
     let mut out = io::stdout().lock();
+    if args.next().as_deref() == Some(std::ffi::OsStr::new("car")) {
+        return frame(&mut file, &format!("{id}.car"), &mut out);
+    }
     frame(&mut file, &format!("{id}.photo"), &mut out)?;
     frame(&mut file, &format!("{id}.route"), &mut out)
 }

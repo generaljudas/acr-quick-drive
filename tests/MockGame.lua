@@ -49,6 +49,11 @@ elseif weather_case then
  if scenario=='missing-minute' then time='morning -' end
  v[root..'request.txt']=('ACRQ4 %s %d 26756580 %s ZeliForward Car306 %s %s %s\n'):format(rid,expires,m,level,time,weather)
 end
+local livery = ({factory='factory',custom='user-426c7565205465616d',['bad-livery']='user-f',
+    ['missing-livery']='user-7878',['wrong-livery']='factory'})[scenario]
+if livery then
+ v[root..'request.txt']=('ACRQ7 %s %d 26756580 %s ZeliForward Car306 %s default - default - %s\n'):format(rid,expires,m,level,livery)
+end
 v['D:/mod/bridge-path.txt']='D:\\bridge'
 io={open=function(path,mode)
  if mode=='rb' and not v[path] then return nil end
@@ -68,6 +73,26 @@ function world:GetFullName()return self:GetFName():ToString() end
 local function obj(n)
  return {IsValid=function()return true end,GetFullName=function()return n end,GetWorld=function()return world end, IsVisible=function()return true end,IsA=function(self,cls)return cls=='/Script/UMG.UserWidget' end, IsInViewport=function()return true end}
 end
+local function param(x) return {get=function() return x end} end
+local game=obj('instance')
+local selected={}
+function selected:Add(key,value) assert(key:ToString()=='Car306'); self.value=value end
+function selected:Contains(key) return key:ToString()=='Car306' and self.value~=nil end
+function selected:Find(key) return param(self.value) end
+game.PlayerProfile=obj('profile')
+game.PlayerProfile.PlayerData={CarsLivery=selected}
+world.OwningGameInstance=game
+local registry=obj('registry')
+function registry:GetOuter() return game end
+local factory,user=obj('factory'),obj('user')
+function user:IsA(cls) return cls=='/Script/acr.UserAcrLivery' end
+user.DisplayName=name('Blue Team')
+local skins={ForEach=function(_,fn)
+ fn(param(name('Car306')),param(factory))
+ fn(param(name('internal_id_7')),param(user))
+end}
+registry.CarLiveriesMap={Contains=function(_,key) return key:ToString()=='Car306' end,
+    Find=function() return param({Liveries=skins}) end}
 local pc=obj('pc'); local cfg=obj('cfg');local flow=obj('flow');local title=obj('title');local settings=obj('settings')
 local options={StartingTime={TimeSeconds=34200},Preset={WeatherType=1,bRandom=true,RandomUniform=0.4},
                bDynamicWeather=true,StartingWetness=0.35,StartingAccumulatedSnow=0.1,StartingGripLevel=2,TimeSpeed=1}
@@ -93,6 +118,7 @@ function flow:ServerExecuteFlow(x)
  if x:ToString()=='FSM.Flow.SetupRaceEvent' then packed=true; return end
  assert(x:ToString()=='FSM.Flow.StartRaceEvent')
  nstart=nstart+1;park=true
+ if scenario=='wrong-livery' then selected.value=name('other') end
  if scenario=='wrong-time' then options.StartingTime.TimeSeconds=34200 end
  if scenario=='wrong-weather' then options.Preset.WeatherType=0 end
  if scenario=='random-weather' then options.Preset.bRandom=true end
@@ -101,6 +127,7 @@ function flow:ServerExecuteFlow(x)
  if scenario=='rain-minimum' then options.StartingWetness=0.20000000298023224 end
 end
 function FindAllOf(c)
+ if c=='LiveryCustomizationSubsystem' then return {registry} end
  if c=='WB_MainMenu_C' and not park and not testtitle then return {obj('main')} end
  if c=='WB_SplashScreen_C' and testtitle then return {title} end
  if c=='WB_ServiceParkPage_C' and park then return {obj('park')} end
@@ -133,6 +160,11 @@ function finish_test()
  assert(options.StartingAccumulatedSnow==0.1 and options.StartingGripLevel==2 and options.TimeSpeed==1 and options.Preset.RandomUniform==0.4)
  if not wet then assert(options.StartingWetness==0.35) end
  if not weather_case and (not wet or scenario=='wet-only') then assert(options.Preset.WeatherType==1 and options.Preset.bRandom and options.bDynamicWeather) end
+ if scenario=='custom' or scenario=='factory' then
+    assert(selected.value:ToString()==(scenario=='factory' and 'Car306' or 'internal_id_7'))
+    assert(status:find(' livery='..livery,1,true),status)
+    good=true
+ elseif scenario~='wrong-livery' then assert(selected.value==nil) end
  if good or weather_ok or (wet and wet[2]) then
     assert(options.StartingTime.TimeSeconds==(minute and minute*60 or scenario=='night' and 82800 or scenario=='rain-evening' and 56700 or scenario=='clear-wet' and 43200 or 34200))
     if wet then
@@ -156,7 +188,7 @@ function finish_test()
     assert(status:find(' park Service park confirmed ZeliForward Car306 '..m..' '..level,1,true),status);assert(nstart==1 and nset==1); assert(ntitle==(scenario=='title' and 1 or 0))
  else
     assert(status:find(' error ',1,true),status)
-    local late = park_change or scenario=='wrong-world' or scenario=='wrong-car' or scenario=='wrong-time' or scenario=='wrong-wetness'
+    local late = scenario=='wrong-livery' or park_change or scenario=='wrong-world' or scenario=='wrong-car' or scenario=='wrong-time' or scenario=='wrong-wetness'
     assert(nstart==(late and 1 or 0))
     if wet and not late and scenario~='rejected-wetness' and scenario~='dry-game-rain' then assert(nset==0) end
     if scenario=='forged-mode' or scenario=='online' or scenario=='unknown-weather' or scenario=='bad-clock' or scenario=='missing-minute' then assert(nset==0) end

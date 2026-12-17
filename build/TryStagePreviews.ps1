@@ -76,5 +76,41 @@ Show-QDWindow -Demo {
             } finally { $bitmap.Dispose() }
         }
     }
+    $fakeLiveries = Join-Path $cache 'test-liveries'
+    function Get-QDLiveryRoot { $fakeLiveries }
+    $design = Join-Path $fakeLiveries 'SubaruImprezaS3/Blue Team'
+    [void][IO.Directory]::CreateDirectory($design)
+    [IO.File]::WriteAllText((Join-Path $design 'livery.json'),'{"UseStickers":true}')
+    Copy-Item -LiteralPath (Join-Path $root 'app/showcases/CastleCreek.photo.jpg') -Destination (Join-Path $design 'preview.jpg') -Force
+    $carBox.SelectedIndex = [array]::IndexOf($ui.Cars.Id,'SubaruImprezaS3')
+    & $showCar
+    $gear.PerformClick()
+    if ($menu.Items.Count -ne 3 -or $menu.Items[2].Text -cne 'Blue Team') { throw 'Livery discovery failed' }
+    $menu.Items[2].PerformClick()
+    $menu.Close()
+    if ($choices.SubaruImprezaS3.Key -cne 'user:Blue Team' -or !$card.AccessibleName.Contains('Blue Team')) { throw 'Livery selection failed' }
+    $gear.PerformClick()
+    if (!$menu.Items[2].Checked) { throw 'Livery check mark missing' }
+    $menu.Items[0].PerformClick()
+    $menu.Close()
+    if ($choices.SubaruImprezaS3.Key) { throw 'Livery reset failed' }
+    'Gear menu selection and reset passed.'
+    foreach ($row in $ui.Cars) {
+        $carBox.SelectedIndex = [array]::IndexOf($ui.Cars,$row)
+        $timeout = [DateTime]::UtcNow.AddSeconds(10)
+        while ($card.Busy -and [DateTime]::UtcNow -lt $timeout) {
+            Start-Sleep -Milliseconds 5
+            [Windows.Forms.Application]::DoEvents()
+        }
+        if (!$card.HasPhoto -or !$card.Vehicle -or !$card.AccessibleName.StartsWith($row.Name)) { throw "Car preview failed $($row.Id)" }
+        if ($row.Id -in 'SubaruImprezaS3','CitroenXsaraWRC','LanciaDeltaS4','AlfaRomeoGTA1300') {
+            $bitmap = [Drawing.Bitmap]::new($form.Width,$form.Height)
+            try {
+                $form.DrawToBitmap($bitmap,[Drawing.Rectangle]::new(0,0,$form.Width,$form.Height))
+                $bitmap.Save("$cache\$($row.Id)-$theme.png",[Drawing.Imaging.ImageFormat]::Png)
+            } finally { $bitmap.Dispose() }
+        }
+    }
+    "Checked $($ui.Cars.Count) cars."
     "Checked $($ui.Stages.Count) selections in $($watch.ElapsedMilliseconds) ms including form renders."
 }

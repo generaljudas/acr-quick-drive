@@ -4,11 +4,17 @@
 
 Pick a stage, car, time of day, weather and starting road wetness for **Assetto Corsa Rally**. Quick Drive opens the game through Steam and takes you to the service park for local Free Practice.
 
-**[Download Quick Drive v0.2.0-beta.3 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.3)
+**[Download Quick Drive v0.2.0-beta.4 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.4/ACR-Quick-Drive-v0.2.0-beta.4-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.4/ACR-Quick-Drive-v0.2.0-beta.4-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.4)
 
 Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580**. Each game update needs a compatibility check.
 
 **Coming from beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
+
+## Car previews and liveries
+
+Browse **Car** to see the factory image, power, torque, drivetrain, transmission and other specifications from ACR. Use the small gear in the upper right of the car panel to select **Game setting**, **Factory livery** or a matching installed design. Choose **Update add-on…** with ACR closed to enable livery requests on an older Quick Drive installation.
+
+Custom livery selection is experimental. We tested the launch request with a simulated game. Check the actual paint in Free Practice. [Car controls and livery folders](docs/getting-started.md#previews-and-liveries)
 
 ## Stage previews
 

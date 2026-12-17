@@ -11,7 +11,11 @@ using System.Windows.Forms;
 public sealed class StagePreview : Panel
 {
     private Image photo, route;
-    private string title, detail;
+    private string title, detail, livery, customPhoto;
+    private string[] specs;
+    public bool HasPhoto { get { return photo != null; } }
+    public bool Vehicle { get { return specs != null; } }
+    private bool customShown, hasCustom;
     public bool HasPair { get { return photo != null && route != null; } }
 
     public StagePreview()
@@ -26,6 +30,7 @@ public sealed class StagePreview : Panel
     private sealed class Frames : IDisposable
     {
         public Image Photo, Route;
+        public bool Custom;
         public void Dispose()
         {
             if (Photo != null) Photo.Dispose();
@@ -55,11 +60,33 @@ public sealed class StagePreview : Panel
         }
     }
 
-    private static Frames Read(string app, string game, string id)
+    private static Frames Read(string app, string game, string id, bool vehicle, string screenshot)
     {
         var pair = new Frames();
         try
         {
+            if (vehicle && !String.IsNullOrEmpty(screenshot))
+            {
+                try
+                {
+                    using (var stream = File.OpenRead(screenshot))
+                    {
+                        if (stream.Length <= 6 * 1024 * 1024)
+                        {
+                            using (var source = Image.FromStream(stream, false, true))
+                            {
+                                if (source.Width <= 4096 && source.Height <= 4096)
+                                {
+                                    pair.Photo = new Bitmap(source);
+                                    pair.Custom = true;
+                                    return pair;
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (Exception) { /* Optional thumbnail. Use the factory image. */ }
+            }
             string sample = null;
             switch (id)
             {
@@ -80,14 +107,14 @@ public sealed class StagePreview : Panel
             if (!System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[A-Za-z][A-Za-z0-9_]{0,119}\z"))
                 return pair;
             var info = new ProcessStartInfo(Path.Combine(app, "preview.exe"),
-                "\"" + Path.GetFullPath(game).TrimEnd('\\') + "\" " + id) {
+                "\"" + Path.GetFullPath(game).TrimEnd('\\') + "\" " + id + (vehicle ? " car" : "")) {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
             };
             using (var process = Process.Start(info))
             using (var input = new BinaryReader(process.StandardOutput.BaseStream))
             {
                 pair.Photo = ReadFrame(input);
-                pair.Route = ReadFrame(input);
+                if (!vehicle) pair.Route = ReadFrame(input);
                 if (!process.WaitForExit(3000) || process.ExitCode != 0) throw new InvalidDataException();
             }
             return pair;
@@ -107,7 +134,26 @@ public sealed class StagePreview : Panel
 
     public void Display(string app, string game, string id, string name, string metadata)
     {
-        if (id == requested && game == folder && title == name && detail == metadata) return;
+        if (!Vehicle && id == requested && game == folder && title == name && detail == metadata) return;
+        specs = null;
+        customPhoto = null;
+        Request(app, game, id, name, metadata);
+    }
+
+    public void DisplayCar(string app, string game, string id, string name, string metadata,
+                           string[] values, string selected, string screenshot)
+    {
+        if (Vehicle && id == requested && folder == game && selected == livery && screenshot == customPhoto) return;
+        specs = values;
+        hasCustom = selected != "Factory livery" && selected != "Game setting";
+        livery = selected;
+        customPhoto = screenshot;
+        Request(app, game, id, name, metadata);
+        AccessibleName += ", " + String.Join(", ", values) + ", Livery " + livery;
+    }
+
+    private void Request(string app, string game, string id, string name, string metadata)
+    {
         application = app;
         folder = game;
         requested = id;
@@ -132,6 +178,7 @@ public sealed class StagePreview : Panel
             if (!pending && requested == current)
             {
                 photo = pair.Photo;
+                customShown = pair.Custom;
                 route = pair.Route;
                 Invalidate();
             }
@@ -140,7 +187,9 @@ public sealed class StagePreview : Panel
         if (!pending) { tick.Stop(); return; }
         pending = false;
         string app = application, game = folder, id = current = requested;
-        active = Task.Run(() => Read(app, game, id));
+        bool vehicle = Vehicle;
+        string screenshot = customPhoto;
+        active = Task.Run(() => Read(app, game, id, vehicle, screenshot));
     }
 
     private void ClearImages()
@@ -162,10 +211,46 @@ public sealed class StagePreview : Panel
         base.Dispose(disposing);
     }
 
+    private void PaintCar(Graphics g)
+    {
+        int pad = Width / 22;
+        int band = Height * 36 / 100;
+        int line = (Height - band - pad) / (specs.Length + 3);
+        var flags = TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+        var ice = Color.FromArgb(152,207,249);
+        if (photo != null)
+        {
+            float scale = Math.Min((float)(Width - pad) / photo.Width, (float)band / photo.Height);
+            int w = (int)(photo.Width * scale), h = (int)(photo.Height * scale);
+            g.DrawImage(photo, (Width - w) / 2, (band - h) / 2, w, h);
+        }
+        else TextRenderer.DrawText(g, Busy ? "Loading car..." : "Image unavailable", Font,
+                new Rectangle(0,0,Width,band), ice, flags | TextFormatFlags.HorizontalCenter);
+        int y = band;
+        var box = new Rectangle(pad, y, Width - pad * 2, line);
+        using (var heading = new Font(Font.FontFamily, Font.Size * 1.17f, FontStyle.Bold))
+            TextRenderer.DrawText(g, title, heading, box, Color.White, flags);
+        box.Y += line;
+        TextRenderer.DrawText(g, detail, Font, box, ice, flags);
+        box.Y += line;
+        foreach (var spec in specs)
+        {
+            var parts = spec.Split('|');
+            TextRenderer.DrawText(g, parts[0], Font, box, Color.LightSteelBlue, flags);
+            TextRenderer.DrawText(g, parts[1], Font, new Rectangle(box.X + Width/5, box.Y,
+                box.Width - Width/5, line), Color.White, flags | TextFormatFlags.Right);
+            box.Y += line;
+        }
+        string suffix = hasCustom && !customShown && photo != null ? " (stock image)" : "";
+        TextRenderer.DrawText(g, "Livery   " + livery + suffix, Font, box, ice, flags);
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        if (Vehicle) { PaintCar(g); return; }
         int banner = Height * 31 / 100;
         int pad = Width / 22;
         if (photo != null)

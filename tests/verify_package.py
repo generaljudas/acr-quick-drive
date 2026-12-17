@@ -43,7 +43,7 @@ def verify(path):
     if sidecar.read_text(encoding="ascii").split() != [digest, path.name]:
         raise ValueError("The ZIP does not match its SHA-256 sidecar.")
 
-    files = {"preview/NOTICES.txt", "LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/QuickDrive.ico", "app/StockStageLengths.json",
+    files = {"preview/NOTICES.txt", "LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/QuickDrive.ico", "app/StockStageLengths.json", "app/CarSpecs.json",
              "app/QuickDrive.png", "docs/images/quick-drive.png", "mod/CreatorRallySession/Scripts/main.lua"}
     for pattern in ("app/*.ps1", "docs/*.md"):
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
