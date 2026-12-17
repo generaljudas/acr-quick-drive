@@ -3,6 +3,15 @@
 function Show-QDWindow([switch]$CheckForm) {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
+    # The desktop host already includes the picker. Support direct script runs too.
+    if (!('QuickDrivePicker' -as [type])) {
+        $pickerSource = Join-Path $PSScriptRoot 'QuickDrivePicker.cs'
+        if (Test-Path -LiteralPath $pickerSource) {
+            Add-Type -Path $pickerSource -ReferencedAssemblies System.Windows.Forms,System.Drawing
+        } else {
+            [void][Reflection.Assembly]::LoadFrom((Join-Path (Split-Path $PSScriptRoot) 'Quick Drive.exe'))
+        }
+    }
     [Windows.Forms.Application]::EnableVisualStyles()
     $form = New-Object Windows.Forms.Form
     $icon = New-Object Drawing.Icon((Join-Path $PSScriptRoot 'QuickDrive.ico'))
@@ -24,7 +33,7 @@ function Show-QDWindow([switch]$CheckForm) {
     }
     function Add-QDPicker($Text, $Y, $X=24, $Width=500, $LabelWidth=$Width) {
         [void](Add-QDLabel $Text $X $Y $LabelWidth 23)
-        $box = New-Object Windows.Forms.ComboBox
+        $box = New-Object QuickDrivePicker
         $box.AccessibleName = $Text
         $box.Location = New-Object Drawing.Point($X,($Y + 23))
         $box.Width = $Width

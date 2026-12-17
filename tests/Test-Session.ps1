@@ -184,6 +184,17 @@ try {
             foreach ($picker in $pickers) {
                 if ($picker -is [Windows.Forms.ComboBox]) {
                     Assert-That (($picker.DrawMode -eq 'OwnerDrawFixed') -eq $darkMode.Checked) 'Picker theme did not switch.'
+                    if ($darkMode.Checked) {
+                        # Owner-drawn rows alone leave a bright native arrow button and border.
+                        $image = [Drawing.Bitmap]::new($picker.Width, $picker.Height)
+                        try {
+                            $picker.DrawToBitmap($image, $picker.ClientRectangle)
+                            $button = $image.GetPixel($image.Width - 5, 4)
+                            $border = $image.GetPixel(0, 0)
+                            Assert-That ($button.ToArgb() -eq $picker.BackColor.ToArgb() -and
+                                $border.GetBrightness() -lt 0.7) "Bright dropdown on $($picker.AccessibleName)."
+                        } finally { $image.Dispose() }
+                    }
                 }
             }
             $after = @($pickers | ForEach-Object { $_.Text })

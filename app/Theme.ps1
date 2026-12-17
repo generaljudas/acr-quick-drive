@@ -82,7 +82,7 @@ function Set-QDTheme($Window, [bool]$Dark) {
                 }
                 $item.OwnerDraw = $Dark
             } elseif ($item -is [Windows.Forms.ComboBox]) {
-                $item.DrawMode = if ($Dark) { 'OwnerDrawFixed' } else { 'Normal' }
+                $item.DarkMode = $Dark
             }
         } elseif ($item -is [Windows.Forms.Button]) {
             if ($firstUse) { $item.Add_Paint(${function:Draw-QDDisabledButton}) }

@@ -2,6 +2,7 @@
 param([string]$OutputPath=(Join-Path (Split-Path -Parent $PSScriptRoot) 'Quick Drive.exe'),[string]$UpdaterPath)
 $ErrorActionPreference = 'Stop'
 $source = Join-Path (Split-Path -Parent $PSScriptRoot) 'app/QuickDriveLauncher.cs'
+$picker = Join-Path (Split-Path -Parent $PSScriptRoot) 'app/QuickDrivePicker.cs'
 $update = Join-Path (Split-Path -Parent $PSScriptRoot) 'app/DesktopUpdate.cs'
 $icon = Join-Path (Split-Path -Parent $PSScriptRoot) 'app/QuickDrive.ico'
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
@@ -17,5 +18,5 @@ if ($UpdaterPath) {
     & $compiler /nologo /target:winexe /platform:x64 /optimize+ /define:QUICK_DRIVE,UPDATE_WORKER "/out:$UpdaterPath" @updateReferences $update
     if ($LASTEXITCODE -ne 0) { throw "Quick Drive updater compilation failed with exit code $LASTEXITCODE." }
 }
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /define:QUICK_DRIVE "/out:$OutputPath" "/win32icon:$icon" "/reference:$automation" @updateReferences $source $update
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /define:QUICK_DRIVE "/out:$OutputPath" "/win32icon:$icon" "/reference:$automation" /r:System.Drawing.dll @updateReferences $source $picker $update
 if ($LASTEXITCODE -ne 0) { throw "Quick Drive launcher compilation failed with exit code $LASTEXITCODE." }
