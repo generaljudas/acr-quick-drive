@@ -1,6 +1,6 @@
 . (Join-Path $PSScriptRoot 'Theme.ps1')
 
-function Show-QDWindow([switch]$CheckForm) {
+function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
     # The desktop host already includes the picker. Support direct script runs too.
@@ -364,7 +364,9 @@ function Show-QDWindow([switch]$CheckForm) {
             $weatherBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Weather,$previous.Weather))
             $wetnessBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Wetness.id,$previous.Wetness))
         }
-        if ($CheckForm) {
+        if ($Demo) {
+            & $Demo
+        } elseif ($CheckForm) {
             [void]$form.CreateControl()
             Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$modeBox.Text; time_of_day=$timeBox.Text; times=@($timeBox.Items);
                 weather=$weatherBox.Text; weather_options=@($weatherBox.Items);
