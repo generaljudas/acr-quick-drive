@@ -1,6 +1,6 @@
 # Develop and package Quick Drive
 
-Use Windows x64 and **Windows PowerShell 5.1**. The desktop host compiles with the 64-bit .NET Framework compiler and hosts the PowerShell window in-process. Git and the compiler are development tools. Players use the extracted Windows ZIP.
+Use Windows x64 and **Windows PowerShell 5.1**. The desktop host compiles with the 64-bit .NET Framework compiler and hosts the PowerShell window in-process. Building the Windows package also requires a stable Rust toolchain with Cargo on PATH for the small offline preview reader. BuildLauncher compiles it with the checked-in lockfile. Git and the compilers are development tools. Players use the extracted Windows ZIP.
 
 ## Build the desktop launcher
 

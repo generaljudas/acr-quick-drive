@@ -11,3 +11,4 @@ dist/
 .env.*
 *.key
 *.pem
+preview/target/

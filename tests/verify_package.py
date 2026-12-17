@@ -43,11 +43,13 @@ def verify(path):
     if sidecar.read_text(encoding="ascii").split() != [digest, path.name]:
         raise ValueError("The ZIP does not match its SHA-256 sidecar.")
 
-    files = {"LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/QuickDrive.ico", "app/StockStageLengths.json",
+    files = {"preview/NOTICES.txt", "LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/QuickDrive.ico", "app/StockStageLengths.json",
              "app/QuickDrive.png", "docs/images/quick-drive.png", "mod/CreatorRallySession/Scripts/main.lua"}
     for pattern in ("app/*.ps1", "docs/*.md"):
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
-    managed = files | {"Quick Drive.exe", "AppUpdater.exe", RUNTIME}
+    files.update(f"app/showcases/{name}.{suffix}" for name in ("CastleCreek","ElHabal","Panuco")
+                 for suffix in ("photo.jpg","route.png"))
+    managed = files | {"app/preview.exe", "Quick Drive.exe", "AppUpdater.exe", RUNTIME}
     expected = {PREFIX + name for name in managed | {"PACKAGE-MANIFEST.json"}}
     with ZipFile(path) as package:
         names = package.namelist()
@@ -63,10 +65,13 @@ def verify(path):
             raise ValueError("The desktop update inventory differs from the package.")
         for name in sorted(files):
             source = (ROOT / name).read_bytes()
-            if not name.endswith((".ico", ".png")):
+            if not name.endswith((".ico", ".png", ".jpg")):
                 source = source.replace(b"\r\n", b"\n")
             if package.read(PREFIX + name) != source:
                 raise ValueError(f"Packaged file differs from checkout: {name}")
+        helper = package.read(PREFIX + "app/preview.exe")
+        if not helper.startswith(b"MZ") or helper != (ROOT / "app/preview.exe").read_bytes():
+            raise ValueError("Preview decoder mismatch")
         exe = package.read(PREFIX + "Quick Drive.exe")
         pe = struct.unpack_from("<I", exe, 0x3C)[0]
         if (exe[:2] != b"MZ" or exe[pe:pe + 4] != b"PE\0\0"

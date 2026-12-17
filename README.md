@@ -10,6 +10,10 @@ Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580*
 
 **Coming from beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
 
+## Stage previews
+
+Browse **Stage** with the mouse or arrow keys to see the road photo, route, direction and distance. Press Esc to cancel browsing. Clear **Preview** for a compact window. Stock artwork is read offline from your own game. [Preview details](docs/stage-previews.md)
+
 ## Try the same stage in different conditions
 
 ![Quick Drive with a Subaru Impreza S3 on Afon Bidno to Severn at noon, with clear skies and 100% road wetness](docs/images/quick-drive.png)

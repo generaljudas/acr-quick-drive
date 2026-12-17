@@ -7,7 +7,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     if (!('QuickDrivePicker' -as [type])) {
         $pickerSource = Join-Path $PSScriptRoot 'QuickDrivePicker.cs'
         if (Test-Path -LiteralPath $pickerSource) {
-            Add-Type -Path $pickerSource -ReferencedAssemblies System.Windows.Forms,System.Drawing
+            Add-Type -Path @($pickerSource,(Join-Path $PSScriptRoot "StagePreview.cs")) -ReferencedAssemblies System.Windows.Forms,System.Drawing
         } else {
             [void][Reflection.Assembly]::LoadFrom((Join-Path (Split-Path $PSScriptRoot) 'Quick Drive.exe'))
         }
@@ -73,6 +73,24 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     $darkMode.Checked = $darkMode.Enabled -and (Get-QDDarkMode)
     $form.Controls.Add($darkMode)
     $darkMode.BringToFront()
+    $preview = New-Object StagePreview
+    $preview.SetBounds(548,20,380,452)
+    $form.Controls.Add($preview)
+    $previewToggle = New-Object Windows.Forms.CheckBox
+    $previewToggle.Text = '&Preview'
+    $previewToggle.SetBounds(96,15,120,25)
+    $form.Controls.Add($previewToggle)
+    $previewToggle.BringToFront()
+    $previewToggle.Add_CheckedChanged({
+        $preview.Visible = $previewToggle.Checked
+        $form.ClientSize = [Drawing.Size]::new($(if ($previewToggle.Checked) {952} else {550}),493)
+        if ($form.Visible) {
+            $screen = [Windows.Forms.Screen]::FromControl($form).WorkingArea
+            $form.Left = [Math]::Max($screen.Left,[Math]::Min($form.Left,($screen.Right - $form.Width)))
+        }
+    })
+    $previewToggle.Checked = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea.Width -ge 980
+    $preview.Visible = $previewToggle.Checked
     $carBox = Add-QDPicker 'Car' 82
     $modeBox = Add-QDPicker 'Local session' 146
     [void]$modeBox.Items.Add('Hot Lap (timed Free Practice)')
@@ -226,6 +244,25 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     }
     $stageBox.Add_SelectedIndexChanged($refreshConditions)
 
+    $showPreview = {
+        if (!$previewToggle.Checked -or $stageBox.SelectedIndex -lt 0 -or !$ui.Stages.Count) {
+            $preview.Display($PSScriptRoot,'','','Stage preview','Choose a stage')
+            return
+        }
+        $row = $ui.Stages[$stageBox.SelectedIndex]
+        $detail = $row.Region
+        if ($row.LengthKm -ge 1) { $detail += ('   /   {0:0.##} km' -f $row.LengthKm) }
+        elseif ($row.LengthKm -gt 0) { $detail += ('   /   {0:0} m' -f ($row.LengthKm * 1000)) }
+        $preview.Display($PSScriptRoot,$ui.Install.GameDirectory,$row.Id,$row.Name,$detail)
+    }
+    $browse = New-Object Windows.Forms.Timer
+    $browse.Interval = 80
+    $browse.Add_Tick($showPreview)
+    $stageBox.Add_DropDown({ $browse.Start() })
+    $stageBox.Add_DropDownClosed({ $browse.Stop(); & $showPreview })
+    $stageBox.Add_SelectedIndexChanged($showPreview)
+    $previewToggle.Add_CheckedChanged($showPreview)
+
     $refresh = {
         $ui.Install = Get-QuickDriveInstallation
         $manage.Enabled = [bool]$ui.Install.GameDirectory
@@ -262,6 +299,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
             }
         } catch { $status.Text = $_.Exception.Message }
         & $refreshConditions
+        & $showPreview
         foreach ($box in $pickers) { $box.Enabled = $ui.Install.Ready }
     }
     $start.Add_Click({
@@ -384,6 +422,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
         $updateTimer.Dispose()
         if ($update.Cancellation) { $update.Cancellation.Dispose() }
         if ($update.Ticket -and !$update.Installing) { $QDDesktopUpdate.Discard($update.Ticket) }
+        $browse.Dispose()
         $timer.Dispose()
         if ($ui.Run) { Close-QDLaunch $ui.Run }
         $form.Dispose()
