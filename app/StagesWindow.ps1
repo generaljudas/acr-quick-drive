@@ -7,7 +7,6 @@ function Confirm-QDStageRemoval {
     $confirm.ClientSize=New-Object Drawing.Size(680,490)
     $confirm.StartPosition='CenterParent'; $confirm.FormBorderStyle='FixedDialog'
     $confirm.MaximizeBox=$false; $confirm.Font=New-Object Drawing.Font('Segoe UI',10)
-    $confirm.BackColor=[Drawing.Color]::White
     $summary=New-Object Windows.Forms.Label
     $summary.SetBounds(20,18,640,105)
     $summary.Text="Uninstall $($Plan.title)?`r`n`r`nRemoves $(Format-QDStageSize $Plan.bytes_removed) from the game and updates the ACR menu and launcher list. Your Contour projects and drafts are kept. Other tracks keep their menu entries."
@@ -28,6 +27,7 @@ function Confirm-QDStageRemoval {
     $yes=New-Object Windows.Forms.Button
     $yes.Text=$verb; $yes.SetBounds(530,438,130,34); $yes.DialogResult='OK'
     $confirm.Controls.Add($yes)
+    Set-QDTheme $confirm $Owner.Tag
     try {return ($confirm.ShowDialog($Owner) -eq 'OK')} finally {$confirm.Dispose()}
 }
 
@@ -40,7 +40,6 @@ function Show-QDStagesWindow {
     $dialog.StartPosition='CenterParent'
     $dialog.FormBorderStyle='FixedDialog'; $dialog.MaximizeBox=$false
     $dialog.Font=New-Object Drawing.Font('Segoe UI',10)
-    $dialog.BackColor=[Drawing.Color]::White
     $intro=New-Object Windows.Forms.Label
     $intro.Text='View installed custom tracks. The optional Contour service can remove and restore tracks it manages.'
     $intro.SetBounds(20,18,680,42); $dialog.Controls.Add($intro)
@@ -153,5 +152,6 @@ function Show-QDStagesWindow {
         finally {$choose.Dispose(); & $busy $false}
     })
     $dialog.Add_FormClosing({param($sender,$eventArgs) if ($state.Busy) {$eventArgs.Cancel=$true}})
+    Set-QDTheme $dialog $Owner.Tag
     try {& $refresh; [void]$dialog.ShowDialog($Owner)} finally {$dialog.Dispose()}
 }

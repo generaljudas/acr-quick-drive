@@ -9,7 +9,6 @@ function Show-QDSetupWindow($Owner) {
     $dialog.MaximizeBox = $false
     $dialog.StartPosition = 'CenterParent'
     $dialog.Font = $Owner.Font
-    $dialog.BackColor = [Drawing.Color]::White
 
     $intro = New-Object Windows.Forms.Label
     $intro.Text = 'Quick Drive uses an add-on called UE4SS to tell ACR which stage and car you chose, so you can start without picking them again in the game.'
@@ -129,6 +128,7 @@ function Show-QDSetupWindow($Owner) {
             }
         } finally { $close.Enabled = $true }
     })
+    Set-QDTheme $dialog $Owner.Tag
     $dialog.Add_Shown($prepare)
     try {
         [void]$dialog.ShowDialog($Owner)

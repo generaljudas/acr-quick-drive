@@ -1,3 +1,5 @@
+. (Join-Path $PSScriptRoot 'Theme.ps1')
+
 function Show-QDWindow([switch]$CheckForm) {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
@@ -12,7 +14,6 @@ function Show-QDWindow([switch]$CheckForm) {
     $form.MaximizeBox = $false
     $form.StartPosition = 'CenterScreen'
     $form.Font = New-Object Drawing.Font('Segoe UI', 10)
-    $form.BackColor = [Drawing.Color]::White
     function Add-QDLabel($Text, $X, $Y, $Width, $Height) {
         $item = New-Object Windows.Forms.Label
         $item.Text = $Text
@@ -21,14 +22,15 @@ function Show-QDWindow([switch]$CheckForm) {
         $form.Controls.Add($item)
         return $item
     }
-    function Add-QDPicker($Text, $Y, $X=24, $Width=500) {
-        [void](Add-QDLabel $Text $X $Y $Width 23)
+    function Add-QDPicker($Text, $Y, $X=24, $Width=500, $LabelWidth=$Width) {
+        [void](Add-QDLabel $Text $X $Y $LabelWidth 23)
         $box = New-Object Windows.Forms.ComboBox
         $box.AccessibleName = $Text
         $box.Location = New-Object Drawing.Point($X,($Y + 23))
         $box.Width = $Width
         $box.DropDownStyle = 'DropDownList'
         $box.MaxDropDownItems = 14
+        $box.Add_DrawItem(${function:Draw-QDSelection})
         $form.Controls.Add($box)
         return $box
     }
@@ -46,14 +48,22 @@ function Show-QDWindow([switch]$CheckForm) {
         }
         if ($Box.SelectedIndex -eq -1 -and $Box.Items.Count) { $Box.SelectedIndex = 0 }
     }
-    $stageBox = Add-QDPicker 'Stage' 18
+    $stageBox = Add-QDPicker 'Stage' 18 -LabelWidth 175
     $manage = New-Object Windows.Forms.LinkLabel
     $manage.Text = 'Installed stages...'
-    $manage.Location = New-Object Drawing.Point(365,18)
+    $manage.Location = New-Object Drawing.Point(225,16)
     $manage.Size = New-Object Drawing.Size(159,23)
     $manage.TextAlign = 'MiddleRight'
     $form.Controls.Add($manage)
     $manage.BringToFront()
+    $darkMode = New-Object Windows.Forms.CheckBox
+    $darkMode.Text = '&Dark mode'
+    $darkMode.AccessibleName = 'Dark mode'
+    $darkMode.SetBounds(410,15,114,25)
+    $darkMode.Enabled = ![Windows.Forms.SystemInformation]::HighContrast
+    $darkMode.Checked = $darkMode.Enabled -and (Get-QDDarkMode)
+    $form.Controls.Add($darkMode)
+    $darkMode.BringToFront()
     $carBox = Add-QDPicker 'Car' 82
     $modeBox = Add-QDPicker 'Local session' 146
     [void]$modeBox.Items.Add('Hot Lap (timed Free Practice)')
@@ -86,7 +96,6 @@ function Show-QDWindow([switch]$CheckForm) {
     $form.Controls.Add($remove)
     $status = Add-QDLabel '' 24 397 500 77
     $status.AccessibleName = 'Session status'
-    $status.ForeColor = [Drawing.Color]::FromArgb(65,71,78)
     $form.AcceptButton = $start
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 400
@@ -107,6 +116,11 @@ function Show-QDWindow([switch]$CheckForm) {
     $updateButton.Size = New-Object Drawing.Size(196,40)
     $updateButton.Visible = $false
     $form.Controls.Add($updateButton)
+    Set-QDTheme $form $darkMode.Checked
+    $darkMode.Add_CheckedChanged({
+        Set-QDTheme $form $darkMode.Checked
+        Save-QDDarkMode $darkMode.Checked
+    })
     $installUpdate = {
         if ($ui.Run) {
             $updateButton.Text = 'Restart to update'
@@ -347,7 +361,7 @@ function Show-QDWindow([switch]$CheckForm) {
                 weather=$weatherBox.Text; weather_options=@($weatherBox.Items);
                 wetness=$wetnessBox.Text; wetness_options=@($wetnessBox.Items);
                 stages=$stageBox.Items.Count; cars=$carBox.Items.Count; modes=@($modeBox.Items | ForEach-Object { [string]$_ });
-                button=$start.Text; enabled=$start.Enabled; skip_logos=$logos.Checked; detail=$status.Text}
+                dark_mode=$darkMode.Checked; button=$start.Text; enabled=$start.Enabled; skip_logos=$logos.Checked; detail=$status.Text}
         } else {
             if ($QDDesktopUpdate -and $QDDesktopUpdate.Available) {
                 $update.Task = $QDDesktopUpdate.Check()

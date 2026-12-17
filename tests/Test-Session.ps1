@@ -145,6 +145,7 @@ try {
     } finally { Close-QDLaunch $run }
     . (Join-Path (Split-Path -Parent $PSScriptRoot) 'app/Window.ps1')
     $script:QuickDriveBuild = '26756580'
+    function Get-QuickDriveDataPath { $testRoot }
     function Write-QDJson($Value) { $Value }
     function Get-QuickDriveCatalog {
         param($GameRoot,$Build,$Bridge)
@@ -165,7 +166,33 @@ try {
     $form = Show-QDWindow -CheckForm
     Assert-That ($form.weather -ceq 'Game setting' -and $form.wetness -ceq 'Game setting' -and
         $form.time_of_day -like '*23:00*') 'Older update payload changed the weather.'
-    Write-Output "Passed $testsRun time, weather and wetness combinations, daylight schedules, session modes, logo markers, request ownership, cancellation, and park identity checks."
+    # Exercise the actual form events with a disposable profile and no visible UI.
+    $themeFile = Join-Path $testRoot 'theme.txt'
+    Assert-That (!$form.dark_mode -and !(Test-Path $themeFile)) 'First launch should leave the profile untouched.'
+    [IO.File]::WriteAllText($themeFile, 'unknown')
+    Assert-That (!(Get-QDDarkMode)) 'Invalid preference must fall back to light.'
+    if (![Windows.Forms.SystemInformation]::HighContrast) {
+        $QDUpdateResume = @{Stage='TestGorgeForward'; Car='TestCar'; Time='evening'; Weather='storm'
+                            Wetness='75'; Mode=1; Logos=$false} | ConvertTo-Json -Compress
+        function Write-QDJson($Value) {
+            Assert-That ($darkMode.Enabled -and !$darkMode.Bounds.IntersectsWith($manage.Bounds)) 'Theme toggle is unavailable or overlaps stage management.'
+            Assert-That ($darkMode.Checked -eq $expectDark) 'The form did not restore the saved theme.'
+            $before = @($pickers | ForEach-Object { $_.Text })
+            $darkMode.Checked = !$expectDark
+            Assert-That ((Get-QDDarkMode) -eq $darkMode.Checked) 'Theme selection did not persist.'
+            Assert-That (($form.BackColor.GetBrightness() -lt 0.5) -eq $darkMode.Checked) 'Window palette did not switch.'
+            foreach ($picker in $pickers) {
+                if ($picker -is [Windows.Forms.ComboBox]) {
+                    Assert-That (($picker.DrawMode -eq 'OwnerDrawFixed') -eq $darkMode.Checked) 'Picker theme did not switch.'
+                }
+            }
+            $after = @($pickers | ForEach-Object { $_.Text })
+            Assert-That (!(Compare-Object $before $after -SyncWindow 0) -and !$logos.Checked) 'Changing theme affected session choices.'
+        }
+        foreach ($expectDark in @($false, $true)) { Show-QDWindow -CheckForm }
+        Assert-That (!(Get-QDDarkMode)) 'Light mode was not saved.'
+    }
+    Write-Output "Passed $testsRun time, weather and wetness combinations, daylight schedules, session modes, logo markers, request ownership, cancellation, park identity and theme checks."
 } finally {
     # Only the directory exclusively created for this fixture may be removed.
     if ((Resolve-Path -LiteralPath $testBridge).Path -ceq $testRoot -and

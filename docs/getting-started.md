@@ -17,6 +17,12 @@ Already installed beta.1 or an earlier preview? [Move to the new updater](#updat
 
 The public beta requires Windows x64 with Windows PowerShell 5.1 and ACR Steam build **26756580**. Setup checks the original UE4SS ZIP and installs nine files under the game’s `acr\Binaries\Win64` directory. Setup works offline once you have the download. Steam must already be set up for offline play if you want to drive offline.
 
+## Dark mode
+
+In builds with **Dark mode**, check the box at the top right of the launcher or press **Alt+D**. Use the same control to switch back. Quick Drive starts in light mode and remembers your choice for this Windows account. Windows High Contrast takes priority.
+
+The theme also applies to setup, installed stages and recovery. It leaves your driving conditions alone. To drive at night, choose **Night** under **Time of day**.
+
 ## Start a session
 
 Pick a stage and car, choose **Hot Lap** for timed Free Practice or **Free Roam** for untimed Free Practice, then click **Start Session** once. Quick Drive opens ACR through Steam. At the service park it confirms the stage, car and mode. Use ACR’s own start control to drive.
