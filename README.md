@@ -10,8 +10,6 @@ Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580*
 
 **Coming from beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
 
-## Try the same stage in different conditions
-
 ![Quick Drive showing the Citroën Xsara WRC preview, specifications and livery settings](docs/images/quick-drive.png)
 
 ## First session
