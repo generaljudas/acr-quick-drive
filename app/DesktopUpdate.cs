@@ -103,7 +103,7 @@ public sealed class DesktopUpdate
             if (release.draft || (!beta && release.prerelease) || release.tag_name == null || !release.tag_name.StartsWith("v", StringComparison.Ordinal)) continue;
             string version = release.tag_name.Substring(1);
             var candidate = Order(version);
-            if (candidate == null || candidate <= best || release.prerelease != version.Contains("-beta.")) continue;
+            if (candidate == null || candidate <= best || (!beta && version.Contains("-beta."))) continue;
             var asset = (release.assets ?? new AssetInfo[0]).FirstOrDefault(a => a.name == Asset(version) && a.state == "uploaded");
             if (asset == null || asset.size <= 0 || asset.size > MaxZipBytes || asset.digest == null || !asset.digest.StartsWith("sha256:", StringComparison.Ordinal)) continue;
             string digest = asset.digest.Substring(7);

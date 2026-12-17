@@ -5,7 +5,7 @@ function Show-QDRecoveryWindow {
     $form.Text='Recovery copies | Quick Drive'
     $form.ClientSize=New-Object Drawing.Size(780,510)
     $form.StartPosition='CenterParent'; $form.FormBorderStyle='FixedDialog'; $form.MaximizeBox=$false
-    $form.Font=New-Object Drawing.Font('Segoe UI',10); $form.BackColor=[Drawing.Color]::White
+    $form.Font=New-Object Drawing.Font('Segoe UI',10)
     $intro=New-Object Windows.Forms.Label
     $intro.Text='Restore removed tracks or free space by deleting recovery copies. Projects and drafts are kept.'
     $intro.SetBounds(20,18,740,42); $form.Controls.Add($intro)
@@ -104,5 +104,6 @@ function Show-QDRecoveryWindow {
         finally {$state.Busy=$false; & $enable}
     })
     $form.Add_FormClosing({param($sender,$eventArgs) if ($state.Busy) {$eventArgs.Cancel=$true}})
+    Set-QDTheme $form $Owner.Tag
     try {& $refresh; [void]$form.ShowDialog($Owner)} finally {$form.Dispose()}
 }

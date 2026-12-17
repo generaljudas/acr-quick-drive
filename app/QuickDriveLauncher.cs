@@ -2,8 +2,24 @@ using System;
 using System.IO;
 using System.Management.Automation;
 using System.Management.Automation.Runspaces;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
+
+// The desktop host can also tint native window chrome. Unsupported Windows
+// versions keep their default chrome and the form still uses its own palette.
+public static class QuickDriveTheme
+{
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr handle, int attribute, ref int value, int size);
+
+    public static void SetTitleBar(Form window, bool dark)
+    {
+        const int UseImmersiveDarkMode = 20;
+        int enabled = dark ? 1 : 0;
+        DwmSetWindowAttribute(window.Handle, UseImmersiveDarkMode, ref enabled, sizeof(int));
+    }
+}
 
 internal static class QuickDriveLauncher
 {
