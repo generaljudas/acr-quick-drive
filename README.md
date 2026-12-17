@@ -10,6 +10,8 @@ Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580*
 
 **Coming from beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
 
+![Quick Drive showing the Citroën Xsara WRC preview, specifications and livery settings](docs/images/quick-drive.png)
+
 ## Car previews and liveries
 
 Browse **Car** to see the factory image, power, torque, drivetrain, transmission and other specifications from ACR. Use the small gear in the upper right of the car panel to select **Game setting**, **Factory livery** or a matching installed design. Choose **Update add-on…** with ACR closed to enable livery requests on an older Quick Drive installation.
@@ -22,7 +24,7 @@ Browse **Stage** with the mouse or arrow keys to see the road photo, route, dire
 
 ## Try the same stage in different conditions
 
-![Quick Drive with a Subaru Impreza S3 on Afon Bidno to Severn at noon, with clear skies and 100% road wetness](docs/images/quick-drive.png)
+
 
 | Try this | Time of day | Weather | Starting road wetness |
 | --- | --- | --- | --- |
