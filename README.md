@@ -4,7 +4,7 @@
 
 Pick a stage, car, time of day, weather and starting road wetness for **Assetto Corsa Rally**. Quick Drive opens the game through Steam and takes you to the service park for local Free Practice.
 
-**[Download Quick Drive v0.2.0-beta.2 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.2/ACR-Quick-Drive-v0.2.0-beta.2-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.2/ACR-Quick-Drive-v0.2.0-beta.2-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.2)
+**[Download Quick Drive v0.2.0-beta.3 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.3)
 
 Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580**. Each game update needs a compatibility check.
 

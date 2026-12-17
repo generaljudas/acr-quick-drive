@@ -4,11 +4,11 @@
 
 Already installed beta.1 or an earlier preview? [Move to the new updater](#update-or-remove-quick-drive).
 
-1. Download [ACR-Quick-Drive-v0.2.0-beta.2-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.2/ACR-Quick-Drive-v0.2.0-beta.2-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.2/ACR-Quick-Drive-v0.2.0-beta.2-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
+1. Download [ACR-Quick-Drive-v0.2.0-beta.3-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
 2. In PowerShell, run the command below from the download folder. Compare the full digest with the one on the release page or in the checksum file.
 
    ```powershell
-   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-beta.2-windows.zip -Algorithm SHA256
+   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-beta.3-windows.zip -Algorithm SHA256
    ```
 
 3. Close ACR, choose **Extract All** in Explorer and open **Quick Drive.exe** inside the extracted folder. Use a writable local folder. Keep all the files together, including `AppUpdater.exe` and `PACKAGE-MANIFEST.json`.
@@ -19,7 +19,7 @@ The public beta requires Windows x64 with Windows PowerShell 5.1 and ACR Steam b
 
 ## Dark mode
 
-In builds with **Dark mode**, check the box at the top right of the launcher or press **Alt+D**. Use the same control to switch back. Quick Drive starts in light mode and remembers your choice for this Windows account. Windows High Contrast takes priority.
+Check the box at the top right of the launcher or press **Alt+D**. Use the same control to switch back. Quick Drive starts in light mode and remembers your choice for this Windows account. Windows High Contrast takes priority.
 
 The theme also applies to setup, installed stages and recovery. It leaves your driving conditions alone. To drive at night, choose **Night** under **Time of day**.
 

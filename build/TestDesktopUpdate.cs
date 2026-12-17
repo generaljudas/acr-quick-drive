@@ -72,6 +72,9 @@ static class DesktopUpdateTests
         Assert(DesktopUpdate.SelectRelease(releases, Old).Version == "1.4.0-beta.1", "Beta update selection failed.");
         Assert(DesktopUpdate.SelectRelease(releases, "1.2.3").Version == "1.3.0", "Stable selection accepted a beta.");
         Assert(DesktopUpdate.SelectRelease(releases, "1.4.0") == null, "Release discovery allowed a downgrade.");
+        string officialBeta = Json.Serialize(new[] { Release(Next, false, Asset(Next), digest) });
+        Assert(DesktopUpdate.SelectRelease(officialBeta, Old).Version == Next, "Official beta was not offered to beta users.");
+        Assert(DesktopUpdate.SelectRelease(officialBeta, "1.2.3") == null, "Stable selection accepted an official beta.");
         Assert(DesktopUpdate.SelectRelease(Json.Serialize(new[] { Release(Next, true, Asset(Next), digest) }), Old).Version == Next,
             "Double-digit betas must compare numerically.");
     }
