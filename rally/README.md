@@ -1,8 +1,22 @@
 # Christmas Rally rehearsal
 
-This is a developer preview on the Quick Drive branch. Use it to try the driver flow and review the proposed rules before opening entries. It has no live registration, stage installer, game connection or public leaderboard.
+This developer preview has two separate experiences. The browser simulates a rally. The Windows timing tool reads actual saved results. Live registration, automatic installation and the public leaderboard are still in development.
 
 From the repository root with Node 24, run `node rally/preview.mjs`. Open **dist/Christmas-Rally.html** locally. Pick a car and driver division, click **Join rally**, then simulate each stage. Filter the leaderboard by stage, car class or division. Reset to try another entry. The standalone page uses synthetic times and a simulated event clock. It keeps everything in memory.
+
+## Check a real finish on Windows
+
+With ACR closed and the Quick Drive add-on already installed, double-click **Timing Check.cmd** in this folder. It requires a readable local leaderboard, the supported build and one installed Forward **FENCING/CONES TEST** shorter than 100 m. This is a timing experiment, outside the rally. It discovers the stage through Quick Drive because copies can have different IDs.
+
+1. The script builds **dist/Contour Timing.exe** if needed, opens the viewer, then starts a timed Free Practice session through Steam with the Subaru Impreza S3 at noon, clear and dry. Quick Drive backs up the save and checks the service park as usual.
+2. Finish once and stay on the results screen until ACR saves. Compare the driving time, penalty and total with the new row. Select it for sectors. The script checks the pre-launch backup against the current save for up to 15 minutes. Only one fresh row matching stage, car and weather qualifies for the comparison.
+3. Repeat with a penalty and then with a slower finish in the same car. Note any finish the game leaves out. If there is no new row, the test cannot establish a result. It never assigns a zero or a DNF.
+
+To observe any Contour Forward stage without starting a session, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File rally/Build-Timing.ps1` from the repository root and open **dist/Contour Timing.exe**. Close an older viewer before rebuilding. Leave the window open while driving. It reads the existing player save locally, treats the first complete leaderboard as history and compares subsequent stable reads. It writes no game files, uploads nothing and keeps no history after exit. A new player with an empty leaderboard needs one saved time to establish the baseline.
+
+The [reader](LocalResults.cs) checks the build 26756580 save layout, reads the local leaderboard and limits display to Contour Forward rows. The stored total already includes penalties. It requires the sum of driving sectors plus the penalty to equal the total to the millisecond. Unexpected or incomplete data cannot produce a new result. Saved dates are local game values and carry no authority over the event deadline.
+
+This is diagnostic evidence. ACR can replace an older row. A missing row, a restored save, a second attempt or a change to the settings after service park can make the observation misleading. The saved row alone cannot establish start time, wetness, edition, identity or attempt number. It never feeds the public standings.
 
 ## Draft format
 
@@ -14,9 +28,11 @@ The proposed window runs from midnight on Monday, December 21 through Sunday, De
 | SS2 Pánuco – Copala | 13.35 km | 12:00 | Light rain | 50% |
 | SS3 Castle Creek, Arizona | 6.36 km | 15:45 | Heavy clouds | 75% |
 
+SS4 is planned and SS5 is optional. Neither counts until a route is ready. Add each finished route to `stages` in the event file, including its exact world, distance, clock and conditions. Supply an optional `edition` when it differs from the event default. Add the six release filename and digest pairs under the same slug in the pins file. An SVG outline is optional. Rebuild the preview and viewer, verify the release hashes and use a fresh event ID for changed manifests. A matching display name cannot substitute for an exact stage ID.
+
 One car for the rally. Choose Open or Advanced as a driver division. The car determines a separate class automatically. Classic RWD pairs the Alfa Romeo GTA 1300 with the Fiat 124 Abarth at 214.5–222.2 hp/t. WRC 4WD includes the Impreza S3, 206 WRC and Xsara WRC at 243.9–252.0 hp/t. The [vehicle data](https://github.com/generaljudas/acr-quick-drive/blob/948f365e5e3831cdf9b5c30c7b2719d02ada3177/app/CarSpecs.json) uses listed horsepower × 1,000 / kg. Compare real stage times before finalizing these groups.
 
-Drive in order, with breaks between stages. The first timed start commits the attempt. Retiring ends the entry. The draft requires receipt before closing. Identical retries of an accepted result get an acknowledgement even after closing. Add the three stage times and game penalties once, in integer milliseconds. Equal totals share a position. A partial result stays visible without an overall rank. At closing, entries with no start become DNS, and unfinished starters become DNF.
+Drive in order, with breaks between stages. The first timed start commits the attempt. Retiring ends the entry. The draft requires receipt before closing. Identical retries of an accepted result get an acknowledgement even after closing. Add each stage's driving time and game penalty once, in integer milliseconds. Equal totals share a position. A partial result stays visible without an overall rank. At closing, entries with no start become DNS, and unfinished starters become DNF.
 
 ## What works independently
 
@@ -28,6 +44,7 @@ Run the checks with Node 24 and Windows PowerShell 5.1. The tests create tempora
 
 ```powershell
 node --test rally/rally.test.mjs
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File rally/Timing.Tests.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File rally/Check-Rally.Tests.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Catalog.Tests.ps1
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File tests/Test-Session.ps1

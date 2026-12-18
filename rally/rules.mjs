@@ -7,7 +7,7 @@ function requireRule(ok, message) {
 export function expected(event, entry) {
   const stage = event.stages[entry.results.length];
   return {
-    event: event.id, build: event.build, edition: event.edition,
+    event: event.id, build: event.build, edition: stage.edition ?? event.edition,
     ss: entry.results.length + 1, stage: stage.world + 'FullForward',
     world: stage.world, car: entry.car, mode: 'hotlap',
     clock: stage.clock, weather: stage.weather, wetness: stage.wetness,

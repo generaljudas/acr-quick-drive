@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/../app/Session.ps1"
 
 function Get-RallyCheck($Game, $Catalog, $Event, $Pins, [string]$CarId) {
-    if ($Game.Build -cne $Event.build -or $Event.edition -ne 6) { throw 'Unsupported event or game build.' }
+    if ($Game.Build -cne $Event.build -or $Game.Build -cne '26756580') { throw 'Unsupported game build.' }
     if ($CarId -cnotin $Event.cars.id) { throw 'Choose an eligible rally car.' }
     $mods = Join-Path $Game.Paks '~mods'
     $installed = @(Get-ChildItem -LiteralPath $mods -File -Force -ErrorAction SilentlyContinue)
@@ -21,10 +21,18 @@ function Get-RallyCheck($Game, $Catalog, $Event, $Pins, [string]$CarId) {
         }
         $id = $stage.world + 'FullForward'
         $key = $stage.world.Substring(12)
+        $edition = if ($stage.PSObject.Properties['edition']) { $stage.edition } else { $Event.edition }
+        if ($edition -notmatch '^[1-9][0-9]{0,5}$') { throw 'Unsupported stage edition.' }
+        $paint = 81 + [int]$edition
         $names = @($Pins.($stage.slug).PSObject.Properties.Name)
-        if ($names.Count -ne 6) { throw 'Expected six pinned stage files.' }
+        $stems = @($names | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) } | Sort-Object -Unique)
+        if ($names.Count -ne 6 -or $stems.Count -ne 2 -or
+            "pakchunk99-ContourPaintLidar${key}_${paint}_P" -cnotin $stems) {
+            throw 'Expected one world and one paint file set.'
+        }
         foreach ($name in $names) {
-            if ($name -cnotmatch "^pakchunk99-Contour(LidarWorld${key}[a-f0-9]{8}_9|PaintLidar${key}_87)_P\.(pak|utoc|ucas)$") {
+            if ($name -cnotmatch "^pakchunk99-Contour(LidarWorld${key}[a-f0-9]{8}_9|PaintLidar${key}_${paint})_P\.(pak|utoc|ucas)$" -or
+                $Pins.($stage.slug).$name -cnotmatch '^[a-f0-9]{64}$') {
                 throw 'Unexpected stage file in the event manifest.'
             }
             $file = Join-Path $mods $name

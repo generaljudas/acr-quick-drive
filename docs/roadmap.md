@@ -19,4 +19,4 @@ The Windows beta supports Steam build **26756580**. Guided setup verifies the bu
 - Show installed track versions and dependency health, and add saved session presets.
 - Assess each new Steam build before adding it to the supported list.
 
-The [Christmas rally rehearsal](../rally/README.md) explores fixed conditions, stage checks and cumulative standings. It uses simulated results. The current launcher starts local Free Practice sessions.
+The [Christmas rally rehearsal](../rally/README.md) explores fixed conditions, stage checks and cumulative standings with simulated results. The separate [timing viewer](../rally/README.md#check-a-real-finish-on-windows) reads local Contour results for comparison with the game. The current launcher starts local Free Practice sessions.

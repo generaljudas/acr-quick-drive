@@ -16,6 +16,20 @@ try {
     $toc = Join-Path $mods 'fixture.utoc'
     [IO.File]::WriteAllText($toc, 'menu')
     [IO.File]::WriteAllText("$mods/fixture.ucas", 'fixture')
+    # Exercise two new releases without committing unfinished stages to the event.
+    $originalCount = $event.stages.Count
+    foreach ($i in 4,5) {
+        $key = 'abcdef12345' + $i
+        $slug = "fixture-$i"
+        $event.stages += [pscustomobject]@{slug=$slug;name="Test $i";edition=$i;km=3.5;world="ContourLidar$key"
+            time='night';clock='23:00';weather='storm';wetness=75}
+        $files = [ordered]@{}
+        foreach ($ext in 'pak','utoc','ucas') {
+            $files["pakchunk99-ContourLidarWorld${key}ffffaaaa_9_P.$ext"] = '1'*64
+            $files["pakchunk99-ContourPaintLidar${key}_$(81+$i)_P.$ext"] = '2'*64
+        }
+        $pins | Add-Member -NotePropertyName $slug -NotePropertyValue ([pscustomobject]$files)
+    }
     $rows = foreach ($stage in $event.stages) {
         foreach ($prop in $pins.($stage.slug).PSObject.Properties) {
             if ($prop.Value -cnotmatch '^[0-9a-f]{64}$') { throw 'Bad checksum.' }
@@ -28,18 +42,21 @@ try {
     $spec = @{schema=1; build=$game.Build; provider='fixture.utoc'; sha256=(Get-FileHash $toc).Hash; stages=$rows}
     [IO.File]::WriteAllText("$root/catalogs/rally.json", ($spec | ConvertTo-Json -Depth 5))
     $checks = @(Test-RallySelection)
-    if ($checks.Count -ne 3 -or $checks.matched -contains $false) { throw 'Rejected matching stages.' }
+    if ($checks.Count -ne $originalCount+2 -or $checks.matched -contains $false) { throw 'Rejected matching stages.' }
     $catalog = Get-QuickDriveCatalog -GameRoot $root -Build $game.Build -DataPath $root -SavePath ''
     foreach ($carId in $event.cars.id) {
         $selections = (Get-RallyCheck $game $catalog $event $pins $carId).selection
-        if (($selections.start_clock -join ',') -cne '08:05,12:00,15:45' -or
-            ($selections.weather -join ',') -cne 'clear,lightrain,heavyclouds' -or
-            ($selections.wetness_percent -join ',') -cne '0,50,75' -or
+        if (($selections.start_clock -join ',') -cne ($event.stages.clock -join ',') -or
+            ($selections.weather -join ',') -cne ($event.stages.weather -join ',') -or
+            ($selections.wetness_percent -join ',') -cne ($event.stages.wetness -join ',') -or
             ($selections.car -cne $carId) -or ($selections.mode -cne 'hotlap')) { throw 'Bad launch settings.' }
     }
     [IO.File]::WriteAllText("$mods/pakchunk99-ContourPaintLidar83d59aac2cc7_82_P.pak", 'old')
     [IO.File]::WriteAllText($path, 'changed')
-    if (((Test-RallySelection).matched -join ',') -ne 'False,True,False') { throw 'Edition check failed.' }
+    $after = @(Test-RallySelection)
+    if ($after[0].matched -or $after[-1].matched -or @($after | Where-Object matched).Count -ne $originalCount) {
+        throw 'Edition check failed.'
+    }
     [IO.File]::WriteAllText($toc, 'invalidated')
     if ((Test-RallySelection).matched -contains $true) { throw 'Menu check failed.' }
     'Rally fixture passed.'
