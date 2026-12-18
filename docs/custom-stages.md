@@ -4,6 +4,8 @@ The picker includes 60 stock stage variants and 20 cars for Steam build `2675658
 
 An existing stage-creation project can provide a private catalog beside its bridge directory. Quick Drive accepts its extra stage rows when the Steam build and the filenames, sizes and modification times of all installed mod containers match that scan.
 
+Quick Drive checks both the top level of `~mods` and Contour’s ACR Launcher group at `~mods/Stages/Contour Community Stages`. Keep the provider field as a filename. The index must match the descriptor hash and have a sibling `.ucas`. Duplicate names across these locations and linked providers are skipped. Reopen Stage Setup to check the actual combined menu after a launcher update. A picker entry alone cannot confirm the stage is playable.
+
 ## Adding a stage from another mod
 
 Stage authors can provide a small JSON descriptor with their mod. Install the stage through its own installer, then place the descriptor in `%LOCALAPPDATA%\CreatorRallyQuickDrive\catalogs\`. Reopen Quick Drive. The descriptor registers the picker entry against an installed menu package. The game still validates the variant before starting Free Practice.

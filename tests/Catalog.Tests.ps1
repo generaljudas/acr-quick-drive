@@ -80,6 +80,20 @@ try {
     $legacy = Get-QuickDriveCatalog @argsForCatalog
     Assert-QuickDriveTest (($legacy.Stages | Where-Object Id -ceq 'TestRouteFullForward').LengthKm -eq 6.31) 'Legacy descriptor did not use the matching provider distance.'
 
+    $group = [IO.Directory]::CreateDirectory((Join-Path $mods.FullName 'Stages/Contour Community Stages'))
+    $nestedToc = Join-Path $group.FullName $descriptor.provider
+    $nestedPayload = [IO.Path]::ChangeExtension($nestedToc,'.ucas')
+    Move-Item -LiteralPath $toc -Destination $nestedToc
+    $incomplete = Get-QuickDriveCatalog @argsForCatalog
+    Assert-QuickDriveTest ($incomplete.Stages.Count -eq 60) 'A grouped provider borrowed a loose payload.'
+    Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($toc,'.ucas')) -Destination $nestedPayload
+    $grouped = Get-QuickDriveCatalog @argsForCatalog
+    Assert-QuickDriveTest ($grouped.Stages.Count -eq 61 -and $grouped.Saved.Stage -ceq 'TestRouteFullForward') 'Grouped stage missing.'
+    Copy-Item -LiteralPath $nestedToc -Destination $toc
+    $duplicate = Get-QuickDriveCatalog @argsForCatalog
+    Assert-QuickDriveTest ($duplicate.Stages.Count -eq 60) 'Ambiguous provider accepted.'
+    Remove-Item -LiteralPath $nestedToc
+
     $workshop = Join-Path $temp.FullName 'portable-workshop'
     $bundledLauncher = [IO.Directory]::CreateDirectory((Join-Path $workshop 'quick-drive'))
     $modEntry = [IO.Directory]::CreateDirectory((Join-Path $workshop 'launcher'))
