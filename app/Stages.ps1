@@ -81,11 +81,12 @@ function Invoke-QDStageService {
     if ($GameRoot) { $start.EnvironmentVariables['CONTOUR_GAME_ROOT']=$GameRoot }
     $process=New-Object Diagnostics.Process
     $process.StartInfo=$start
+    $started=$false
     try {
-        [void]$process.Start()
+        $started=$process.Start()
         $stdout=$process.StandardOutput.ReadToEndAsync(); $stderr=$process.StandardError.ReadToEndAsync()
         while (!$process.WaitForExit(75)) {
-            if ('System.Windows.Forms.Application' -as [type]) { [Windows.Forms.Application]::DoEvents() }
+            if ($Action -ne 'list' -and 'System.Windows.Forms.Application' -as [type]) { [Windows.Forms.Application]::DoEvents() }
         }
         $raw=$stdout.Result; $errorText=$stderr.Result
         try { $result=$raw | ConvertFrom-Json } catch { throw ('The stage service returned an unreadable response. ' + $errorText) }
@@ -94,7 +95,14 @@ function Invoke-QDStageService {
         }
         if ($result.protocol -cne 'contour-stage-management/1') { throw 'Unexpected stage-management response.' }
         return $result
-    } finally { $process.Dispose() }
+    } finally {
+        try {
+            # The installed-stages dialog can cancel its read-only scan when closed.
+            if ($Action -eq 'list' -and $started -and !$process.HasExited) {
+                try { $process.Kill() } catch [InvalidOperationException] { } # Already exited.
+            }
+        } finally { $process.Dispose() }
+    }
 }
 
 function Get-QuickDriveInstalledStages {
