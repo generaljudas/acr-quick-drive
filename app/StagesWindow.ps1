@@ -134,6 +134,7 @@ function Show-QDStagesWindow {
         if ($state.Scan) { return }
         $state.Notice=$Notice
         $detail.Text='Loading installed stages...'
+        $detail.Height=$progress.Top-$detail.Top
         if ($darkLoading) { $segment.Left=0 }
         $progress.Visible=$true
         $list.Items.Clear()
@@ -145,6 +146,7 @@ function Show-QDStagesWindow {
         } catch {
             $detail.Text=$_.Exception.GetBaseException().Message
             $progress.Visible=$false
+            $detail.Height=$addWorkspace.Top-$detail.Top-4
             & $busy $false
         }
     }
@@ -180,6 +182,7 @@ function Show-QDStagesWindow {
             $state.Scan.Worker.Dispose()
             $state.Scan=$null
             $progress.Visible=$false
+            $detail.Height=$addWorkspace.Top-$detail.Top-4
             & $busy $false
             if ($state.Stop) { $dialog.Close() }
         }

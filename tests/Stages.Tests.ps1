@@ -102,6 +102,7 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
             switch ($check.Phase) {
                 'loading' {
                     if (!$bar.Visible -or $status.Text -ne 'Loading installed stages...') {return}
+                    Assert-StageTest (!$status.Bounds.IntersectsWith($bar.Bounds)) 'Loading label covers the animation.'
                     Assert-StageTest (!$reload.Enabled -and $dismiss.Enabled -and !$rows.TabStop) 'Missing control lock.'
                     if ($owner.Tag -and ![Windows.Forms.SystemInformation]::HighContrast) {
                         Assert-StageTest ($bar.AccessibleRole -eq 'ProgressBar') 'Missing dark progress semantics.'
