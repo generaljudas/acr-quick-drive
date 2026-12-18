@@ -31,6 +31,22 @@ function Confirm-QDStageRemoval {
     try {return ($confirm.ShowDialog($Owner) -eq 'OK')} finally {$confirm.Dispose()}
 }
 
+function New-QDInstalledStagesScan($Installation) {
+    $settings = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+    $settings.ExecutionPolicy = Get-ExecutionPolicy
+    $worker = [PowerShell]::Create($settings)
+    try {
+        [void]$worker.AddScript({
+            param($AppDirectory, $GameDirectory, $Build, $Bridge)
+            $ErrorActionPreference = 'Stop'
+            . (Join-Path $AppDirectory 'Catalog.ps1')
+            . (Join-Path $AppDirectory 'Stages.ps1')
+            Get-QuickDriveInstalledStages -GameRoot $GameDirectory -Build $Build -Bridge $Bridge
+        }).AddArgument($PSScriptRoot).AddArgument($Installation.GameDirectory).AddArgument($Installation.Build).AddArgument($Installation.Bridge)
+        return [pscustomobject]@{Worker=$worker; Read=$worker.BeginInvoke()}
+    } catch { $worker.Dispose(); throw }
+}
+
 function Show-QDStagesWindow {
     param($Owner,$Installation)
     $dialog=New-Object Windows.Forms.Form
@@ -52,6 +68,10 @@ function Show-QDStagesWindow {
     $detail=New-Object Windows.Forms.Label
     $detail.AccessibleName='Stage management status'
     $detail.SetBounds(20,314,680,64); $dialog.Controls.Add($detail)
+    $progress=New-Object Windows.Forms.ProgressBar
+    $progress.AccessibleName='Loading installed stages'
+    $progress.SetBounds(20,352,300,12); $progress.Style='Marquee'; $progress.MarqueeAnimationSpeed=30
+    $dialog.Controls.Add($progress); $progress.BringToFront()
     $addWorkspace=New-Object Windows.Forms.LinkLabel
     $addWorkspace.Text='Add Contour workspace...'; $addWorkspace.SetBounds(20,382,300,24)
     $dialog.Controls.Add($addWorkspace)
@@ -66,7 +86,9 @@ function Show-QDStagesWindow {
     $close=New-Object Windows.Forms.Button
     $close.Text='Close'; $close.SetBounds(600,416,100,34); $close.DialogResult='Cancel'
     $dialog.Controls.Add($close); $dialog.CancelButton=$close
-    $state=@{Busy=$false;Pending=@();ServiceMissing=$false}
+    $timer=New-Object Windows.Forms.Timer
+    $timer.Interval=100
+    $state=@{Busy=$false;Pending=@();ServiceMissing=$false;Scan=$null;Stop=$null;Notice=''}
     $selection={
         $uninstall.Enabled=$false
         if ($list.SelectedItems.Count -and !$state.Busy) {
@@ -78,20 +100,42 @@ function Show-QDStagesWindow {
         }
     }
     $busy={param([bool]$Value)
+        $Value=$Value -or $null -ne $state.Scan
         $state.Busy=$Value
-        $list.Enabled=!$Value; $refreshButton.Enabled=!$Value; $close.Enabled=!$Value
+        $list.Enabled=!$Value; $refreshButton.Enabled=!$Value
+        $close.Enabled=!$Value -or $null -ne $state.Scan
         $recover.Enabled=!$Value -and !$state.ServiceMissing
         $addWorkspace.Enabled=$recover.Enabled
-        $dialog.UseWaitCursor=$Value
+        $dialog.UseWaitCursor=$Value -and !$state.Scan
         $uninstall.Enabled=(!$Value -and $list.SelectedItems.Count -and
             $list.SelectedItems[0].Tag.CanUninstall -and !$state.Pending.Count)
     }
-    $refresh={
+    $refresh={param([string]$Notice)
+        if ($state.Scan) { return }
+        $state.Notice=$Notice
+        $detail.Text='Loading installed stages...'
+        $progress.Visible=$true
+        $list.Items.Clear()
         & $busy $true
         try {
-            $detail.Text='Checking installed stages...'; $dialog.Refresh()
-            $result=Get-QuickDriveInstalledStages -GameRoot $Installation.GameDirectory -Build $Installation.Build -Bridge $Installation.Bridge
-            $list.Items.Clear()
+            $state.Scan=New-QDInstalledStagesScan $Installation
+            & $busy $true
+            $timer.Start()
+        } catch {
+            $detail.Text=$_.Exception.GetBaseException().Message
+            $progress.Visible=$false
+            & $busy $false
+        }
+    }
+    $timer.Add_Tick({
+        if (!$state.Scan.Read.IsCompleted -or ($state.Stop -and !$state.Stop.IsCompleted)) { return }
+        $timer.Stop()
+        try {
+            if ($state.Stop) {
+                $state.Scan.Worker.EndStop($state.Stop)
+                return
+            }
+            $result=$state.Scan.Worker.EndInvoke($state.Scan.Read)[0]
             foreach ($row in $result.Stages) {
                 $item=New-Object Windows.Forms.ListViewItem([string]$row.Name)
                 [void]$item.SubItems.Add($(if ($row.Bytes) {Format-QDStageSize $row.Bytes} else {'Unknown'}))
@@ -103,13 +147,20 @@ function Show-QDStagesWindow {
             $recover.Text=if ($state.Pending.Count) {'Recovery copies (interrupted)...'} else {'Recovery copies...'}
             $detail.Text=if ($state.Pending.Count) {'An interrupted change needs recovery before another uninstall.'}
                 elseif ($result.ServiceError) {$result.ServiceError}
+                elseif ($state.Notice) {$state.Notice}
                 elseif (!$list.Items.Count) {'No custom stages found. Stock tracks are part of ACR and cannot be uninstalled here.'}
                 else {'Select a stage to review removal. Stock tracks are protected.'}
-        } catch {$detail.Text=$_.Exception.Message}
-        finally {& $busy $false}
-    }
+        } catch {$detail.Text=$_.Exception.GetBaseException().Message}
+        finally {
+            $state.Scan.Worker.Dispose()
+            $state.Scan=$null
+            $progress.Visible=$false
+            & $busy $false
+            if ($state.Stop) { $dialog.Close() }
+        }
+    })
     $list.Add_SelectedIndexChanged($selection)
-    $refreshButton.Add_Click($refresh)
+    $refreshButton.Add_Click({ & $refresh })
     $uninstall.Add_Click({
         if (!$list.SelectedItems.Count -or $state.Busy) {return}
         $row=$list.SelectedItems[0].Tag
@@ -121,8 +172,7 @@ function Show-QDStagesWindow {
             if (Confirm-QDStageRemoval -Owner $dialog -Plan $plan) {
                 $detail.Text='Uninstalling stage...'; $dialog.Refresh()
                 $result=Invoke-QDStageService -Action apply -PlanId $plan.id -Approval $plan.id -GameRoot $Installation.GameDirectory
-                & $refresh
-                $detail.Text="$($result.title) uninstalled. Your projects and drafts are kept."
+                & $refresh "$($result.title) uninstalled. Your projects and drafts are kept."
             } else {
                 [void](Invoke-QDStageService -Action discard -PlanId $plan.id -GameRoot $Installation.GameDirectory)
                 $detail.Text='Uninstall cancelled. The stage is still installed.'
@@ -146,12 +196,25 @@ function Show-QDStagesWindow {
             if ($choose.ShowDialog($dialog) -ne 'OK') {return}
             & $busy $true
             $result=Invoke-QDStageService -Action register-workspace -Workspace $choose.SelectedPath -GameRoot $Installation.GameDirectory
-            & $refresh
-            $detail.Text="Found $(@($result.registered).Count) verified installed Contour tracks. $(@($result.skipped).Count) older or invalid records were skipped."
+            & $refresh "Found $(@($result.registered).Count) verified installed Contour tracks. $(@($result.skipped).Count) older or invalid records were skipped."
         } catch {$detail.Text=$_.Exception.Message}
         finally {$choose.Dispose(); & $busy $false}
     })
-    $dialog.Add_FormClosing({param($sender,$eventArgs) if ($state.Busy) {$eventArgs.Cancel=$true}})
+    $dialog.Add_FormClosing({
+        param($sender,$eventArgs)
+        if (!$state.Busy) { return }
+        $eventArgs.Cancel=$true
+        if ($state.Scan -and !$state.Stop) {
+            $detail.Text='Closing installed stages...'
+            $close.Enabled=$false
+            $state.Stop=$state.Scan.Worker.BeginStop($null,$null)
+        }
+    })
+    $dialog.Add_Shown({ & $refresh })
     Set-QDTheme $dialog $Owner.Tag
-    try {& $refresh; [void]$dialog.ShowDialog($Owner)} finally {$dialog.Dispose()}
+    try { [void]$dialog.ShowDialog($Owner) } finally {
+        $timer.Dispose()
+        if ($state.Scan) { $state.Scan.Worker.Dispose() }
+        $dialog.Dispose()
+    }
 }
