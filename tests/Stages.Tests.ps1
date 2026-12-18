@@ -81,19 +81,20 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
     $owner=New-Object Windows.Forms.Form
     $probe=New-Object Windows.Forms.Timer
     $probe.Interval=50
-    $check=@{Phase='loading'; Ticks=0; Error=''; Window=$null}
+    . (Join-Path $PSScriptRoot '../app/Theme.ps1')
+    $applyTheme=${function:Set-QDTheme}
     function Set-QDTheme($Window,$Dark) {
+        & $applyTheme $Window $Dark
         $Window.StartPosition='Manual'; $Window.Location=New-Object Drawing.Point(-2000,-2000)
         $Window.ShowInTaskbar=$false
         $check.Window=$Window
     }
-    $deadline=[DateTime]::UtcNow.AddSeconds(15)
     $probe.Add_Tick({
         $window=$check.Window
         if (!$window -or !$window.Visible) {return}
         try {
             if ([DateTime]::UtcNow -gt $deadline) {throw "Timeout during $($check.Phase)."}
-            $bar=$window.Controls | Where-Object {$_ -is [Windows.Forms.ProgressBar]}
+            $bar=$window.Controls | Where-Object AccessibleName -eq 'Loading installed stages'
             $rows=$window.Controls | Where-Object {$_ -is [Windows.Forms.ListView]}
             $status=$window.Controls | Where-Object AccessibleName -eq 'Stage management status'
             $reload=$window.Controls | Where-Object Text -eq 'Refresh'
@@ -101,7 +102,26 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
             switch ($check.Phase) {
                 'loading' {
                     if (!$bar.Visible -or $status.Text -ne 'Loading installed stages...') {return}
-                    Assert-StageTest ($bar.Style -eq 'Marquee' -and !$reload.Enabled -and $dismiss.Enabled) 'Missing scan feedback or control lock.'
+                    Assert-StageTest (!$reload.Enabled -and $dismiss.Enabled -and !$rows.TabStop) 'Missing control lock.'
+                    if ($owner.Tag -and ![Windows.Forms.SystemInformation]::HighContrast) {
+                        Assert-StageTest ($bar.AccessibleRole -eq 'ProgressBar') 'Missing dark progress semantics.'
+                        $segment=$bar.Controls[0]
+                        if ($check.Ticks -eq 0) {
+                            $check.StartLeft=$segment.Left
+                            foreach ($control in $rows,$bar) {
+                                $image=New-Object Drawing.Bitmap($control.Width,$control.Height)
+                                try {
+                                    $control.DrawToBitmap($image,$control.ClientRectangle)
+                                    $color=$image.GetPixel($control.Width-5,$control.Height-5)
+                                    Assert-StageTest ($color.ToArgb() -eq $control.BackColor.ToArgb() -and $color.GetBrightness() -lt 0.4) 'Bright surface during dark loading.'
+                                } finally {$image.Dispose()}
+                            }
+                        } elseif ($check.Ticks -ge 3) {
+                            Assert-StageTest ($segment.Left -ne $check.StartLeft) 'Dark progress indicator did not move.'
+                        }
+                    } else {
+                        Assert-StageTest ($bar.Style -eq 'Marquee') 'Missing native marquee.'
+                    }
                     if (++$check.Ticks -ge 4) {
                         [IO.File]::WriteAllText((Join-Path $fixture 'release'),'')
                         $check.Phase='loaded'
@@ -123,7 +143,7 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
                     $reload.PerformClick()
                 }
                 'closing' {
-                    Assert-StageTest ($bar.Visible -and !$rows.Enabled -and $dismiss.Enabled) 'Retry did not show a cancellable scan.'
+                    Assert-StageTest ($bar.Visible -and !$rows.TabStop -and !$reload.Enabled -and $dismiss.Enabled) 'Retry did not show a cancellable scan.'
                     $check.Phase='closed'
                     $dismiss.PerformClick()
                 }
@@ -136,8 +156,13 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
     })
     try {
         $probe.Start()
-        Show-QDStagesWindow $owner ([pscustomobject]@{GameDirectory=$fixture;Build='26756580';Bridge=''})
-        Assert-StageTest (!$check.Error -and $check.Phase -eq 'closed') "Installed stages window failed: $($check.Error)"
+        foreach ($dark in $false,$true) {
+            $owner.Tag=$dark
+            $check=@{Phase='loading';Ticks=0;Error='';Window=$null;StartLeft=0}
+            $deadline=[DateTime]::UtcNow.AddSeconds(15)
+            Show-QDStagesWindow $owner ([pscustomobject]@{GameDirectory=$fixture;Build='26756580';Bridge=''})
+            Assert-StageTest (!$check.Error -and $check.Phase -eq 'closed') "Installed stages window failed: $($check.Error)"
+        }
     } finally {$probe.Dispose(); $owner.Dispose()}
     Write-Output 'Installed stages showed progress, serviced UI events, loaded rows, retried a failed scan and closed during loading.'
     Write-Output 'Stage manager checks passed: package integrity, scope, catalog merging, protected tracks, failed service and exact approval.'
