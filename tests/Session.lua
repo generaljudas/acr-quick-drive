@@ -16,7 +16,9 @@ local cases = {"factory", "custom", "bad-livery", "missing-livery", "wrong-liver
                "wrong-weather", "random-weather", "dynamic-weather", "rejected-weather",
                "clear-wet", "clear-dry", "wet-only", "rain-minimum", "storm-minimum", "wrong-wetness",
                "rejected-wetness", "wetness-too-high", "negative-wetness", "fractional-wetness", "dry-storm",
-               "dry-game-rain", "wetness-unknown-weather"}
+               "dry-game-rain", "wetness-unknown-weather",
+               "blizzard-covered", "snow-only", "bare-snow", "snow-wet", "wrong-snow", "rejected-snow",
+               "snow-out-of-range", "snow-negative", "snow-fraction", "snow-malformed", "snow-factory"}
 for _, scenario in ipairs(cases) do
     local env = setmetatable({scenario = scenario}, {__index = _G})
     assert(load(fixture, "@mock-game", "t", env))()
