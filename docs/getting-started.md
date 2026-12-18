@@ -4,11 +4,11 @@
 
 Already installed beta.1 or an earlier preview? [Move to the new updater](#update-or-remove-quick-drive).
 
-1. Download [ACR-Quick-Drive-v0.2.0-beta.3-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
+1. Download [ACR-Quick-Drive-v0.2.0-beta.4-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.4/ACR-Quick-Drive-v0.2.0-beta.4-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.4/ACR-Quick-Drive-v0.2.0-beta.4-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
 2. In PowerShell, run the command below from the download folder. Compare the full digest with the one on the release page or in the checksum file.
 
    ```powershell
-   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-beta.3-windows.zip -Algorithm SHA256
+   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-beta.4-windows.zip -Algorithm SHA256
    ```
 
 3. Close ACR, choose **Extract All** in Explorer and open **Quick Drive.exe** inside the extracted folder. Use a writable local folder. Keep all the files together, including `AppUpdater.exe` and `PACKAGE-MANIFEST.json`.
@@ -16,6 +16,18 @@ Already installed beta.1 or an earlier preview? [Move to the new updater](#updat
 5. Click **Set up launcher…**. Read the destination and file list, then select **Install add-on**. If you already see **Start Session**, the launcher recognized a compatible installation.
 
 The public beta requires Windows x64 with Windows PowerShell 5.1 and ACR Steam build **26756580**. Setup checks the original UE4SS ZIP and installs nine files under the game’s `acr\Binaries\Win64` directory. Setup works offline once you have the download. Steam must already be set up for offline play if you want to drive offline.
+
+## Previews and liveries
+
+Turn on **Preview** and open **Stage** or **Car**. Move the mouse over a row or use the arrow keys to preview it. Escape restores the previous selection. The stage view shows the photo and route. The car view shows ACR’s specifications, including output, gearing and driven wheels. These are game values for build 26756580.
+
+Click the **gear** in the top right of the car preview. **Game setting** keeps ACR’s preference. **Factory livery** requests the original design. Eligible installed designs appear below those options. Quick Drive keeps your choices per car while the window is open. ACR may remember your choice when it saves your profile.
+
+ACR stores designs in your Windows Documents folder under `My Games\acr\Liveries\<car ID>\<design>\livery.json`. Use the folders created by the game. Avoid names beginning with an underscore. Reopen the gear menu after adding a design. A local **preview.png** or **preview.jpg** beside the JSON can supply a screenshot up to 6 MB and 4096 pixels per side. Without one, the panel shows the factory car and names the requested design. It does not render DDS textures on a model.
+
+On an older Quick Drive installation, close ACR and choose **Update add-on…** to review and apply the matching session script. An older externally managed Stage Lab script supports **Game setting** only until its owner updates it. Quick Drive leaves that script alone.
+
+The livery option is experimental. The adapter checks the selected car’s livery preference before travel and at the service park. Check the painted vehicle in Free Practice. If ACR does not register the design, choose **Game setting** or another design. [Official livery templates and guide](https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-6-update-steam-6)
 
 ## Dark mode
 

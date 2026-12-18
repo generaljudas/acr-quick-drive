@@ -1,7 +1,11 @@
 # Compile the windowed entry point using the inbox Windows PowerShell and .NET Framework.
 param([string]$OutputPath=(Join-Path (Split-Path -Parent $PSScriptRoot) 'Quick Drive.exe'),[string]$UpdaterPath)
 $ErrorActionPreference = 'Stop'
-$source = Join-Path (Split-Path -Parent $PSScriptRoot) 'app/QuickDriveLauncher.cs'
+$root = Split-Path -Parent $PSScriptRoot
+& cargo build --locked --release --manifest-path (Join-Path $root 'preview/Cargo.toml')
+if ($LASTEXITCODE -ne 0) { throw 'Preview helper build failed' }
+Copy-Item -LiteralPath (Join-Path $root 'preview/target/release/preview.exe') -Destination (Join-Path $root 'app/preview.exe') -Force
+$source = Join-Path $root 'app/QuickDriveLauncher.cs'
 $picker = Join-Path (Split-Path -Parent $PSScriptRoot) 'app/QuickDrivePicker.cs'
 $update = Join-Path (Split-Path -Parent $PSScriptRoot) 'app/DesktopUpdate.cs'
 $icon = Join-Path (Split-Path -Parent $PSScriptRoot) 'app/QuickDrive.ico'
@@ -18,5 +22,5 @@ if ($UpdaterPath) {
     & $compiler /nologo /target:winexe /platform:x64 /optimize+ /define:QUICK_DRIVE,UPDATE_WORKER "/out:$UpdaterPath" @updateReferences $update
     if ($LASTEXITCODE -ne 0) { throw "Quick Drive updater compilation failed with exit code $LASTEXITCODE." }
 }
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /define:QUICK_DRIVE "/out:$OutputPath" "/win32icon:$icon" "/reference:$automation" /r:System.Drawing.dll @updateReferences $source $picker $update
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /define:QUICK_DRIVE "/out:$OutputPath" "/win32icon:$icon" "/reference:$automation" /r:System.Drawing.dll @updateReferences $source $picker $update (Join-Path $root 'app/StagePreview.cs')
 if ($LASTEXITCODE -ne 0) { throw "Quick Drive launcher compilation failed with exit code $LASTEXITCODE." }

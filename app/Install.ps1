@@ -181,8 +181,15 @@ function Get-QuickDriveInstallation {
             Assert-QdPlainPath $legacy
             if (![IO.File]::Exists($legacy)) { throw 'Could not verify the external launcher installation.' }
             $prior = [IO.File]::ReadAllText($legacy) | ConvertFrom-Json -ErrorAction Stop
+            $external = Get-QdManifest $bridge
+            # Preserve the earlier external Stage Lab adapter for ACRQ1-5.
+            # This release never replaces a script owned by another launcher.
+            if (!(Test-QdFiles $g $external)) {
+                $external[$script:QuickDriveScripts+'main.lua'] = 'fb99ce54baa13fa9e91eee68f7fc20f292d182be3c0b945666240efd83122f47'
+                $s.LegacyAdapter = $true
+            }
             if ($prior.state -cne 'installed' -or $prior.plan.destination -ne $g.Win64 -or $prior.plan.build -cne $g.Build -or
-                $prior.plan.archive_sha256 -cne $script:QuickDriveZipHash -or !(Test-QdFiles $g (Get-QdManifest $bridge))) {
+                $prior.plan.archive_sha256 -cne $script:QuickDriveZipHash -or !(Test-QdFiles $g $external)) {
                 throw 'The external launcher differs from this release.'
             }
             $s.Bridge=$bridge; $s.Conflict=$false

@@ -4,13 +4,37 @@
 
 Pick a stage, car, time of day, weather, starting road wetness and starting snow cover for **Assetto Corsa Rally**. Quick Drive opens the game through Steam and takes you to the service park for local Free Practice.
 
-**[Download Quick Drive v0.2.0-beta.3 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.3)
+**[Download Quick Drive v0.2.0-beta.4 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.4/ACR-Quick-Drive-v0.2.0-beta.4-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.4/ACR-Quick-Drive-v0.2.0-beta.4-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0-beta.4)
 
 Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580**. Each game update needs a compatibility check.
 
 **Coming from beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
 
 ![Quick Drive showing the Citroën Xsara WRC preview, specifications and livery settings](docs/images/quick-drive.png)
+
+## Car previews and liveries
+
+Browse **Car** to see the factory image, power, torque, drivetrain, transmission and other specifications from ACR. Use the small gear in the upper right of the car panel to select **Game setting**, **Factory livery** or a matching installed design. Choose **Update add-on…** with ACR closed to enable livery requests on an older Quick Drive installation.
+
+Custom livery selection is experimental. We tested the launch request with a simulated game. Check the actual paint in Free Practice. [Car controls and livery folders](docs/getting-started.md#previews-and-liveries)
+
+## Stage previews
+
+Browse **Stage** with the mouse or arrow keys to see the road photo, route, direction and distance. Press Esc to cancel browsing. Clear **Preview** for a compact window. Stock artwork is read offline from your own game. [Preview details](docs/stage-previews.md)
+
+## Try the same stage in different conditions
+
+
+
+| Try this | Time of day | Weather | Starting road wetness |
+| --- | --- | --- | --- |
+| Dry reference run | Noon | Clear | 0% |
+| Sunshine after rain | Noon | Clear | 100% |
+| Fog at first light | Morning | Light fog | 50% |
+| Downpour in daylight | Evening light | Heavy rain | 75% |
+| Night storm | Night | Storm | Game setting |
+
+Choose up to **11 weather presets** and set wetness in **5% steps**. Leave any control on **Game setting** to use ACR’s choice. The game evolves the road as you drive. A Castle Creek driver confirmed sunshine on a very wet road, different rainfall in Heavy rain and Storm, and lightning during Storm. [Weather options and limits](docs/getting-started.md#weather)
 
 ## First session
 

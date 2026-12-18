@@ -10,6 +10,12 @@ Quick Drive loads its Lua session adapter through UE4SS. The public Windows ZIP 
 
 ACR Daily preserved this experimental build. Quick Drive uses the original archive at a fixed commit for reproducible setup. [Archive provenance](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/client/acr_daily/modinstall.py#L25-L37)
 
+## Offline previews
+
+The preview reader uses [oozextract](https://crates.io/crates/oozextract/0.5.7), [texture2ddecoder](https://crates.io/crates/texture2ddecoder/0.1.2) and [sha2](https://crates.io/crates/sha2/0.10.9). See [component notices](preview/NOTICES.txt) and the source tree's preview/Cargo.lock. No stock images or game decoder are distributed.
+
+The three community thumbnails and route outlines come from the [Contour driver page](https://github.com/generaljudas/contour-track-painter/tree/af0dda9419f942966e6ce3415f6ab6794416e0ee/docs/images). Project owner photographs and Contour artwork. Road guides © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. [Corresponding road databases and survey credits](https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12).
+
 ## Research credits
 
 - **ACR Daily** documented how an initialized race event can reach the service park. Ngoc Khanh Nguyen’s research informed Quick Drive’s local Free Practice adapter. [In-game findings](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/docs/ingame-app.md#drive-without-restarting-the-game-built-20-nov-2026) · [ACR Daily license](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/LICENSE)
