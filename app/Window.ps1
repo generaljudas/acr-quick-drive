@@ -74,16 +74,17 @@ function Show-QDWindow([switch]$CheckForm) {
     $form.Controls.Add($darkMode)
     $darkMode.BringToFront()
     $carBox = Add-QDPicker 'Car' 82
-    $modeBox = Add-QDPicker 'Local session' 146
+    $modeBox = Add-QDPicker 'Local session' 146 24 320
     [void]$modeBox.Items.Add('Hot Lap (timed Free Practice)')
     [void]$modeBox.Items.Add('Free Roam (untimed Free Drive)')
     $modeBox.SelectedIndex = 0
     $timeBox = Add-QDPicker 'Time of day' 210 24 242
     $weatherBox = Add-QDPicker 'Weather' 210 282 242
     $wetnessBox = Add-QDPicker 'Starting road wetness' 274 24 242
+    $snowBox = Add-QDPicker 'Starting snow cover' 274 282 242
     $logos = New-Object Windows.Forms.CheckBox
-    $logos.Location = New-Object Drawing.Point(282,294)
-    $logos.Size = New-Object Drawing.Size(230,32)
+    $logos.Location = New-Object Drawing.Point(364,166)
+    $logos.Size = New-Object Drawing.Size(160,32)
     $logos.Text = 'Skip startup logos'
     $logos.Checked = $true
     $form.Controls.Add($logos)
@@ -108,8 +109,8 @@ function Show-QDWindow([switch]$CheckForm) {
     $form.AcceptButton = $start
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 400
-    $ui = @{Run=$null; Install=$null; Stages=@(); Cars=@(); Times=@(); Weather=@(); Wetness=@()}
-    $pickers = @($stageBox,$carBox,$modeBox,$timeBox,$weatherBox,$wetnessBox,$logos)
+    $ui = @{Run=$null; Install=$null; Stages=@(); Cars=@(); Times=@(); Weather=@(); Wetness=@(); Snow=@()}
+    $pickers = @($stageBox,$carBox,$modeBox,$timeBox,$weatherBox,$wetnessBox,$snowBox,$logos)
     $weatherBox.Add_SelectedIndexChanged({
         if ($weatherBox.SelectedIndex -lt 0) { return }
         $previous = if ($wetnessBox.SelectedIndex -ge 0) { $ui.Wetness[$wetnessBox.SelectedIndex].id }
@@ -141,6 +142,7 @@ function Show-QDWindow([switch]$CheckForm) {
             Car = $(if ($carBox.SelectedIndex -ge 0) { $ui.Cars[$carBox.SelectedIndex].Id })
             Time = $ui.Times[$timeBox.SelectedIndex].id
             Weather = $ui.Weather[$weatherBox.SelectedIndex]
+            Snow = $ui.Snow[$snowBox.SelectedIndex].id
             Wetness = $ui.Wetness[$wetnessBox.SelectedIndex].id
             Mode = $modeBox.SelectedIndex
             Logos = $logos.Checked
@@ -214,6 +216,10 @@ function Show-QDWindow([switch]$CheckForm) {
         $previous = $timeBox.SelectedIndex
         $world = if ($stageBox.SelectedIndex -ge 0) { $ui.Stages[$stageBox.SelectedIndex].World }
         $build = if ($ui.Install) { $ui.Install.Build }
+        $snow = if ($snowBox.SelectedIndex -ge 0) { $ui.Snow[$snowBox.SelectedIndex].id }
+        $ui.Snow = @(Get-QDSnowOptions $world $build)
+        Set-QDRows $snowBox $ui.Snow $snow $false
+        $snowBox.Enabled = $ui.Install.Ready -and $ui.Snow.Count -gt 1
         $ui.Times = @(Get-QDTimeOptions $world $build)
         $timeBox.Items.Clear()
         foreach ($time in $ui.Times) { [void]$timeBox.Items.Add($time.name) }
@@ -263,6 +269,7 @@ function Show-QDWindow([switch]$CheckForm) {
         } catch { $status.Text = $_.Exception.Message }
         & $refreshConditions
         foreach ($box in $pickers) { $box.Enabled = $ui.Install.Ready }
+        $snowBox.Enabled = $ui.Install.Ready -and $ui.Snow.Count -gt 1
     }
     $start.Add_Click({
         try {
@@ -296,6 +303,7 @@ function Show-QDWindow([switch]$CheckForm) {
             $conditions = @{
                 TimeOfDay=$ui.Times[$timeBox.SelectedIndex].id
                 Weather=$ui.Weather[$weatherBox.SelectedIndex]
+                Snow=$ui.Snow[$snowBox.SelectedIndex].id
                 Wetness=$ui.Wetness[$wetnessBox.SelectedIndex].id
             }
             $ui.Run = Start-QDLaunch $ui.Stages[$stageBox.SelectedIndex].Id $ui.Cars[$carBox.SelectedIndex].Id $mode $logos.Checked @conditions
@@ -339,6 +347,9 @@ function Show-QDWindow([switch]$CheckForm) {
                     if ($ui.Run.Request.weather -cne 'default') {
                         $status.Text += " Weather: $($weatherBox.Text)."
                     }
+                    if ($null -ne $ui.Run.Request.snow_percent) {
+                        $status.Text += " Starting snow cover $($ui.Run.Request.snow_percent)%."
+                    }
                     if ($null -ne $ui.Run.Request.wetness_percent) {
                         $status.Text += " Starting wetness $($ui.Run.Request.wetness_percent)%."
                     }
@@ -349,6 +360,7 @@ function Show-QDWindow([switch]$CheckForm) {
                 $cancel.Visible = $false
                 $updateButton.Visible = $null -ne $update.Release
                 foreach ($box in $pickers + @($start,$remove,$manage)) { $box.Enabled = $true }
+                $snowBox.Enabled = $ui.Snow.Count -gt 1
             }
         } catch { $status.Text = $_.Exception.Message }
     })
@@ -362,12 +374,14 @@ function Show-QDWindow([switch]$CheckForm) {
             $logos.Checked = $previous.Logos
             $timeBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Times.id,$previous.Time))
             $weatherBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Weather,$previous.Weather))
+            $snowBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf(@($ui.Snow | ForEach-Object id),$previous.Snow))
             $wetnessBox.SelectedIndex = [Math]::Max(0,[Array]::IndexOf($ui.Wetness.id,$previous.Wetness))
         }
         if ($CheckForm) {
             [void]$form.CreateControl()
             Write-QDJson @{stage=$stageBox.Text; car=$carBox.Text; mode=$modeBox.Text; time_of_day=$timeBox.Text; times=@($timeBox.Items);
                 weather=$weatherBox.Text; weather_options=@($weatherBox.Items);
+                snow=$snowBox.Text; snow_options=@($snowBox.Items); snow_enabled=$snowBox.Enabled;
                 wetness=$wetnessBox.Text; wetness_options=@($wetnessBox.Items);
                 stages=$stageBox.Items.Count; cars=$carBox.Items.Count; modes=@($modeBox.Items | ForEach-Object { [string]$_ });
                 dark_mode=$darkMode.Checked; button=$start.Text; enabled=$start.Enabled; skip_logos=$logos.Checked; detail=$status.Text}

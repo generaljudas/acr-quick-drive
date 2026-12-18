@@ -38,6 +38,13 @@ if not id then
         "^ACRQ5 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%S+) (%a+) (%S+)\r?\n$")
     if weather == "default" then weather = nil end
 end
+local snow_token
+if not id then
+    id, expiry, build, mode, track, car, level, time_choice, minute_token, weather, wetness_token, snow_token = raw:match(
+        "^ACRQ8 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) (%S+) (%a+) (%S+) (%S+)\r?\n$")
+    if weather == "default" then weather = nil end
+    if wetness_token == "-" then wetness_token = nil end
+end
 if time_choice == "default" and minute_token == "-" then time_choice, minute_token = nil, nil end
 -- EWeatherType values in DT_WeatherTypes for Steam build 26756580.
 local weather_types = {
@@ -46,6 +53,7 @@ local weather_types = {
 }
 local weather_type = weather_types[weather]
 local min_wetness = {[weather_types.lightrain]=20, [weather_types.heavyrain]=25, [weather_types.storm]=25}
+local snow_percent = tonumber(snow_token)
 local wetness_percent = tonumber(wetness_token)
 local legacy_times = {morning=360, noon=720, evening=1080, night=1380}
 local start_minute = tonumber(minute_token) or legacy_times[time_choice]
@@ -84,6 +92,10 @@ local ok, why = pcall(function()
     assert(build == "26756580", "Unaudited game build")
     assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
     assert(not weather or weather_type ~= nil, "Unknown weather preset")
+    if snow_token then
+        assert(snow_token:match("^%d+$") and #snow_token <= 3 and snow_percent <= 100
+            and tostring(snow_percent) == snow_token, "Invalid starting snow cover")
+    end
     if wetness_token then
         assert(#wetness_token <= 3 and wetness_token:match("^%d+$") and wetness_percent <= 100
             and tostring(wetness_percent) == wetness_token, "Invalid starting road wetness")
@@ -252,6 +264,10 @@ local function wetness_matches(options)
     return math.abs(options.StartingWetness - wetness_percent / 100) < 0.000001
 end
 
+local function snow_matches(options)
+    return math.abs(options.StartingAccumulatedSnow - snow_percent / 100) < 0.000001
+end
+
 local function selection(lib, pc, settings)
     local data = lib:GetLocalPlayerParticipantDataComponent(pc, 0)
     if not valid(data) then return false end
@@ -259,6 +275,7 @@ local function selection(lib, pc, settings)
         and settings.FreePracticeRaceOptions.bFreeDrive == (mode == "freedrive")
         and (not time_choice or settings.WeatherOptions.StartingTime.TimeSeconds == start_seconds)
         and (not weather or weather_matches(settings.WeatherOptions))
+        and (not snow_percent or snow_matches(settings.WeatherOptions))
         and (not wetness_percent or wetness_matches(settings.WeatherOptions))
 end
 
@@ -314,6 +331,7 @@ local function tick()
         if start_clock then proof = proof .. " " .. start_clock end
         if weather then proof = proof .. " " .. weather end
         if wetness_percent then proof = proof .. " wetness=" .. wetness_token .. "%" end
+        if snow_percent then proof = proof .. " snow=" .. snow_token .. "%" end
         status("park", proof)
         trace("park", map)
         return true
@@ -384,6 +402,10 @@ local function tick()
             end
             options.StartingWetness = wetness_percent / 100
             assert(wetness_matches(settings.WeatherOptions), "Free Practice did not accept the starting road wetness")
+        end
+        if snow_percent then
+            settings.WeatherOptions.StartingAccumulatedSnow = snow_percent / 100
+            assert(snow_matches(settings.WeatherOptions), "Free Practice did not accept the starting snow cover")
         end
         phase = "verify"
         status("setup", "Waiting for the game to confirm the session settings")

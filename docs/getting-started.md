@@ -49,7 +49,11 @@ For a wet road without rain, choose **Clear**, **Noon** and **100% (fully wet)**
 
 Light rain requires at least 20% wetness. Heavy rain and Storm require at least 25%. If you switch to a preset that rules out your selection, the wetness picker returns to **Game setting**. If the game's own weather conflicts with your choice, select an explicit preset such as **Clear**.
 
-This sets the water present at the start. ACR can dry or wet the road as conditions change. Quick Drive leaves the separate grip and snow accumulation settings untouched.
+This sets the water present at the start. ACR can dry or wet the road as conditions change. ACR manages the separate grip setting.
+
+### Starting snow cover
+
+Choose **Starting snow cover** on a snow-enabled stage to set the initial accumulation in 5% steps. For falling snow with buildup already requested at the start, choose **Blizzard** and **100%**. Choose **0%** for a bare start, or **Game setting** to use ACR’s initial value. You can also request existing snow under clear skies. The service park confirmation reports the starting setting. Visible coverage depends on the stage’s materials.
 
 ## Troubleshooting
 
@@ -104,6 +108,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.p
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Preview -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Start -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap
 ```
+
+Pass `-Snow 75` to Preview or Start to request 75% initial snow on a snow-enabled stage. The CLI accepts whole percentages from 0 to 100.
 
 Use `-TimeOfDay morning`, `noon`, `evening` or `night` with Preview or Start. The default leaves the clock to ACR. Preview reports the resolved clock for an explicit choice.
 
