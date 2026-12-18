@@ -8,7 +8,7 @@ end
 
 local adapter = adapter_source or read("mod/CreatorRallySession/Scripts/main.lua")
 local fixture = fixture_source or read("tests/MockGame.lua")
-local cases = {"timed", "freedrive", "title", "busy", "saved", "online", "forged-mode",
+local cases = {"factory", "custom", "bad-livery", "missing-livery", "wrong-livery", "timed", "freedrive", "title", "busy", "saved", "online", "forged-mode",
                "wrong-world", "wrong-car", "cancel", "upload", "late-upload", "expired", "idle", "night", "wrong-time", "unknown-time",
                "morning", "noon", "evening", "explicit_night", "invalid_minute",
                "clear", "lightclouds", "heavyclouds", "lightfog", "heavyfog", "lightrain", "heavyrain", "storm",
@@ -16,7 +16,9 @@ local cases = {"timed", "freedrive", "title", "busy", "saved", "online", "forged
                "wrong-weather", "random-weather", "dynamic-weather", "rejected-weather",
                "clear-wet", "clear-dry", "wet-only", "rain-minimum", "storm-minimum", "wrong-wetness",
                "rejected-wetness", "wetness-too-high", "negative-wetness", "fractional-wetness", "dry-storm",
-               "dry-game-rain", "wetness-unknown-weather"}
+               "dry-game-rain", "wetness-unknown-weather",
+               "blizzard-covered", "snow-only", "bare-snow", "snow-wet", "wrong-snow", "rejected-snow",
+               "snow-out-of-range", "snow-negative", "snow-fraction", "snow-malformed", "snow-factory"}
 for _, scenario in ipairs(cases) do
     local env = setmetatable({scenario = scenario}, {__index = _G})
     assert(load(fixture, "@mock-game", "t", env))()

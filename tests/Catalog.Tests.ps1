@@ -16,6 +16,19 @@ try {
     $argsForCatalog = @{GameRoot=$temp.FullName; Build='26756580'; DataPath=$user; SavePath=$save}
     $stock = Get-QuickDriveCatalog @argsForCatalog
     Assert-QuickDriveTest ($stock.Stages.Count -eq 60 -and $stock.Cars.Count -eq 20) 'Stock catalog size changed.'
+    $specs = Read-QuickDriveCatalogFile (Join-Path $PSScriptRoot '../app/CarSpecs.json')
+    $images = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../preview/cars.txt')
+    $roads = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../preview/stock.txt')
+    foreach ($vehicle in $stock.Cars) {
+        $spec = $specs.($vehicle.Id)
+        Assert-QuickDriveTest ($spec.hp -gt 0 -and $spec.kg -gt 0 -and $spec.drive -in 'Front','Rear','Four' -and
+            $spec.gears -match '^(Manual|Sequential)' -and @($images -like "$($vehicle.Id).car *").Count -eq 1) 'Missing vehicle details.'
+    }
+    foreach ($track in $stock.Stages) {
+        foreach ($kind in 'photo','route') {
+            Assert-QuickDriveTest (@($roads -like "$($track.Id).$kind *").Count -eq 1) 'Missing stage preview.'
+        }
+    }
     Assert-QuickDriveTest (@($stock.Stages | Where-Object { $_.LengthKm -le 0 }).Count -eq 0) 'A stock variant has no positive distance.'
     Assert-QuickDriveTest (($stock.Stages | Where-Object Id -ceq 'AlsaceS2MunsterShort1Reverse').LengthKm -eq 6.8) 'Wrong reverse cut distance.'
     Assert-QuickDriveTest ($stock.Cars.Id -ccontains 'CitroenXsaraWRC') 'Missing stock car.'

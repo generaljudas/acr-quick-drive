@@ -181,8 +181,22 @@ function Get-QuickDriveInstallation {
             Assert-QdPlainPath $legacy
             if (![IO.File]::Exists($legacy)) { throw 'Could not verify the external launcher installation.' }
             $prior = [IO.File]::ReadAllText($legacy) | ConvertFrom-Json -ErrorAction Stop
+            $external = Get-QdManifest $bridge
+            # Earlier external adapters can still launch the options they support.
+            $lua = $script:QuickDriveScripts+'main.lua'
+            $luaPath = Join-Path $g.Win64 $lua
+            Assert-QdPlainPath $luaPath
+            $installedLua = Get-QdFileHash $luaPath
+            switch ($installedLua) {
+                'fb99ce54baa13fa9e91eee68f7fc20f292d182be3c0b945666240efd83122f47' {
+                    $external[$lua]=$installedLua; $s.LegacyAdapter=$true; $s.NeedsSnowAdapter=$true
+                }
+                'da4df03dfc1f9f64f79f43b3e76c03c318587c5d538389d22dc1fd2ca05de20f' {
+                    $external[$lua]=$installedLua; $s.NeedsSnowAdapter=$true
+                }
+            }
             if ($prior.state -cne 'installed' -or $prior.plan.destination -ne $g.Win64 -or $prior.plan.build -cne $g.Build -or
-                $prior.plan.archive_sha256 -cne $script:QuickDriveZipHash -or !(Test-QdFiles $g (Get-QdManifest $bridge))) {
+                $prior.plan.archive_sha256 -cne $script:QuickDriveZipHash -or !(Test-QdFiles $g $external)) {
                 throw 'The external launcher differs from this release.'
             }
             $s.Bridge=$bridge; $s.Conflict=$false

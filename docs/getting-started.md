@@ -1,21 +1,33 @@
 # Set up and use Quick Drive
 
-## Install the Windows beta
+## Install Quick Drive on Windows
 
 Already installed beta.1 or an earlier preview? [Move to the new updater](#update-or-remove-quick-drive).
 
-1. Download [ACR-Quick-Drive-v0.2.0-beta.3-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.3/ACR-Quick-Drive-v0.2.0-beta.3-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
+1. Download [ACR-Quick-Drive-v0.2.0-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0/ACR-Quick-Drive-v0.2.0-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0/ACR-Quick-Drive-v0.2.0-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
 2. In PowerShell, run the command below from the download folder. Compare the full digest with the one on the release page or in the checksum file.
 
    ```powershell
-   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-beta.3-windows.zip -Algorithm SHA256
+   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-windows.zip -Algorithm SHA256
    ```
 
 3. Close ACR, choose **Extract All** in Explorer and open **Quick Drive.exe** inside the extracted folder. Use a writable local folder. Keep all the files together, including `AppUpdater.exe` and `PACKAGE-MANIFEST.json`.
 4. If Steam discovery needs help, click **Locate ACR…** and choose the ACR game folder inside `steamapps\common`. Quick Drive verifies the Steam install record and remembers the folder for next time.
 5. Click **Set up launcher…**. Read the destination and file list, then select **Install add-on**. If you already see **Start Session**, the launcher recognized a compatible installation.
 
-The public beta requires Windows x64 with Windows PowerShell 5.1 and ACR Steam build **26756580**. Setup checks the original UE4SS ZIP and installs nine files under the game’s `acr\Binaries\Win64` directory. Setup works offline once you have the download. Steam must already be set up for offline play if you want to drive offline.
+Quick Drive requires Windows x64 with Windows PowerShell 5.1 and ACR Steam build **26756580**. Setup checks the original UE4SS ZIP and installs nine files under the game’s `acr\Binaries\Win64` directory. Setup works offline once you have the download. Steam must already be set up for offline play if you want to drive offline.
+
+## Previews and liveries
+
+Turn on **Preview** and open **Stage** or **Car**. Move the mouse over a row or use the arrow keys to preview it. Escape restores the previous selection. The stage view shows the photo and route. The car view shows ACR’s specifications, including output, gearing and driven wheels. These are game values for build 26756580.
+
+Click the **gear** in the top right of the car preview. **Game setting** keeps ACR’s preference. **Factory livery** requests the original design. Eligible installed designs appear below those options. Quick Drive keeps your choices per car while the window is open. ACR may remember your choice when it saves your profile.
+
+ACR stores designs in your Windows Documents folder under `My Games\acr\Liveries\<car ID>\<design>\livery.json`. Use the folders created by the game. Avoid names beginning with an underscore. Reopen the gear menu after adding a design. A local **preview.png** or **preview.jpg** beside the JSON can supply a screenshot up to 6 MB and 4096 pixels per side. Without one, the panel shows the factory car and names the requested design. It does not render DDS textures on a model.
+
+On an older Quick Drive installation, close ACR and choose **Update add-on…** to review and apply the matching session script. An older externally managed Stage Lab script supports **Game setting** only until its owner updates it. Quick Drive leaves that script alone.
+
+The livery option is experimental. The adapter checks the selected car’s livery preference before travel and at the service park. Check the painted vehicle in Free Practice. If ACR does not register the design, choose **Game setting** or another design. [Official livery templates and guide](https://support.505games.com/hc/en/assetto-corsa-rally/articles/assetto-corsa-rally-0-6-update-steam-6)
 
 ## Dark mode
 
@@ -49,7 +61,11 @@ For a wet road without rain, choose **Clear**, **Noon** and **100% (fully wet)**
 
 Light rain requires at least 20% wetness. Heavy rain and Storm require at least 25%. If you switch to a preset that rules out your selection, the wetness picker returns to **Game setting**. If the game's own weather conflicts with your choice, select an explicit preset such as **Clear**.
 
-This sets the water present at the start. ACR can dry or wet the road as conditions change. Quick Drive leaves the separate grip and snow accumulation settings untouched.
+This sets the water present at the start. ACR can dry or wet the road as conditions change. ACR manages the separate grip setting.
+
+### Starting snow cover
+
+Choose **Starting snow cover** on a snow-enabled stage to set the initial accumulation in 5% steps. For falling snow with buildup already requested at the start, choose **Blizzard** and **100%**. Choose **0%** for a bare start, or **Game setting** to use ACR’s initial value. You can also request existing snow under clear skies. The service park confirmation reports the starting setting. Visible coverage depends on the stage’s materials.
 
 ## Troubleshooting
 
@@ -71,14 +87,14 @@ For a bug report, include the launcher version, Steam build, stage, car, mode an
 
 ### From beta.1 or an older preview
 
-1. Close ACR and the old launcher. Download and extract the [Windows beta](#install-the-windows-beta) into a new writable folder. Keep your previous folder until the upgrade works.
+1. Close ACR and the old launcher. Download and extract the [Windows ZIP](#install-quick-drive-on-windows) into a new writable folder. Keep your previous folder until the upgrade works.
 2. Open the new **Quick Drive.exe** and point your shortcut to it once.
 3. If you see **Update add-on…**, review the file path and backup location, then choose **Yes**. This replaces the session script for a verified Quick Drive installation and saves the previous script under `%LOCALAPPDATA%\CreatorRallyQuickDrive\adapter-backups`. UE4SS, stages and unrelated mods stay in place.
 4. If you see **Start Session**, the add-on already matches. If you see **Set up launcher…**, follow the first-install instructions. For an externally managed add-on, use its original installer.
 
 ### From beta.2 onward
 
-The desktop launcher checks GitHub in the background. A beta can pick up newer betas and stable releases. When **Update to …** appears next to **Start Session**, click it once. Quick Drive checks the download against GitHub’s SHA-256, updates the packaged app files and restarts at the same path. It restores the stage, car, mode, time, weather, wetness and logo preference when those choices are available. Files you added, custom stages and Stage Manager registration stay in place.
+The desktop launcher checks GitHub in the background. A beta can pick up newer betas and stable releases. When **Update to …** appears next to **Start Session**, click it once. Quick Drive checks the download against GitHub’s SHA-256, updates the packaged app files and restarts at the same path. It restores the stage, car, mode, time, weather, wetness, starting snow cover, livery and logo preference when those choices are available. Files you added, custom stages and Stage Manager registration stay in place.
 
 Let any session launch finish before updating. If a release includes a new session script, close ACR and use **Update add-on…** as described above. A background update check never changes the game directory.
 
@@ -104,6 +120,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.p
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Preview -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Start -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap
 ```
+
+Pass `-Snow 75` to Preview or Start to request 75% initial snow on a snow-enabled stage. The CLI accepts whole percentages from 0 to 100.
 
 Use `-TimeOfDay morning`, `noon`, `evening` or `night` with Preview or Start. The default leaves the clock to ACR. Preview reports the resolved clock for an explicit choice.
 

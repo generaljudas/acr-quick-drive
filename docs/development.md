@@ -1,6 +1,6 @@
 # Develop and package Quick Drive
 
-Use Windows x64 and **Windows PowerShell 5.1**. The desktop host compiles with the 64-bit .NET Framework compiler and hosts the PowerShell window in-process. Git and the compiler are development tools. Players use the extracted Windows ZIP.
+Use Windows x64 and **Windows PowerShell 5.1**. The desktop host compiles with the 64-bit .NET Framework compiler and hosts the PowerShell window in-process. Building the Windows package also requires a stable Rust toolchain with Cargo on PATH for the small offline preview reader. BuildLauncher compiles it with the checked-in lockfile. Git and the compilers are development tools. Players use the extracted Windows ZIP.
 
 ## Build the desktop launcher
 
@@ -21,11 +21,21 @@ On Steam build 26756580, `DT_WeatherTypes` maps the eleven preset rows to `EWeat
 
 With default road wetness, an explicit preset uses `ACRQ4` with the usual request fields through the world, followed by the time ID, start minute and weather ID. The pair `default -` keeps ACR's clock. With no preset or wetness override the launcher continues to send `ACRQ1` or `ACRQ3`. The adapter also accepts legacy `ACRQ2`. For explicit weather, set `WeatherOptions.Preset.WeatherType`, clear `Preset.bRandom` and `bDynamicWeather`, and check all three before travel and again at the service park. The weather ID follows any clock proof.
 
-`ACRQ5` carries the same fields as `ACRQ4` plus a whole wetness percentage from 0 to 100. Weather ID `default` leaves the preset and random and dynamic settings alone. The adapter sets `WeatherOptions.StartingWetness` to the percentage divided by 100. It checks the single-precision value within 0.000001 before travel and at service park, then appends `wetness=100%` or the requested percentage to the confirmation. Check the starting option independently of the evolving surface. Leave accumulated snow, grip, seed and time speed alone.
+`ACRQ5` carries the same fields as `ACRQ4` plus a whole wetness percentage from 0 to 100. Weather ID `default` leaves the preset and random and dynamic settings alone. The adapter sets `WeatherOptions.StartingWetness` to the percentage divided by 100. It checks the single-precision value within 0.000001 before travel and at service park, then appends `wetness=100%` or the requested percentage to the confirmation. Check the starting option independently of the evolving surface. Leave grip, seed and time speed alone.
+
+An explicit starting snow percentage uses `ACRQ8`. Its fields follow `ACRQ5` with an additional whole snow percentage. The wetness token may be `-` to keep the game setting. The adapter sets the native float `WeatherOptions.StartingAccumulatedSnow` to the percentage divided by 100 and checks it before travel and at the service park. The confirmation ends with `snow=75%` for a 75% request. The launcher offers this control on the same worlds that allow snow weather. On build 26756580, the stock `DT_FixedChallenges` row `Bollene_Full_F_Snow` stores 0.30 starting accumulated snow alongside 0.20 starting wetness.
 
 The supported build's `DA_OptionHandlersConfigurationDataAsset` stores `OptionHandlerStartingTrackWetness.PerWeatherTypeMin` as fractions of 0.20 for Light rain and 0.25 for Heavy rain and Storm. The stock fixed challenges include full wetness at 1.0. Recheck these values and the native field type with each build.
 
 For a live check, use the matching adapter, a local Free Practice stage and a car with a visible windscreen. Compare the requested clock and weather with the service park, then inspect the sky, windscreen, road and spray separately. The settings check alone cannot establish how the stage renders or drives.
+
+## Vehicle previews and livery verification
+
+Regenerate app/CarSpecs.json and preview/cars.txt with build/IndexCars.py using the same --stage-lab argument as [the stage audit](stage-previews.md). The source is DT_Cars, its steering, class and texture references. Power per tonne uses the listed mass. Rebuild the locked Rust helper when an image index changes. Review the dependency notices when Cargo.lock changes.
+
+The default livery keeps the existing ACRQ1–5 requests. ACRQ7 carries the ACRQ5 fields with a dash for unchanged wetness and one final token, either factory or user- followed by the hex-encoded UTF-8 folder name. The launcher rechecks the car directory before launch. The add-on resolves the active game instance’s LiveryCustomizationSubsystem and requires one matching registered entry for the selected car. It sets the actual FName in PlayerProfile.PlayerData.CarsLivery. The adapter checks that preference before travel and at service park. Confirmation includes the request token. No save is edited directly.
+
+Run tests/Test-Session.ps1 and tests/Session.lua for request and mock-game coverage. The development form checks also exercise the gear menu with a synthetic design. Verify the registered name, visible paint and persistence with real custom liveries in offline Free Practice before claiming in-game acceptance.
 
 ## Fixtures
 
@@ -58,7 +68,7 @@ Use a clean checkout of the intended tag and the verified runtime from the previ
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\Package.ps1 -RuntimeZip $runtime
-python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-beta.3-windows.zip
+python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-windows.zip
 ```
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.
