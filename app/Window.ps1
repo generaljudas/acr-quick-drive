@@ -238,7 +238,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
         $snow = if ($snowBox.SelectedIndex -ge 0) { $ui.Snow[$snowBox.SelectedIndex].id }
         $ui.Snow = @(Get-QDSnowOptions $world $build)
         Set-QDRows $snowBox $ui.Snow $snow $false
-        $snowBox.Enabled = $ui.Install.Ready -and !$ui.Install.LegacyAdapter -and $ui.Snow.Count -gt 1
+        $snowBox.Enabled = $ui.Install.Ready -and !$ui.Install.NeedsSnowAdapter -and $ui.Snow.Count -gt 1
         $ui.Times = @(Get-QDTimeOptions $world $build)
         $timeBox.Items.Clear()
         foreach ($time in $ui.Times) { [void]$timeBox.Items.Add($time.name) }
@@ -379,7 +379,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
         & $refreshConditions
         & $showPreview
         foreach ($box in $pickers) { $box.Enabled = $ui.Install.Ready }
-        $snowBox.Enabled = $ui.Install.Ready -and !$ui.Install.LegacyAdapter -and $ui.Snow.Count -gt 1
+        $snowBox.Enabled = $ui.Install.Ready -and !$ui.Install.NeedsSnowAdapter -and $ui.Snow.Count -gt 1
     }
     $start.Add_Click({
         try {
@@ -473,7 +473,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
                 $cancel.Visible = $false
                 $updateButton.Visible = $null -ne $update.Release
                 foreach ($box in $pickers + @($start,$remove,$manage)) { $box.Enabled = $true }
-                $snowBox.Enabled = !$ui.Install.LegacyAdapter -and $ui.Snow.Count -gt 1
+                $snowBox.Enabled = !$ui.Install.NeedsSnowAdapter -and $ui.Snow.Count -gt 1
             }
         } catch { $status.Text = $_.Exception.Message }
     })

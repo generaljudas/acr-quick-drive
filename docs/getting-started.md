@@ -1,21 +1,21 @@
 # Set up and use Quick Drive
 
-## Install the Windows beta
+## Install Quick Drive on Windows
 
 Already installed beta.1 or an earlier preview? [Move to the new updater](#update-or-remove-quick-drive).
 
-1. Download [ACR-Quick-Drive-v0.2.0-beta.4-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.4/ACR-Quick-Drive-v0.2.0-beta.4-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0-beta.4/ACR-Quick-Drive-v0.2.0-beta.4-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
+1. Download [ACR-Quick-Drive-v0.2.0-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0/ACR-Quick-Drive-v0.2.0-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0/ACR-Quick-Drive-v0.2.0-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
 2. In PowerShell, run the command below from the download folder. Compare the full digest with the one on the release page or in the checksum file.
 
    ```powershell
-   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-beta.4-windows.zip -Algorithm SHA256
+   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.0-windows.zip -Algorithm SHA256
    ```
 
 3. Close ACR, choose **Extract All** in Explorer and open **Quick Drive.exe** inside the extracted folder. Use a writable local folder. Keep all the files together, including `AppUpdater.exe` and `PACKAGE-MANIFEST.json`.
 4. If Steam discovery needs help, click **Locate ACR…** and choose the ACR game folder inside `steamapps\common`. Quick Drive verifies the Steam install record and remembers the folder for next time.
 5. Click **Set up launcher…**. Read the destination and file list, then select **Install add-on**. If you already see **Start Session**, the launcher recognized a compatible installation.
 
-The public beta requires Windows x64 with Windows PowerShell 5.1 and ACR Steam build **26756580**. Setup checks the original UE4SS ZIP and installs nine files under the game’s `acr\Binaries\Win64` directory. Setup works offline once you have the download. Steam must already be set up for offline play if you want to drive offline.
+Quick Drive requires Windows x64 with Windows PowerShell 5.1 and ACR Steam build **26756580**. Setup checks the original UE4SS ZIP and installs nine files under the game’s `acr\Binaries\Win64` directory. Setup works offline once you have the download. Steam must already be set up for offline play if you want to drive offline.
 
 ## Previews and liveries
 
@@ -87,14 +87,14 @@ For a bug report, include the launcher version, Steam build, stage, car, mode an
 
 ### From beta.1 or an older preview
 
-1. Close ACR and the old launcher. Download and extract the [Windows beta](#install-the-windows-beta) into a new writable folder. Keep your previous folder until the upgrade works.
+1. Close ACR and the old launcher. Download and extract the [Windows ZIP](#install-quick-drive-on-windows) into a new writable folder. Keep your previous folder until the upgrade works.
 2. Open the new **Quick Drive.exe** and point your shortcut to it once.
 3. If you see **Update add-on…**, review the file path and backup location, then choose **Yes**. This replaces the session script for a verified Quick Drive installation and saves the previous script under `%LOCALAPPDATA%\CreatorRallyQuickDrive\adapter-backups`. UE4SS, stages and unrelated mods stay in place.
 4. If you see **Start Session**, the add-on already matches. If you see **Set up launcher…**, follow the first-install instructions. For an externally managed add-on, use its original installer.
 
 ### From beta.2 onward
 
-The desktop launcher checks GitHub in the background. A beta can pick up newer betas and stable releases. When **Update to …** appears next to **Start Session**, click it once. Quick Drive checks the download against GitHub’s SHA-256, updates the packaged app files and restarts at the same path. It restores the stage, car, mode, time, weather, wetness and logo preference when those choices are available. Files you added, custom stages and Stage Manager registration stay in place.
+The desktop launcher checks GitHub in the background. A beta can pick up newer betas and stable releases. When **Update to …** appears next to **Start Session**, click it once. Quick Drive checks the download against GitHub’s SHA-256, updates the packaged app files and restarts at the same path. It restores the stage, car, mode, time, weather, wetness, starting snow cover, livery and logo preference when those choices are available. Files you added, custom stages and Stage Manager registration stay in place.
 
 Let any session launch finish before updating. If a release includes a new session script, close ACR and use **Update add-on…** as described above. A background update check never changes the game directory.
 

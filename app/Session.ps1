@@ -254,7 +254,7 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
     $bridge = $install.Bridge
     $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $bridge
     $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode $TimeOfDay $Weather $Wetness $Snow
-    if ($Snow -cne 'default' -and $install.LegacyAdapter) { throw 'Update the external session add-on to set starting snow cover.' }
+    if ($Snow -cne 'default' -and $install.NeedsSnowAdapter) { throw 'Update the external session add-on to set starting snow cover.' }
     if ($Livery -and $install.LegacyAdapter) { throw 'The external session add-on needs a livery update. Choose Game setting in the gear menu to use the current add-on.' }
     $liveryToken = Get-QDLiveryToken $s.car $Livery
     [void][IO.Directory]::CreateDirectory($bridge)
