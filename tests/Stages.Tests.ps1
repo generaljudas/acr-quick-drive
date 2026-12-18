@@ -63,6 +63,83 @@ try {
     . (Join-Path $PSScriptRoot '../app/Stages.ps1')
     Assert-StageThrows {Invoke-QDStageService -Action plan -Stage 'stock' -Provider $valid} 'Stock identity accepted.'
     Assert-StageThrows {Invoke-QDStageService -Action apply -PlanId ('a'*24) -Approval ('b'*24) -Provider $valid} 'Mismatched approval accepted.'
+    # Exercise the modal window with a slow catalog, a failed refresh and a close during retry.
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    [Windows.Forms.Application]::EnableVisualStyles()
+    Copy-Item (Join-Path $PSScriptRoot '../app/StagesWindow.ps1') $fixture
+    [IO.File]::WriteAllText((Join-Path $fixture 'Catalog.ps1'), '')
+    [IO.File]::WriteAllText((Join-Path $fixture 'Stages.ps1'), @'
+function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
+    if (Test-Path (Join-Path $GameRoot 'fail')) { throw 'Fixture scan failed' }
+    while (!(Test-Path (Join-Path $GameRoot 'release'))) { Start-Sleep -Milliseconds 40 }
+    [pscustomobject]@{Stages=@([pscustomobject]@{Name='Fixture stage';Bytes=100;CanUninstall=$true})
+        Pending=@();ServiceMissing=$false;ServiceError=''}
+}
+'@)
+    . (Join-Path $fixture 'StagesWindow.ps1')
+    $owner=New-Object Windows.Forms.Form
+    $probe=New-Object Windows.Forms.Timer
+    $probe.Interval=50
+    $check=@{Phase='loading'; Ticks=0; Error=''; Window=$null}
+    function Set-QDTheme($Window,$Dark) {
+        $Window.StartPosition='Manual'; $Window.Location=New-Object Drawing.Point(-2000,-2000)
+        $Window.ShowInTaskbar=$false
+        $check.Window=$Window
+    }
+    $deadline=[DateTime]::UtcNow.AddSeconds(15)
+    $probe.Add_Tick({
+        $window=$check.Window
+        if (!$window -or !$window.Visible) {return}
+        try {
+            if ([DateTime]::UtcNow -gt $deadline) {throw "Timeout during $($check.Phase)."}
+            $bar=$window.Controls | Where-Object {$_ -is [Windows.Forms.ProgressBar]}
+            $rows=$window.Controls | Where-Object {$_ -is [Windows.Forms.ListView]}
+            $status=$window.Controls | Where-Object AccessibleName -eq 'Stage management status'
+            $reload=$window.Controls | Where-Object Text -eq 'Refresh'
+            $dismiss=$window.CancelButton
+            switch ($check.Phase) {
+                'loading' {
+                    if (!$bar.Visible -or $status.Text -ne 'Loading installed stages...') {return}
+                    Assert-StageTest ($bar.Style -eq 'Marquee' -and !$reload.Enabled -and $dismiss.Enabled) 'Missing scan feedback or control lock.'
+                    if (++$check.Ticks -ge 4) {
+                        [IO.File]::WriteAllText((Join-Path $fixture 'release'),'')
+                        $check.Phase='loaded'
+                    }
+                }
+                'loaded' {
+                    if (!$reload.Enabled) {return}
+                    Assert-StageTest (!$bar.Visible -and $rows.Items[0].Text -ceq 'Fixture stage') 'Scan result was not displayed.'
+                    [IO.File]::WriteAllText((Join-Path $fixture 'fail'),'')
+                    $check.Phase='failed'
+                    $reload.PerformClick()
+                }
+                'failed' {
+                    if (!$reload.Enabled) {return}
+                    Assert-StageTest (!$bar.Visible -and $status.Text -like '*Fixture scan failed*') 'Scan failure hidden.'
+                    [IO.File]::Delete((Join-Path $fixture 'fail'))
+                    [IO.File]::Delete((Join-Path $fixture 'release'))
+                    $check.Phase='closing'
+                    $reload.PerformClick()
+                }
+                'closing' {
+                    Assert-StageTest ($bar.Visible -and !$rows.Enabled -and $dismiss.Enabled) 'Retry did not show a cancellable scan.'
+                    $check.Phase='closed'
+                    $dismiss.PerformClick()
+                }
+            }
+        } catch {
+            $check.Error=$_.Exception.Message
+            $probe.Stop()
+            $window.Close()
+        }
+    })
+    try {
+        $probe.Start()
+        Show-QDStagesWindow $owner ([pscustomobject]@{GameDirectory=$fixture;Build='26756580';Bridge=''})
+        Assert-StageTest (!$check.Error -and $check.Phase -eq 'closed') "Installed stages window failed: $($check.Error)"
+    } finally {$probe.Dispose(); $owner.Dispose()}
+    Write-Output 'Installed stages showed progress, serviced UI events, loaded rows, retried a failed scan and closed during loading.'
     Write-Output 'Stage manager checks passed: package integrity, scope, catalog merging, protected tracks, failed service and exact approval.'
 } finally {
     $resolved=[IO.Path]::GetFullPath($fixture)
