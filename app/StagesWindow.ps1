@@ -68,9 +68,22 @@ function Show-QDStagesWindow {
     $detail=New-Object Windows.Forms.Label
     $detail.AccessibleName='Stage management status'
     $detail.SetBounds(20,314,680,64); $dialog.Controls.Add($detail)
-    $progress=New-Object Windows.Forms.ProgressBar
+    $darkLoading=$Owner.Tag -and ![Windows.Forms.SystemInformation]::HighContrast
+    if ($darkLoading) {
+        # The themed Windows marquee always uses the system's light track.
+        $progress=New-Object Windows.Forms.Panel
+        $progress.AccessibleRole='ProgressBar'
+        $progress.BackColor=[Drawing.ColorTranslator]::FromHtml('#364657')
+        $segment=New-Object Windows.Forms.Panel
+        $segment.BackColor=[Drawing.ColorTranslator]::FromHtml('#8DCCFF')
+        $segment.SetBounds(0,0,60,12)
+        $progress.Controls.Add($segment)
+    } else {
+        $progress=New-Object Windows.Forms.ProgressBar
+        $progress.Style='Marquee'; $progress.MarqueeAnimationSpeed=30
+    }
     $progress.AccessibleName='Loading installed stages'
-    $progress.SetBounds(20,352,300,12); $progress.Style='Marquee'; $progress.MarqueeAnimationSpeed=30
+    $progress.SetBounds(20,352,300,12)
     $dialog.Controls.Add($progress); $progress.BringToFront()
     $addWorkspace=New-Object Windows.Forms.LinkLabel
     $addWorkspace.Text='Add Contour workspace...'; $addWorkspace.SetBounds(20,382,300,24)
@@ -87,7 +100,7 @@ function Show-QDStagesWindow {
     $close.Text='Close'; $close.SetBounds(600,416,100,34); $close.DialogResult='Cancel'
     $dialog.Controls.Add($close); $dialog.CancelButton=$close
     $timer=New-Object Windows.Forms.Timer
-    $timer.Interval=100
+    $timer.Interval=if ($darkLoading) {32} else {100}
     $state=@{Busy=$false;Pending=@();ServiceMissing=$false;Scan=$null;Stop=$null;Notice=''}
     $selection={
         $uninstall.Enabled=$false
@@ -102,10 +115,17 @@ function Show-QDStagesWindow {
     $busy={param([bool]$Value)
         $Value=$Value -or $null -ne $state.Scan
         $state.Busy=$Value
-        $list.Enabled=!$Value; $refreshButton.Enabled=!$Value
+        # A disabled native list paints its body with the light system color.
+        # An empty list has no stage actions and can keep its themed surface.
+        $list.Enabled=!$Value -or ($darkLoading -and $progress.Visible -and !$list.Items.Count)
+        $list.TabStop=!$Value
+        $refreshButton.Enabled=!$Value
         $close.Enabled=!$Value -or $null -ne $state.Scan
         $recover.Enabled=!$Value -and !$state.ServiceMissing
-        $addWorkspace.Enabled=$recover.Enabled
+        if ($darkLoading) {
+            $addWorkspace.Links[0].Enabled=$recover.Enabled
+            $addWorkspace.TabStop=$recover.Enabled
+        } else { $addWorkspace.Enabled=$recover.Enabled }
         $dialog.UseWaitCursor=$Value -and !$state.Scan
         $uninstall.Enabled=(!$Value -and $list.SelectedItems.Count -and
             $list.SelectedItems[0].Tag.CanUninstall -and !$state.Pending.Count)
@@ -114,6 +134,7 @@ function Show-QDStagesWindow {
         if ($state.Scan) { return }
         $state.Notice=$Notice
         $detail.Text='Loading installed stages...'
+        if ($darkLoading) { $segment.Left=0 }
         $progress.Visible=$true
         $list.Items.Clear()
         & $busy $true
@@ -128,6 +149,10 @@ function Show-QDStagesWindow {
         }
     }
     $timer.Add_Tick({
+        if ($darkLoading) {
+            $segment.Left+=4
+            if ($segment.Left -ge $progress.ClientSize.Width) { $segment.Left=-$segment.Width }
+        }
         if (!$state.Scan.Read.IsCompleted -or ($state.Stop -and !$state.Stop.IsCompleted)) { return }
         $timer.Stop()
         try {
@@ -210,7 +235,10 @@ function Show-QDStagesWindow {
             $state.Stop=$state.Scan.Worker.BeginStop($null,$null)
         }
     })
-    $dialog.Add_Shown({ & $refresh })
+    $dialog.Add_Shown({
+        if ($darkLoading) { $list.Columns[2].Width=-2 }
+        & $refresh
+    })
     Set-QDTheme $dialog $Owner.Tag
     try { [void]$dialog.ShowDialog($Owner) } finally {
         $timer.Dispose()
