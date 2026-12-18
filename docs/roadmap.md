@@ -19,4 +19,4 @@ The Windows beta supports Steam build **26756580**. Guided setup verifies the bu
 - Show installed track versions and dependency health, and add saved session presets.
 - Assess each new Steam build before adding it to the supported list.
 
-Multiplayer events and leaderboard integration need separate design and validation. The current launcher starts local Free Practice sessions.
+The [Christmas rally rehearsal](../rally/README.md) explores fixed conditions, stage checks and cumulative standings. It uses simulated results. The current launcher starts local Free Practice sessions.

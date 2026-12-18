@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Rally • Quick Drive rehearsal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f3eb;color:#162e27;font:16px/1.5 "Segoe UI",sans-serif}
+header{background:#102f27;color:white;padding:20px 0 34px}
+.wrap{width:min(1100px,92%);margin:auto}
+nav,.row,.fields{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+nav,.row{justify-content:space-between}
+nav{border-bottom:1px solid #426254;padding-bottom:16px;font-weight:700}
+nav span:first-child{font-style:italic;font-size:20px;letter-spacing:-.5px}
+nav b{color:#fada7e}
+small,.tag,th,label{font-size:12px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase}
+.tag{color:#ffdc80}
+h1{font:bold clamp(40px,6vw,76px)/1.05 "Segoe UI",sans-serif;letter-spacing:-.055em;margin:20px 0 10px}
+h2{letter-spacing:-.04em;font-size:25px;margin:0}
+p{margin:6px 0}
+header p{color:#ceddd6}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:25px}
+article{background:#1c4438;padding:16px 20px;border-radius:10px;border:1px solid #396453;position:relative}
+article img{position:absolute;right:12px;top:4px;width:105px;height:56px}
+article strong{display:block;margin:16px 0 2px;font-size:20px;letter-spacing:-.5px}
+article p{font-size:14px}
+article.current{border-color:#ffdb78}
+section{margin:24px auto}
+.entry{background:white;border-radius:12px;padding:22px 24px;border:1px solid #d9dfd6}
+.fields{margin:14px 0;align-items:end}
+.fields label{flex:1}
+.fields label:first-child{flex:2;min-width:250px}
+select,button{border-radius:6px;border:1px solid #bbc9c1;font:600 14px "Segoe UI",sans-serif;color:inherit;padding:9px 10px;background:white;cursor:pointer}
+label select{display:block;width:100%;margin-top:4px;min-height:44px;font-size:16px}
+button:enabled:hover,select:enabled:hover{border-color:#136645}
+button.primary{background:#ffda70;color:#152e26;border-color:#f2c858;font-size:16px;min-height:44px;padding:8px 28px}
+button.primary:hover{background:#ffe295}
+button:disabled{cursor:default}
+select:disabled{opacity:1;background:#f3f6f3}
+.note,footer{color:#51655c;font-size:14px}
+#status{font-weight:600;color:#15593c}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+td,th{text-align:left;padding:11px 12px;border-bottom:1px solid #d7ddd7}
+td:nth-last-child(-n+3),th:nth-last-child(-n+3){text-align:right}
+th{background:#e3e9e2;font-size:11px}
+td:first-child,td:nth-child(2),td:nth-last-child(2){font-weight:700}
+.mine{background:#fff2be}
+footer{padding:12px 0 30px;font-size:12px}
+a{color:inherit}
+pre{white-space:pre-wrap}
+.summary{display:none}
+#spec{font-size:14px;color:#51655c}
+@media(max-width:780px){
+  th:nth-child(n+3):nth-child(-n+6),td:nth-child(n+3):nth-child(-n+6){display:none}
+  .summary{display:block;font-size:12px;font-weight:400;white-space:normal;color:#51655c}
+  table{font-size:14px}
+}
+@media(max-width:780px){.cards{grid-template-columns:1fr;gap:8px}article{padding:10px 14px}article strong{margin-top:4px}article img{width:75px}article p{margin:0}.fields label:first-child{min-width:100%}.primary{width:100%}.entry{padding:16px}.row{gap:8px}td,th{padding:10px 7px}nav{gap:6px}}
+</style>
+<header><div class="wrap">
+<nav><span><b>///</b> Quick Drive</span><span class="tag">Offline rehearsal · Sample times</span></nav>
+<h1>Christmas Rally</h1>
+<p>21–27 December 2026 &nbsp; / &nbsp; Pacific time &nbsp; · &nbsp; <span id="distance" style="white-space:nowrap"></span></p>
+<div id="course" class="cards"></div>
+</div></header>
+<main class="wrap">
+<section class="entry">
+<div class="row"><h2 id="title">Your entry</h2><button id="reset">Reset rehearsal</button></div>
+<div class="fields">
+<label>Car <span id="spec"></span><select id="car"></select></label>
+<label>Division<select id="division"></select></label>
+<button class="primary" id="action">Join rally</button>
+</div>
+<p id="status" aria-live="polite"></p>
+<p class="note">One attempt per stage. Keep the same car all week. This demo simulates installation, entry and driving. Nothing is installed or submitted.</p>
+</section>
+<section>
+<div class="row"><h2>Leaderboard</h2>
+<div class="row">
+<select id="ss" aria-label="Results"><option value="">Overall</option></select>
+<select id="group" aria-label="Driver division"><option value="">All divisions</option></select>
+<select id="cars" aria-label="Car class"><option value="">All classes</option></select>
+</div></div>
+<div class="scroll"><table><thead><tr><th>Pos</th><th>Driver</th><th>Car</th><th>Division</th><th>Status</th><th>Penalty</th><th>Total</th><th>Gap</th></tr></thead><tbody id="times"></tbody></table></div>
+<p class="note">Stage times include penalties. An overall rank requires all three finishes.</p>
+</section>
+<footer>Road guides © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
+<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.1">Contour road data</a>.
+Terrain from USGS 3DEP and Welsh Government LiDAR via DataMapWales. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.
+<details><summary>Quick Drive, Contour and ACR Daily credits</summary><pre><!-- licenses --></pre></details></footer>
+</main>
+<script type="module">
+/* rules */
+/* data */
+const $ = id => document.getElementById(id);
+const carOf = id => rally.cars.find(c => c.id === id);
+const weather = { clear:'Clear', lightrain:'Light rain', heavyclouds:'Heavy clouds' };
+const base = Date.parse(rally.opens);
+let me, now;
+for (const c of rally.cars) {
+  $('car').add(new Option(c.name, c.id));
+}
+$('distance').textContent = rally.stages.length + ' Contour stages · ' +
+  rally.stages.reduce((sum,s) => sum+s.km, 0).toFixed(2) + ' km';
+function showSpec() {
+  const c = carOf($('car').value);
+  $('spec').textContent = ' · ' + c.class + ' · ' + (1000*c.hp/c.kg).toFixed(1) + ' hp/t';
+}
+$('car').onchange = showSpec;
+for (const d of rally.divisions) for (const id of ['division','group']) $(id).add(new Option(d,d));
+for (const c of new Set(rally.cars.map(c => c.class))) $('cars').add(new Option(c,c));
+rally.stages.forEach((s, i) => {
+  $('ss').add(new Option('SS' + (i+1) + ' · ' + s.name, i+1));
+  const card = document.createElement('article');
+  const map = new Image();
+  map.src = routes[i];
+  map.alt = '';
+  const label = document.createElement('small');
+  label.className = 'tag';
+  const title = document.createElement('strong');
+  title.textContent = s.name;
+  const text = document.createElement('p');
+  text.textContent = s.clock + ' · ' + weather[s.weather] + ' · ' + s.wetness + '% wetness';
+  card.append(map, label, title, text);
+  $('course').append(card);
+});
+function duration(ms) {
+  return Math.floor(ms/60000) + ':' + ((ms%60000)/1000).toFixed(3).padStart(6,'0');
+}
+const samples = ['Mara L.','Niko S.','Bea C.','Alex R.','Jo F.','Dani M.'].map((name, i) => {
+  const car = rally.cars[i % rally.cars.length];
+  return { name, car: car.id, class: car.class, division: rally.divisions[i%2],
+    results: [283405,612920,286010].map((t,k) =>
+      ({timeMs:t + (i * 3217 + k * 9731)%13000, penaltyMs:k === 1 && i === 1 ? 5000 : 0})) };
+});
+function board() {
+  const ss = Number($('ss').value) || undefined;
+  const rows = standings(rally, me ? [...samples, me] : samples, now,
+    { ss, division:$('group').value, carClass:$('cars').value });
+  $('times').replaceChildren();
+  for (const r of rows) {
+    const tr = $('times').insertRow();
+    if (r.name === 'You') tr.className = 'mine';
+    const gap = r.gapMs ? '+' + (r.gapMs/1000).toFixed(3) : '—';
+    const status = r.rank ? 'Finished' : (ss ? 'Pending' : r.done + '/' + rally.stages.length);
+    for (const value of [r.rank || '—', r.name, carOf(r.car).name, r.division, status,
+      r.penaltyMs ? '+' + r.penaltyMs/1000 + ' s' : '—', r.totalMs ? duration(r.totalMs) : '—', gap])
+      tr.insertCell().textContent = value;
+    const detail = document.createElement('span');
+    detail.className = 'summary';
+    detail.textContent = [carOf(r.car).name, r.division, status,
+      r.penaltyMs ? '+' + r.penaltyMs/1000 + ' s' : ''].filter(Boolean).join(' · ');
+    tr.cells[1].append(detail);
+  }
+}
+function render() {
+  showSpec();
+  const k = me?.results.length || 0;
+  const done = k === rally.stages.length;
+  $('car').disabled = $('division').disabled = !!me;
+  $('action').textContent = !me ? 'Join rally' : done ? 'Rally finished' : 'Simulate SS' + (k+1) + ' →';
+  $('action').disabled = done;
+  $('title').textContent = !me ? 'Your entry' : done ? 'Finish control' : rally.stages[k].name;
+  $('status').textContent = !me ? 'Choose your car and division. Each stage has fixed conditions.' :
+    done ? 'Your total is ' + duration(me.results.reduce((sum,r) => sum+r.timeMs+r.penaltyMs,0)) + ' including 5 s in penalties.' :
+    k ? 'SS' + k + ' recorded. Your next stage is ready.' : 'Entered · All three stages checked in the simulation.';
+  Array.from($('course').children).forEach((card,i) => {
+    card.classList.toggle('current', !!me && k === i);
+    card.querySelector('small').textContent = 'SS' + (i+1) + '  /  ' +
+      (i < k ? '✓ ' + duration(me.results[i].timeMs + me.results[i].penaltyMs) : rally.stages[i].km.toFixed(2) + ' km');
+  });
+  board();
+}
+$('action').onclick = () => {
+  if (!me) {
+    me = transition(rally, null, {type:'join', name:'You', checked:true, car:$('car').value, division:$('division').value}, now);
+  } else {
+    const k = me.results.length, proof = expected(rally, me), token = 'example-' + k;
+    me = transition(rally, me, {type:'start', proof, token}, now);
+    const timeMs = [285023,615844,287036][k];
+    now += timeMs + 15000;
+    me = transition(rally, me, {type:'finish', proof, token, timeMs, penaltyMs:k === 1 ? 5000 : 0}, now);
+  }
+  for (const id of ['ss','group','cars']) $(id).value = '';
+  render();
+};
+for (const id of ['ss','group','cars']) $(id).onchange = board;
+function reset() {
+  me = null;
+  now = base;
+  for (const select of document.querySelectorAll('select')) select.selectedIndex = 0;
+  render();
+}
+$('reset').onclick = reset;
+reset();
+</script>
+</html>
