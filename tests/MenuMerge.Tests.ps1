@@ -43,6 +43,15 @@ public static class MenuTest {
     Assert-MenuBlock { [MenuTest]::Validate($menu) } '*Unexpected files*'
 
     function Get-QdGameFromFolder { [pscustomobject]@{Build='26756580'} }
+    function Test-QDSharedMenuTools { return $false }
+    function Invoke-QDStandaloneMenu($GameRoot,$Check) {
+        Assert-MenuTest ($GameRoot -eq $game) 'Unexpected standalone input.'
+        if ($Check) { return [pscustomobject]@{State='Needed'} }
+        return [pscustomobject]@{State='Merged'}
+    }
+    Assert-MenuTest ((Invoke-QDMenuMerge $game '26756580' -Check).State -eq 'Needed') 'Standalone check failed.'
+    Assert-MenuTest ((Invoke-QDMenuMerge $game '26756580').State -eq 'Merged') 'Standalone merge failed.'
+    function Test-QDSharedMenuTools { return $true }
     function Invoke-QDMenuWorker($GameRoot,$Build,$Action) {
         $test.Calls++
         if ($Action -eq 'Check') { return [pscustomobject]@{State='Current'} }

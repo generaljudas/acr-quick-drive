@@ -16,15 +16,15 @@ On build `26756580`, Quick Drive reads indexed, unsigned, unencrypted single-par
 
 ## Merge the stage menu in Quick Drive
 
-1. Finish installing or changing stages. Close ACR, ACR Launcher and Contour.
+1. Finish installing or changing stages. Close ACR, ACR Launcher and Contour if running.
 2. Choose **Installed stages… → Merge menu**. Wait for the result, then close the stages window to refresh the picker.
-3. Choose the Sando Chile entry ending in `SandoChlBio` for forward or `SandoChlBioRev` for reverse.
+3. Pick **Sando Chile - Bio Bio Forward** or **Reverse**. The shared ACR Launcher menu uses the suffixes `SandoChlBio` and `SandoChlBioRev` respectively.
 
-This optional action runs VictorLab75’s installed ACR Launcher 0.1.0 menu libraries directly. It requires the default per-user installation, its matching build map, retoc and local Oodle runtime, plus x64 .NET 10. Quick Drive verifies the supported files before use. It does not start ACR Launcher or ACR, download tools, or enable disabled mods. Ordinary browsing and session previews remain read-only.
+The Windows ZIP includes the offline menu builder. No ACR Launcher, Contour, Python installation or .NET 10 installation is required. Quick Drive reads your own Steam tables and enabled mods. It combines compatible Contour and Worldlaps menus and adds Free Practice entries for both directions of the supported Sando Chile Bio Bio release. It uses stock artwork for Chile. Unrecognized map-only mods still need menu entries from their author.
 
-Both apps use the same **AcrLauncher Merged Tables** package and the same status and report under `%LOCALAPPDATA%\AcrLauncher`. Either app can refresh the menu. A current menu is reused. Run **Merge menu** after changing enabled mods. Resolve any interrupted Contour changes first. If another operation holds the shared lock, let it finish and retry.
+Run **Merge menu** after changing enabled mods. Both builders use a single **AcrLauncher Merged Tables** folder under `~mods`. The standalone builder records its output hashes in `%LOCALAPPDATA%\CreatorRallyQuickDrive`. It replaces or removes only its own verified output. An existing shared menu with matching routes can stay in place. If a previous installation left a stale menu, close the game and move just that generated folder outside `~mods` before retrying. Keep original stage and menu packages installed.
 
-Keep the game and active mods on the same drive when possible. For a local `~mods` junction to another drive, a changed menu needs temporary room on the mod drive for the stock packages plus 1 GB of headroom. Quick Drive removes that staging copy on completion or failure. A current menu needs no staging.
+When the tested per-user ACR Launcher 0.1.0 tools, map and x64 .NET 10 are available, Quick Drive automatically uses their shared builder, status and report. Neither app needs to start the other. Only this integration needs space for temporary stock copies plus 1 GB if your `~mods` junction points to another drive. The standalone builder reads stock data in place. Browsing and session previews stay read-only.
 
 The command line supports `-Action MenuStatus` for a read-only check and `-Action MergeMenu` to update the shared menu.
 

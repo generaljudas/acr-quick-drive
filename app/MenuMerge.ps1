@@ -1,13 +1,62 @@
-# Keep the shared builder out of the Windows PowerShell UI process.
+function Test-QDSharedMenuTools {
+    # The shared worker verifies every pin before it loads any launcher code.
+    $tools = Join-Path $env:LOCALAPPDATA 'Programs\ACR Launcher'
+    $net = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'dotnet'
+    if (![IO.File]::Exists("$net\dotnet.exe") -or
+        ![IO.File]::Exists("$env:LOCALAPPDATA\AcrLauncher\acr_26756580.usmap") -or
+        !(Get-ChildItem -LiteralPath "$net\shared\Microsoft.NETCore.App" -Directory -Filter '10.*' -ErrorAction SilentlyContinue)) {
+        return $false
+    }
+    foreach ($file in 'AcrLauncher.Core.dll','AcrLauncher.Content.dll','Newtonsoft.Json.dll',
+            'UAssetAPI.dll','tools\retoc\retoc.exe','tools\retoc\oo2core_9_win64.dll') {
+        if (![IO.File]::Exists((Join-Path $tools $file))) { return $false }
+    }
+    return (Get-FileHash -LiteralPath "$tools\AcrLauncher.Core.dll").Hash -eq 'D359E85B5F729F164135D6A5BE3AD1728FF1D927D929F2B408D73BD6D64536F0'
+}
+
+function Invoke-QDStandaloneMenu([string]$GameRoot, [bool]$Check) {
+    $python = Join-Path $PSScriptRoot 'menu-runtime\python.exe'
+    $worker = Join-Path $PSScriptRoot 'StandaloneMenu.py'
+    $state = Join-Path $env:LOCALAPPDATA 'CreatorRallyQuickDrive'
+    if (![IO.File]::Exists($python) -or ![IO.File]::Exists($worker)) {
+        throw 'Restore the complete Quick Drive package to build the menu.'
+    }
+    $created = $false
+    $lock = [Threading.Mutex]::new($true,'Local\QuickDriveSharedMenu',[ref]$created)
+    try {
+        if (!$created) { throw 'A menu operation is already running.' }
+        if (Get-Process -Name 'acr','acr-*','AssettoCorsaRally','AcrLauncher','Contour' -ErrorAction SilentlyContinue) {
+            throw 'Close ACR, ACR Launcher and Contour before merging the stage menu.'
+        }
+        Assert-QdPlainPath $state
+        $paks = Join-Path $GameRoot 'acr\Content\Paks'
+        Assert-QdPlainPath $paks
+        $mount = Get-Item -LiteralPath (Join-Path $paks '~mods') -Force -ErrorAction Stop
+        if ($mount.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            $target = [string]@($mount.Target)[0]
+            if ($mount.LinkType -ne 'Junction' -or !$target) { throw 'Use a local mod folder or junction.' }
+            Assert-QdPlainPath $target
+        }
+        $action = if ($Check) { 'Check' } else { 'Merge' }
+        $arguments = '-I -B -X utf8 "{0}" "{1}" "{2}" {3}' -f $worker,$GameRoot,$state,$action
+        return Invoke-QDMenuProcess $python $arguments
+    } finally { $lock.Dispose() }
+}
+
+# Keep both builders out of the Windows PowerShell UI process.
 function Invoke-QDMenuWorker([string]$GameRoot, [string]$Build, [ValidateSet('Check','Merge')][string]$Action) {
     $hostPath = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'dotnet\dotnet.exe'
     $worker = Join-Path $PSScriptRoot 'MenuMerge.exe'
     if (![IO.File]::Exists($hostPath)) { throw 'Install the x64 .NET 10 runtime to merge stage menus.' }
     if (![IO.File]::Exists($worker)) { throw 'Missing MenuMerge.exe. Restore the complete Quick Drive package.' }
+    return Invoke-QDMenuProcess $hostPath ('exec "{0}" "{1}" {2} {3}' -f $worker,$GameRoot,$Build,$action)
+}
+
+function Invoke-QDMenuProcess([string]$HostPath, [string]$Arguments) {
     $info = New-Object Diagnostics.ProcessStartInfo
     $info.FileName = $hostPath
     $info.WorkingDirectory = $PSScriptRoot
-    $info.Arguments = 'exec "{0}" "{1}" {2} {3}' -f $worker,$GameRoot,$Build,$action
+    $info.Arguments = $Arguments
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $info.RedirectStandardOutput = $true
@@ -81,8 +130,9 @@ function Invoke-QDMenuOnModDrive([string]$Paks, [string]$Target, [string]$Build)
 function Invoke-QDMenuMerge {
     param([Parameter(Mandatory)][string]$GameRoot, [Parameter(Mandatory)][string]$Build, [switch]$Check)
     if ($Build -cne '26756580' -or (Get-QdGameFromFolder $GameRoot).Build -cne $Build) {
-        throw 'The shared menu builder requires ACR build 26756580.'
+        throw 'The menu builder requires ACR build 26756580.'
     }
+    if (!(Test-QDSharedMenuTools)) { return Invoke-QDStandaloneMenu $GameRoot $Check.IsPresent }
     $status = Invoke-QDMenuWorker $GameRoot $Build Check
     if ($Check -or $status.State -eq 'Current') { return $status }
     $paks = Join-Path $GameRoot 'acr\Content\Paks'

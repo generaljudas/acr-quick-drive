@@ -35,6 +35,8 @@ jobs:
           if ((Get-FileHash -LiteralPath $runtime).Hash -ine $QuickDriveZipHash) { throw 'Unexpected runtime digest' }
           .\tests\Install.Tests.ps1 -RuntimeZip $runtime
           .\build\Package.ps1 -RuntimeZip $runtime
+          .\app\menu-runtime\python.exe -I -B .\tests\test_standalone_menu.py
+          if ($LASTEXITCODE -ne 0) { throw 'Standalone menu tests failed' }
       - name: Verify and open the packaged form on a PC without ACR
         run: |
           $zip = (Get-Item .\dist\*.zip).FullName

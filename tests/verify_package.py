@@ -50,7 +50,10 @@ def verify(path):
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
     files.update(f"app/showcases/{name}.{suffix}" for name in ("CastleCreek","ElHabal","Panuco")
                  for suffix in ("photo.jpg","route.png"))
+    files.add("app/StandaloneMenu.py")
+    pins = json.loads((ROOT / "build/menu-runtime.json").read_text())
     managed = files | {"app/preview.exe", "app/MenuMerge.exe", "Quick Drive.exe", "AppUpdater.exe", RUNTIME}
+    managed.update("app/menu-runtime/" + name for name in pins)
     expected = {PREFIX + name for name in managed | {"PACKAGE-MANIFEST.json"}}
     with ZipFile(path) as package:
         names = package.namelist()
@@ -64,6 +67,9 @@ def verify(path):
                 or any(hashlib.sha256(package.read(PREFIX + name)).hexdigest() != sha
                        for name, sha in manifest["files"].items())):
             raise ValueError("The desktop update inventory differs from the package.")
+        for name, pin in pins.items():
+            if manifest["files"]["app/menu-runtime/" + name] != pin:
+                raise ValueError(f"Incorrect menu component {name}")
         for name in sorted(files):
             source = (ROOT / name).read_bytes()
             if not name.endswith((".ico", ".png", ".jpg")):

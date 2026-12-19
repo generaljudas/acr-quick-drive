@@ -21,6 +21,16 @@ The three community thumbnails and route outlines come from the [Contour driver 
 - **ACR Daily** documented how an initialized race event can reach the service park. Ngoc Khanh Nguyen’s research informed Quick Drive’s local Free Practice adapter. [In-game findings](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/docs/ingame-app.md#drive-without-restarting-the-game-built-20-nov-2026) · [ACR Daily license](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/LICENSE)
 - **AssettoLauncher** documented Free Practice selections in the local player save. That research informed how Quick Drive chooses the picker defaults. [AssettoLauncher source and license](https://github.com/Zelbrad/AssettoLauncher/tree/f67433e8e2df4ce6f4ce9905fbc43cadefcda4ca)
 
+## Offline menu process
+
+The Windows ZIP includes the following components under `app/menu-runtime`. The menu worker ships in source form as `app/StandaloneMenu.py` under GPL-3.0-or-later.
+
+- [CPython 3.12.10 for Windows x64](https://www.python.org/downloads/release/python-31210/) includes the PSF license and notices in `LICENSE.txt`.
+- [ACR Remixer](https://github.com/generaljudas/contour-track-painter/tree/c33ab577f1717d331ee380a2dc86c6e23a8af4c3/app/engine/remixer) by hiro98 (vale981), iceone88 and contributors supplies the selected Stagegen source modules. See the individual SPDX headers, `LICENSE` and `LICENSES` for GPL and MIT terms.
+- [kraken-decompressor 0.2.1](https://pypi.org/project/kraken-decompressor/0.2.1/) includes the native decoder, corresponding source archive and GPL license in `kraken_decompressor-0.2.1.dist-info/LICENSE`.
+
+The optional integration with VictorLab75’s ACR Launcher uses the player's own installed tools. No launcher binaries, Steam assets or community stages are bundled.
+
 ## Contour and Assetto Corsa Rally
 
 The optional Contour stage-management service is distributed separately from the public Quick Drive ZIP and carries its own component notices. Quick Drive communicates with it through a versioned process interface.
