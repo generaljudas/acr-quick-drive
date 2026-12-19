@@ -8,6 +8,10 @@ Quick Drive scans `~mods` and its ordinary subfolders, including files directly 
 
 ## Automatic discovery
 
+Quick Drive 0.2.1 reads ACR Launcher’s active menu and verifies that each stage map is present. ACRLauncher Edition exports work without a separate catalog. Each priority-1 Contour ZIP contributes its own menu. Direct installations continue to use their verified catalog names and distances. Keep one copy per stage and use its original installer for removal.
+
+After changing mods in ACR Launcher, let it finish and close it. In Quick Drive check **Stage** for **Contour Stages**, **Worldlaps** and **Mod Stages**. If a route is missing, check that it is enabled and that ACR Launcher finished merging. A disabled stage or missing map cannot be inferred from a menu row alone.
+
 Install the mod’s matching `.pak`, `.utoc` and `.ucas` files together. Keep the mod’s menu package if it ships separately. A Worldlaps stage with its menu can appear directly in the picker. The shared menu only enables variants whose map is present.
 
 Map-only mods such as Sando Chile need game menu entries. Check **Installed stages…** for maps marked **needs menu**. Both directions can appear when both maps and their variant rows are present.

@@ -2,7 +2,7 @@
 
 ## Windows release
 
-Version 0.2.0 supports Steam build **26756580**. Guided setup verifies the bundled UE4SS archive, shows its install plan and checks ownership on removal. The stage picker, CLI, optional logo skip and local session status are available. Custom catalogs work independently of the optional Contour management service.
+Version 0.2.1 supports Steam build **26756580**. Guided setup verifies the bundled UE4SS archive, shows its install plan and checks ownership on removal. The stage picker, CLI, optional logo skip and local session status are available. Custom catalogs work independently of the optional Contour management service.
 
 | Area | Evidence | Next check |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Version 0.2.0 supports Steam build **26756580**. Guided setup verifies the bundl
 | Weather and road water | A Castle Creek driver confirmed sunshine with a very wet road at Noon, Clear and 100% starting wetness. Heavy rain and Storm differed in intensity. The driver saw lightning in Storm. | Test fog and snow on Contour and stock stages. Measure drying time and compare handling separately. |
 | Free Roam | Mock game scenarios cover free-drive selection, standalone play and disabled time uploads. | Have a driver confirm untimed Free Practice in ACR. |
 | Setup and updates | Fixtures cover Steam discovery, installation, one-click app updates, restored selections, add-on upgrades, conflicts, interrupted updates and removal. | Walk through the downloaded ZIP, first install, update and removal on an independent Windows gaming PC. |
-| Custom stages | Catalog fixtures check matching providers and protect unknown stages. The Contour integration supports reviewed removal and recovery. | Drive a retained track after removal and a restored track after recovery on another installation. |
+| Custom stages | The mixed ACR Launcher 0.1.0 fixture listed six Worldlaps routes, both Sando Chile directions and all three Contour imports. Catalog fixtures check matching providers and protect unknown stages. The Contour integration supports reviewed removal and recovery. | Drive a retained track after removal and a restored track after recovery on another installation. |
 
 ## Planned features
 

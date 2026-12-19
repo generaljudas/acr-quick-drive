@@ -218,9 +218,9 @@ function Get-QuickDriveCatalog {
         } catch { Write-Verbose "Skipped mod descriptor $($spec.Name): $($_.Exception.Message)" }
     }
     $unregistered = [Collections.Generic.List[object]]::new()
-    # Contour's own worlds use their verified descriptors. Include its menus
-    # when resolving table priority for mixed installations.
-    $archives = @($tocs.Values | Where-Object { $_ -and $_.Name -notlike 'pakchunk99-ContourLidarWorld*' -and $_.Name -notlike 'pakchunk99-ContourPaint*' })
+    # Launcher imports have no descriptor. Include world indexes and let the
+    # active menu supply the variant. Verified descriptors keep precedence.
+    $archives = @($tocs.Values | Where-Object { $_ -and $_.Name -notlike 'pakchunk99-ContourPaint*' })
     if (@($archives | Where-Object Name -NotLike 'pakchunk99-ContourMenu*').Count) {
         try {
             if (!('QuickDrive.StageDiscovery' -as [type])) {
@@ -230,7 +230,7 @@ function Get-QuickDriveCatalog {
             foreach ($row in $rows) {
                 if (!$row.Id) {
                     $unregistered.Add([pscustomobject]@{ World=$row.World; Name=$row.Name })
-                } elseif ($row.Id -notlike 'ContourLidar*') {
+                } else {
                     Add-QuickDriveCatalogStage $stages $row.Id $row.Name $row.World $row.Region $row.LengthKm
                 }
             }

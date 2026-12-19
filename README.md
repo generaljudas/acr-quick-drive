@@ -4,7 +4,7 @@
 
 Pick a stage, car, time of day, weather, starting road wetness and starting snow cover for **Assetto Corsa Rally**. Quick Drive opens the game through Steam and takes you to the service park for local Free Practice.
 
-**[Download Quick Drive v0.2.0 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0/ACR-Quick-Drive-v0.2.0-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.0/ACR-Quick-Drive-v0.2.0-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.0)
+**[Download Quick Drive v0.2.1 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.1/ACR-Quick-Drive-v0.2.1-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.1/ACR-Quick-Drive-v0.2.1-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.1)
 
 Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580**. Each game update needs a compatibility check.
 
@@ -33,7 +33,9 @@ Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks 
 
 ## Custom tracks
 
-Build **El Habal – La Noria (6.00 km)** or **Pánuco – Copala (13.35 km)** in [Contour](https://github.com/generaljudas/contour-track-painter/releases) under **New Track → Showcase stages**. After installation, reopen Quick Drive and select the stage under **Local stages**. You can change the weather on an existing track without rebuilding it.
+Already using **ACR Launcher**? Install or enable your stages there, let it finish merging, then close it and open Quick Drive. Choose your route under **Stage**. No second install or Contour editor is needed. Keep managing those mods in ACR Launcher.
+
+[Download El Habal, Pánuco or Castle Creek](https://generaljudas.github.io/contour-track-painter/). For a new install, pick **ACRLauncher Edition** if you use that launcher, or **Contour Setup** for direct installation. In Quick Drive look under **Contour Stages** for imports or **Local stages** for directly installed copies. Worldlaps and Sando Chile routes also work with a compatible merged menu.
 
 Quick Drive checks the stage menu when it opens and when enabled stages change. Leave the main window open and close ACR, Contour and ACR Launcher when you finish installing or removing stages. The picker refreshes automatically. Quick Drive includes an offline builder and shares one menu with ACR Launcher if you use both. [Menu setup, automatic discovery and optional catalogs](docs/custom-stages.md)
 

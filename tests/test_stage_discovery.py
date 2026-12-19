@@ -82,7 +82,13 @@ def menu(routes):
                             + handle("TracksVariants", variant))
             elif table == "TracksVariants":
                 header = key(variant) + b"\x80\x2d" + ints(1 << 21) if world == "HillRev" else row(variant)
-                rows.append(header + ints(0) + b"\xff" + ints(1) + string("Drive "+world)
+                label = ints(0) + b"\xff" + ints(1) + string("Drive "+world)
+                if world.startswith("ContourLidar"):
+                    header = key(variant) + b"\x80\x2d" + ints(1 << 21)
+                    source = "Pánuco – Copala (Forward)\0".encode("utf-16-le")
+                    label = (ints(0) + b"\0" + string("Stagegen") + string("STAGEGEN_"+world)
+                             + ints(-len(source)//2) + source)
+                rows.append(header + label
                             + handle("Tracks", track) + handle("TireCompoundsSets", "Gravel")
                             + struct.pack("<f", 8.75))
         if table == "TracksLocations":
@@ -107,6 +113,9 @@ def check(root):
     archive(mods/"Incomplete", {"Levels/Interrupted.umap": b"map"})
     (mods/"Incomplete.ucas").write_bytes(b"")
     archive(root/"merged_1000_P", menu(roads))
+    world = "ContourLidar123456789abc"
+    archive(root/"pakchunk99-ContourLidarWorld123456789abc_9_P", {"Levels/"+world+".umap": b"map"})
+    archive(root/"mixed_1001_P", menu(roads+[(world, world+"FullForward")]))
     script = r"""
 $ErrorActionPreference='Stop'
 . ./app/Catalog.ps1
@@ -132,6 +141,19 @@ foreach ($id in 'HillFull','HillRevFull') {
     if ($s.world -cne ($id -replace 'Full$','') -or $s.stage_name -cne "Drive $($s.world)") {throw 'Incorrect mapping'}
 }
 if (($next.Stages | Where-Object Id -eq HillFull).LengthKm -ne 8.75) {throw 'Length mismatch'}
+$group = New-Item -ItemType Directory -Path "$mods/Contour test"
+Copy-Item "$pwdTest/mixed_1001_P.*" -Destination $merged
+if ((Read-Fixture).Stages.Count -ne 63) {throw 'Menu alone advertised a missing map'}
+Copy-Item "$pwdTest/pakchunk99-ContourLidarWorld*" -Destination $group.FullName
+$all=Read-Fixture
+$found=@($all.Stages | Where-Object Id -eq ContourLidar123456789abcFullForward)
+$label='P'+[char]225+'nuco '+[char]8211+' Copala (Forward)'
+if ($all.Stages.Count -ne 64 -or $found.Count -ne 1 -or $found[0].Name -cne $label -or
+    $found[0].World -cne 'ContourLidar123456789abc') {throw 'Missing launcher import or localized label'}
+if ((Get-QuickDriveInstalledStages @params).Stages.CanUninstall -contains $true) {throw 'Launcher owns imports'}
+Move-Item -LiteralPath $group.FullName -Destination "$pwdTest/Disabled"
+if ((Read-Fixture).Stages.Count -ne 63) {throw 'Disabled launcher stage remained visible'}
+Remove-Item "$merged/mixed_1001_P.*"
 Copy-Item "$mods/Stages/First/Maps.utoc" -Destination $mods
 if ((Read-Fixture).Stages.Count -ne 62) {throw 'Duplicate providers must be excluded'}
 [IO.File]::WriteAllBytes("$merged/merged_1000_P.ucas",[byte[]]@(1))

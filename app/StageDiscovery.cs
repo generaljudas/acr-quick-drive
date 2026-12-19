@@ -199,7 +199,11 @@ namespace QuickDrive {
                 int start = header+(int)skip, end = start+(int)length;
                 int count = Limit(Int(start+10),4096);
                 var rows = new List<int>();
-                for (int i=start+14; i+10<=end; i++) {
+                // Levels are fixed 30-byte soft references on this build.
+                // An object name inside the reference can look like a second row.
+                int stride = properties == 1 ? 30 : 1;
+                if (properties == 1) Require(end-start-14 == count*stride);
+                for (int i=start+14; i+10<=end; i+=stride) {
                     // One unversioned property fragment, with or without a zero mask.
                     if ((b[i+8] & 127) != 0 || (b[i+9] != 2*properties+1 &&
                         !(properties == 22 && b[i+9] == 43))) continue;
@@ -219,7 +223,7 @@ namespace QuickDrive {
                 var row = new Row { Id=Name(start) };
                 Require(end >= start+10);
                 if (properties == 1) {
-                    Require(end >= start+26);
+                    Require(end == start+30 && Int(start+26) == 0);
                     row.Map = Name(start+10);
                     row.World = Name(start+18);
                     return row;
@@ -229,10 +233,18 @@ namespace QuickDrive {
                 // mask before the first FText. Bit 0 means the label is absent.
                 bool masked = bytes[start+8] == 128;
                 int label = masked ? p+4 : p;
-                if (properties == 22 && label+9 <= end && (!masked || (bytes[p] & 1) == 0) &&
-                    bytes[label+4] == 255 && Int(label+5) == 1) {
-                    using (var text = new BinaryReader(new MemoryStream(bytes,label+9,end-label-9)))
-                        row.Label = FString(text);
+                if (properties == 22 && label+9 <= end && (!masked || (bytes[p] & 1) == 0)) {
+                    // Invariant text carries one string. A localized FText stores
+                    // namespace, key and source text, including UTF-16 names.
+                    using (var text = new BinaryReader(new MemoryStream(bytes,label+5,end-label-5))) {
+                        if (bytes[label+4] == 255 && text.ReadInt32() == 1)
+                            row.Label = FString(text);
+                        else if (bytes[label+4] == 0) {
+                            FString(text);
+                            FString(text);
+                            row.Label = FString(text);
+                        }
+                    }
                 }
                 // ACR row handles store two FNames after a two-property header.
                 for (; p+18<=end; p++) {
@@ -257,6 +269,8 @@ namespace QuickDrive {
         }
 
         static string Title(string id) {
+            if (id == "ContourCommunityStages") return "Contour Stages";
+            if (id == "AcrLauncherModStages") return "Mod Stages";
             return Regex.Replace(id.Replace('_',' '), @"(?<=[a-z])(?=[A-Z])", " ");
         }
 
@@ -275,7 +289,6 @@ namespace QuickDrive {
                     string map = "/Game/" + file.Substring(Root.Length,file.Length-Root.Length-5);
                     string world = map.Substring(map.LastIndexOf('/')+1);
                     if (!Key.IsMatch(world) || stock.Contains(world) ||
-                        world.StartsWith("ContourLidar",StringComparison.OrdinalIgnoreCase) ||
                         map.IndexOf("/_Generated_/",StringComparison.OrdinalIgnoreCase) >= 0) continue;
                     maps[world] = maps.ContainsKey(world) ? null : map;
                 }
@@ -310,6 +323,12 @@ namespace QuickDrive {
                         !tables[3].TryGetValue(track.Location,out location) || !location.Tracks.Contains(track.Id) ||
                         !maps.TryGetValue(level.World,out map) || map == null || !IgnoreCase.Equals(map,level.Map)) continue;
                     string name = variant.Label;
+                    // ACR Launcher labels these two distinct maps with their
+                    // internal names. Preserve custom labels supplied by authors.
+                    if (name == "Sando Chile - SandoChlBio" && level.World == "SandoChlBio")
+                        name = "Sando Chile - Bio Bio Forward";
+                    if (name == "Sando Chile - SandoChlBioRev" && level.World == "SandoChlBioRev")
+                        name = "Sando Chile - Bio Bio Reverse";
                     if (String.IsNullOrWhiteSpace(name) || name.Length > 160 || Regex.IsMatch(name,@"\p{C}"))
                         name = Title(variant.Id);
                     result.Add(new Stage { Id=variant.Id, World=level.World, Name=name,
