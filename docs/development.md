@@ -78,7 +78,7 @@ Use a clean checkout of the intended tag and the verified runtime from the previ
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\Package.ps1 -RuntimeZip $runtime
-python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.0-windows.zip
+python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.1-windows.zip
 ```
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.

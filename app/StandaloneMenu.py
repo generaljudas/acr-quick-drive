@@ -315,7 +315,11 @@ def collect(indexes):
         require(set(TABLES[:4]).issubset(mod.files), f"Incomplete menu in {path.stem}")
         rank = rank_of(path)
         name = path.name.lower()
-        group = ("contour" if name.startswith("pakchunk99-contourmenu") else
+        # The direct installer writes cumulative menus. Launcher ZIPs each
+        # contribute one independent priority-1 menu, even at the same rank.
+        independent = re.fullmatch(r"pakchunk99-contourmenulidar[0-9a-f]{12}_1_p\.utoc", name)
+        group = (name if independent else
+                 "contour" if name.startswith("pakchunk99-contourmenu") else
                  "worldlaps" if name.startswith("worldlaps_") else name)
         if group in providers:
             previous = providers[group][0]

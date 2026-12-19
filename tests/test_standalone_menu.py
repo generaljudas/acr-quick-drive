@@ -32,6 +32,20 @@ def synthetic_chile():
 
 
 class MenuTests(unittest.TestCase):
+    def test_launcher_menus_are_independent_and_editor_menus_cumulative(self):
+        with tempfile.TemporaryDirectory() as temp:
+            indexes = []
+            for suffix in ("123456789abc_1", "23456789abcd_1", "3456789abcde_81", "456789abcdef_82"):
+                path = Path(temp) / ("pakchunk99-ContourMenuLidar"+suffix+"_P.utoc")
+                chunks = [menu.ChunkIn(i.to_bytes(12, "little"), b"row", name)
+                          for i, name in enumerate(menu.TABLES)]
+                menu.write_container(str(path.with_suffix("")), 123, chunks, b"test")
+                indexes.append(path)
+            providers, _, _, _ = menu.collect(indexes)
+            self.assertEqual(set(providers.values()), {(1, indexes[0]), (1, indexes[1]), (82, indexes[3])})
+            with self.assertRaisesRegex(ValueError, "Ambiguous"):
+                menu.collect(indexes+[indexes[3]])
+
     def test_chile(self):
         tables = synthetic_chile()
         self.assertEqual(menu.routes(tables), {
