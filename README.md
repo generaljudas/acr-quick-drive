@@ -35,7 +35,7 @@ Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks 
 
 Build **El Habal – La Noria (6.00 km)** or **Pánuco – Copala (13.35 km)** in [Contour](https://github.com/generaljudas/contour-track-painter/releases) under **New Track → Showcase stages**. After installation, reopen Quick Drive and select the stage under **Local stages**. You can change the weather on an existing track without rebuilding it.
 
-Stage authors can supply a small catalog entry that ties a track to its installed menu files. The launcher checks those files before adding the stage to the picker. **Installed stages…** lists recognized custom tracks and shows an animated loading indicator during scans. Uninstall and restore are available with a separately registered Contour stage-management service. [Catalog format and an example](docs/custom-stages.md)
+Quick Drive detects compatible community stages in the game’s mod folders from their maps and menu entries. No separate Quick Drive catalog is needed for those stages. **Installed stages…** also shows maps waiting for a menu refresh. Uninstall and restore are available with a separately registered Contour stage-management service. [Automatic discovery and optional catalogs](docs/custom-stages.md)
 
 ## One-click updates
 

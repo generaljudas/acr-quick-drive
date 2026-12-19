@@ -80,6 +80,76 @@ try {
     $legacy = Get-QuickDriveCatalog @argsForCatalog
     Assert-QuickDriveTest (($legacy.Stages | Where-Object Id -ceq 'TestRouteFullForward').LengthKm -eq 6.31) 'Legacy descriptor did not use the matching provider distance.'
 
+    $group = [IO.Directory]::CreateDirectory((Join-Path $mods.FullName 'Stages/Contour Community Stages'))
+    $nestedToc = Join-Path $group.FullName $descriptor.provider
+    $nestedPayload = [IO.Path]::ChangeExtension($nestedToc,'.ucas')
+    Move-Item -LiteralPath $toc -Destination $nestedToc
+    $incomplete = Get-QuickDriveCatalog @argsForCatalog
+    Assert-QuickDriveTest ($incomplete.Stages.Count -eq 60) 'A grouped provider borrowed a loose payload.'
+    Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($toc,'.ucas')) -Destination $nestedPayload
+    $grouped = Get-QuickDriveCatalog @argsForCatalog
+    Assert-QuickDriveTest ($grouped.Stages.Count -eq 61 -and $grouped.Saved.Stage -ceq 'TestRouteFullForward') 'Grouped stage missing.'
+    Copy-Item -LiteralPath $nestedToc -Destination $toc
+    $duplicate = Get-QuickDriveCatalog @argsForCatalog
+    Assert-QuickDriveTest ($duplicate.Stages.Count -eq 60) 'Ambiguous provider accepted.'
+    Remove-Item -LiteralPath $nestedToc
+    Remove-Item -LiteralPath $nestedPayload
+
+    # Mix a loose mod, a manually organized stage, Setup's group and another
+    # author's nested mod. The launcher's own merged tables supply no choices.
+    $locations = @{
+        Manual='Stages'
+        Contour='Stages/Contour Community Stages'
+        Foreign='Stages/Another author/Route [1]'
+        Merged='AcrLauncher Merged Tables'
+    }
+    foreach ($key in $locations.Keys) {
+        $folder = [IO.Directory]::CreateDirectory((Join-Path $mods.FullName $locations[$key]))
+        $menu = Join-Path $folder.FullName "$key.utoc"
+        [IO.File]::WriteAllText($menu, $key)
+        [IO.File]::WriteAllText([IO.Path]::ChangeExtension($menu,'.ucas'), 'data')
+        if ($key -eq 'Merged') { continue }
+        $entry = @{
+            schema=1; build='26756580'; provider="$key.utoc"; sha256=(Get-FileHash -LiteralPath $menu).Hash
+            stages=@(@{id="$($key)Full"; name=$key; region='Test'; world=$key})
+        }
+        [IO.File]::WriteAllText((Join-Path $catalogs.FullName "$key.json"), ($entry | ConvertTo-Json -Depth 4))
+    }
+    $mixed = Get-QuickDriveCatalog @argsForCatalog
+    Assert-QuickDriveTest ($mixed.Stages.Count -eq 64 -and $mixed.Saved.Stage -ceq 'TestRouteFullForward') 'Mixed layout broke loose stages.'
+    foreach ($id in 'ManualFull','ContourFull','ForeignFull') {
+        Assert-QuickDriveTest ($mixed.Stages.Id -ccontains $id) "Missing stage $id."
+    }
+    Assert-QuickDriveTest (!(Get-QuickDriveMenuIndex $mods.FullName).Flat) 'Nested packages eligible for flat bridge cache.'
+
+    if ($env:OS -eq 'Windows_NT') {
+        $otherGame = Join-Path $temp.FullName 'junction-game'
+        $paks = [IO.Directory]::CreateDirectory((Join-Path $otherGame 'acr/Content/Paks'))
+        $mount = Join-Path $paks.FullName '~mods'
+        $child = Join-Path $mods.FullName 'extra-link'
+        $outside = [IO.Directory]::CreateDirectory((Join-Path $temp.FullName 'outside'))
+        Copy-Item -LiteralPath $toc -Destination $outside.FullName
+        try {
+            [void](New-Item -ItemType Junction -Path $mount -Target $mods.FullName)
+            [void](New-Item -ItemType Junction -Path $child -Target $outside.FullName)
+            $viaLink = Get-QuickDriveCatalog -GameRoot $otherGame -Build '26756580' -DataPath $user -SavePath $save
+            Assert-QuickDriveTest ($viaLink.Stages.Count -eq 64) 'Root junction skipped or linked child traversed.'
+        } finally {
+            foreach ($link in $child,$mount) {
+                if ([IO.Directory]::Exists($link)) { [IO.Directory]::Delete($link) }
+            }
+        }
+    }
+
+    $manual = Join-Path $mods.FullName 'Stages/Manual'
+    [IO.File]::WriteAllText("$manual.utoc", 'changed')
+    [IO.File]::WriteAllText((Join-Path $group.FullName 'Contour.ucas'), '')
+    $partial = Get-QuickDriveCatalog @argsForCatalog
+    Assert-QuickDriveTest ($partial.Stages.Count -eq 62 -and $partial.Stages.Id -ccontains 'ForeignFull') 'Bad packages affected independent providers.'
+    foreach ($key in 'Manual','Contour','Foreign') {
+        Remove-Item -LiteralPath (Join-Path $catalogs.FullName "$key.json")
+    }
+
     $workshop = Join-Path $temp.FullName 'portable-workshop'
     $bundledLauncher = [IO.Directory]::CreateDirectory((Join-Path $workshop 'quick-drive'))
     $modEntry = [IO.Directory]::CreateDirectory((Join-Path $workshop 'launcher'))
