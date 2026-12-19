@@ -44,12 +44,13 @@ def verify(path):
         raise ValueError("The ZIP does not match its SHA-256 sidecar.")
 
     files = {"preview/NOTICES.txt", "LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/QuickDrive.ico", "app/StockStageLengths.json", "app/CarSpecs.json",
-             "app/QuickDrive.png", "app/StageDiscovery.cs", "docs/images/quick-drive.png", "mod/CreatorRallySession/Scripts/main.lua"}
+             "app/QuickDrive.png", "app/StageDiscovery.cs", "app/MenuMerge.runtimeconfig.json",
+             "docs/images/quick-drive.png", "mod/CreatorRallySession/Scripts/main.lua"}
     for pattern in ("app/*.ps1", "docs/*.md"):
         files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
     files.update(f"app/showcases/{name}.{suffix}" for name in ("CastleCreek","ElHabal","Panuco")
                  for suffix in ("photo.jpg","route.png"))
-    managed = files | {"app/preview.exe", "Quick Drive.exe", "AppUpdater.exe", RUNTIME}
+    managed = files | {"app/preview.exe", "app/MenuMerge.exe", "Quick Drive.exe", "AppUpdater.exe", RUNTIME}
     expected = {PREFIX + name for name in managed | {"PACKAGE-MANIFEST.json"}}
     with ZipFile(path) as package:
         names = package.namelist()
@@ -70,6 +71,9 @@ def verify(path):
             if package.read(PREFIX + name) != source:
                 raise ValueError(f"Packaged file differs from checkout: {name}")
         helper = package.read(PREFIX + "app/preview.exe")
+        menu = package.read(PREFIX + "app/MenuMerge.exe")
+        if not menu.startswith(b"MZ") or menu != (ROOT / "app/MenuMerge.exe").read_bytes():
+            raise ValueError("Shared menu builder mismatch")
         if not helper.startswith(b"MZ") or helper != (ROOT / "app/preview.exe").read_bytes():
             raise ValueError("Preview decoder mismatch")
         exe = package.read(PREFIX + "Quick Drive.exe")

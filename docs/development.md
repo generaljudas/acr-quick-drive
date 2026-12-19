@@ -15,6 +15,10 @@ The original Quick Drive icon is embedded in the desktop executable and used by 
 
 The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receipt live in `Game.ps1` and `Install.ps1`. `Catalog.ps1` resolves stock and custom selections. `Session.ps1` writes short-lived local requests and reads progress from the game adapter in `mod/CreatorRallySession/Scripts/main.lua`. The adapter checks the world, Free Practice configuration, time-upload setting and final selection before confirming arrival. Quick Drive resolves morning and evening from the stage sky times audited for the supported Steam build. Explicit launches carry the selected minute of the day and confirm the clock at service park. Game setting leaves the Free Practice time as ACR supplies it.
 
+## Shared stage menu
+
+`BuildLauncher.ps1` compiles the small x64 helper from `app/MenuMerge.cs`. Windows PowerShell starts it through the x64 .NET 10 host only for explicit menu commands. The reader and session adapter work without this optional integration. The helper pins the tested ACR Launcher components, checks the reserved output directories, and uses the launcher's public scan, status and table generation methods. Recheck the signatures, pins, output scope and shared lock before supporting another version. Run `tests/MenuMerge.Tests.ps1` and the stage discovery and UI tests before packaging.
+
 ## Free Practice weather
 
 On Steam build 26756580, `DT_WeatherTypes` maps the eleven preset rows to `EWeatherType`. Check `DT_Tracks.WeatherTypesDistribution`, `DT_TracksVariants.WeatherConfig` and each location's `bSnowAllowed` when adding a build. Contour LiDAR stages use Wales for both references. Greece omits the snow rows. Keep snow off for unrecognized worlds.

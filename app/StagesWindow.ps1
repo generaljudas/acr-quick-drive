@@ -31,18 +31,25 @@ function Confirm-QDStageRemoval {
     try {return ($confirm.ShowDialog($Owner) -eq 'OK')} finally {$confirm.Dispose()}
 }
 
-function New-QDInstalledStagesScan($Installation) {
+function New-QDInstalledStagesScan($Installation, [bool]$MergeMenu=$false) {
     $settings = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
     $settings.ExecutionPolicy = Get-ExecutionPolicy
     $worker = [PowerShell]::Create($settings)
     try {
         [void]$worker.AddScript({
-            param($AppDirectory, $GameDirectory, $Build, $Bridge)
+            param($AppDirectory, $GameDirectory, $Build, $Bridge, $MergeMenu)
             $ErrorActionPreference = 'Stop'
             . (Join-Path $AppDirectory 'Catalog.ps1')
             . (Join-Path $AppDirectory 'Stages.ps1')
-            Get-QuickDriveInstalledStages -GameRoot $GameDirectory -Build $Build -Bridge $Bridge
-        }).AddArgument($PSScriptRoot).AddArgument($Installation.GameDirectory).AddArgument($Installation.Build).AddArgument($Installation.Bridge)
+            if ($MergeMenu) {
+                . (Join-Path $AppDirectory 'Game.ps1')
+                . (Join-Path $AppDirectory 'MenuMerge.ps1')
+                $merge=Invoke-QDMenuMerge -GameRoot $GameDirectory -Build $Build
+            }
+            $result=Get-QuickDriveInstalledStages -GameRoot $GameDirectory -Build $Build -Bridge $Bridge
+            if ($MergeMenu) { $result | Add-Member -NotePropertyName MenuNotice -NotePropertyValue $merge.Detail }
+            $result
+        }).AddArgument($PSScriptRoot).AddArgument($Installation.GameDirectory).AddArgument($Installation.Build).AddArgument($Installation.Bridge).AddArgument($MergeMenu)
         return [pscustomobject]@{Worker=$worker; Read=$worker.BeginInvoke()}
     } catch { $worker.Dispose(); throw }
 }
@@ -57,7 +64,7 @@ function Show-QDStagesWindow {
     $dialog.FormBorderStyle='FixedDialog'; $dialog.MaximizeBox=$false
     $dialog.Font=New-Object Drawing.Font('Segoe UI',10)
     $intro=New-Object Windows.Forms.Label
-    $intro.Text='View installed custom tracks. The optional Contour service can remove and restore tracks it manages.'
+    $intro.Text='Merge menu updates the shared ACR Launcher menu for enabled mods. Close ACR, ACR Launcher and Contour first. Your stage files stay in place.'
     $intro.SetBounds(20,18,680,42); $dialog.Controls.Add($intro)
     $list=New-Object Windows.Forms.ListView
     $list.AccessibleName='Installed custom stages'
@@ -94,14 +101,17 @@ function Show-QDStagesWindow {
     $refreshButton=New-Object Windows.Forms.Button
     $refreshButton.Text='Refresh'; $refreshButton.SetBounds(169,416,100,34); $dialog.Controls.Add($refreshButton)
     $recover=New-Object Windows.Forms.Button
-    $recover.Text='Recovery copies...'; $recover.SetBounds(283,416,263,34)
+    $recover.Text='Recovery copies...'; $recover.SetBounds(283,416,155,34)
     $dialog.Controls.Add($recover)
+    $mergeButton=New-Object Windows.Forms.Button
+    $mergeButton.Text='Merge menu'; $mergeButton.SetBounds(452,416,134,34)
+    $dialog.Controls.Add($mergeButton)
     $close=New-Object Windows.Forms.Button
     $close.Text='Close'; $close.SetBounds(600,416,100,34); $close.DialogResult='Cancel'
     $dialog.Controls.Add($close); $dialog.CancelButton=$close
     $timer=New-Object Windows.Forms.Timer
     $timer.Interval=if ($darkLoading) {32} else {100}
-    $state=@{Busy=$false;Pending=@();ServiceMissing=$false;Scan=$null;Stop=$null;Notice=''}
+    $state=@{Busy=$false;Pending=@();ServiceMissing=$false;Scan=$null;Stop=$null;Notice='';Merging=$false}
     $selection={
         $uninstall.Enabled=$false
         if ($list.SelectedItems.Count -and !$state.Busy) {
@@ -120,7 +130,8 @@ function Show-QDStagesWindow {
         $list.Enabled=!$Value -or ($darkLoading -and $progress.Visible -and !$list.Items.Count)
         $list.TabStop=!$Value
         $refreshButton.Enabled=!$Value
-        $close.Enabled=!$Value -or $null -ne $state.Scan
+        $close.Enabled=!$Value -or ($null -ne $state.Scan -and !$state.Merging)
+        $mergeButton.Enabled=!$Value -and !$state.Pending.Count -and $Installation.Build -ceq '26756580'
         $recover.Enabled=!$Value -and !$state.ServiceMissing
         if ($darkLoading) {
             $addWorkspace.Links[0].Enabled=$recover.Enabled
@@ -130,20 +141,22 @@ function Show-QDStagesWindow {
         $uninstall.Enabled=(!$Value -and $list.SelectedItems.Count -and
             $list.SelectedItems[0].Tag.CanUninstall -and !$state.Pending.Count)
     }
-    $refresh={param([string]$Notice)
+    $refresh={param([string]$Notice,[bool]$MergeMenu=$false)
         if ($state.Scan) { return }
         $state.Notice=$Notice
-        $detail.Text='Loading installed stages...'
+        $state.Merging=$MergeMenu
+        $detail.Text=if ($MergeMenu) {'Merging the shared menu and refreshing stages...'} else {'Loading installed stages...'}
         $detail.Height=$progress.Top-$detail.Top
         if ($darkLoading) { $segment.Left=0 }
         $progress.Visible=$true
-        $list.Items.Clear()
+        if (!$MergeMenu) { $list.Items.Clear() }
         & $busy $true
         try {
-            $state.Scan=New-QDInstalledStagesScan $Installation
+            $state.Scan=New-QDInstalledStagesScan $Installation $MergeMenu
             & $busy $true
             $timer.Start()
         } catch {
+            $state.Merging=$false
             $detail.Text=$_.Exception.GetBaseException().Message
             $progress.Visible=$false
             $detail.Height=$addWorkspace.Top-$detail.Top-4
@@ -163,6 +176,7 @@ function Show-QDStagesWindow {
                 return
             }
             $result=$state.Scan.Worker.EndInvoke($state.Scan.Read)[0]
+            $list.Items.Clear()
             foreach ($row in $result.Stages) {
                 $item=New-Object Windows.Forms.ListViewItem([string]$row.Name)
                 [void]$item.SubItems.Add($(if ($row.Bytes) {Format-QDStageSize $row.Bytes} else {'Unknown'}))
@@ -171,8 +185,9 @@ function Show-QDStagesWindow {
             }
             $state.Pending=@($result.Pending)
             $state.ServiceMissing=$result.ServiceMissing
-            $recover.Text=if ($state.Pending.Count) {'Recovery copies (interrupted)...'} else {'Recovery copies...'}
+            $recover.Text=if ($state.Pending.Count) {'Recover change...'} else {'Recovery copies...'}
             $detail.Text=if ($state.Pending.Count) {'An interrupted change needs recovery before another uninstall.'}
+                elseif ($state.Merging) {$result.MenuNotice + ' Close this window to refresh the stage picker.'}
                 elseif ($result.ServiceError) {$result.ServiceError}
                 elseif ($state.Notice) {$state.Notice}
                 elseif (!$list.Items.Count) {'No custom stages found. Stock tracks are part of ACR and cannot be uninstalled here.'}
@@ -181,6 +196,7 @@ function Show-QDStagesWindow {
         finally {
             $state.Scan.Worker.Dispose()
             $state.Scan=$null
+            $state.Merging=$false
             $progress.Visible=$false
             $detail.Height=$addWorkspace.Top-$detail.Top-4
             & $busy $false
@@ -189,6 +205,9 @@ function Show-QDStagesWindow {
     })
     $list.Add_SelectedIndexChanged($selection)
     $refreshButton.Add_Click({ & $refresh })
+    $mergeButton.Add_Click({
+        if (!$state.Busy -and !$state.Pending.Count) { & $refresh '' $true }
+    })
     $uninstall.Add_Click({
         if (!$list.SelectedItems.Count -or $state.Busy) {return}
         $row=$list.SelectedItems[0].Tag
@@ -232,7 +251,7 @@ function Show-QDStagesWindow {
         param($sender,$eventArgs)
         if (!$state.Busy) { return }
         $eventArgs.Cancel=$true
-        if ($state.Scan -and !$state.Stop) {
+        if ($state.Scan -and !$state.Merging -and !$state.Stop) {
             $detail.Text='Closing installed stages...'
             $close.Enabled=$false
             $state.Stop=$state.Scan.Worker.BeginStop($null,$null)
