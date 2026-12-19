@@ -2,9 +2,11 @@
 
 The picker includes 60 stock stage variants and 20 cars for Steam build `26756580`. It reads the last Free Practice choice from the player's local save if the selected stage and car are in the catalog.
 
-An existing stage-creation project can provide a private catalog beside its bridge directory. Quick Drive accepts its extra stage rows when the Steam build and the filenames, sizes and modification times of all installed mod containers match that scan.
+An existing stage-creation project can provide a private catalog beside its bridge directory. This older format describes a flat installation. Quick Drive accepts its extra rows only when all indexes are at the top level and the Steam build, filenames, sizes and modification times match the scan.
 
-Quick Drive checks both the top level of `~mods` and Contour’s ACR Launcher group at `~mods/Stages/Contour Community Stages`. Keep the provider field as a filename. The index must match the descriptor hash and have a sibling `.ucas`. Duplicate names across these locations and linked providers are skipped. Reopen Stage Setup to check the actual combined menu after a launcher update. A picker entry alone cannot confirm the stage is playable.
+Quick Drive scans `~mods` and its ordinary subfolders, including files directly in `Stages`, Contour Setup’s `Stages/Contour Community Stages` group and other authors’ folders. You can keep the game’s `~mods` junction to another drive. Quick Drive skips links below that mount. Keep each provider name unique across all folders and leave the `.utoc` beside its matching `.ucas`. The descriptor uses the filename alone. Duplicate provider names are ambiguous even if one copy matches the hash.
+
+With VictorLab75’s ACR Launcher, use **Launch** after changing stages so it can refresh the combined menu. Reopen Quick Drive to refresh the picker. ACR Launcher’s merged tables alone do not supply Quick Drive descriptors. Mods without a compatible catalog can still appear in ACR. Quick Drive leaves the launcher’s tables and your folder layout alone.
 
 ## Adding a stage from another mod
 

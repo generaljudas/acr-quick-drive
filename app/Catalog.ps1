@@ -130,6 +130,35 @@ function Get-QuickDriveSavedChoice ($Stages, $Cars, [string]$SavePath) {
     return $none
 }
 
+function Get-QuickDriveMenuIndex ([string]$Mods) {
+    # The game's ~mods mount may itself be a junction to another drive.
+    # Walk ordinary children only. A linked child could leave the mount or loop.
+    $pending = [Collections.Generic.Stack[string]]::new()
+    $pending.Push($Mods)
+    $tocs = @{}
+    $flat = $true
+    while ($pending.Count) {
+        $folder = $pending.Pop()
+        foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue) {
+            $linked = $entry.Attributes -band [IO.FileAttributes]::ReparsePoint
+            if ($entry.PSIsContainer) {
+                if (!$linked) { $pending.Push($entry.FullName) }
+                continue
+            }
+            if ($entry.Extension -ine '.utoc') { continue }
+            if ($folder -ine $Mods) { $flat = $false }
+            # Descriptors identify a basename. Never let traversal order choose
+            # between two providers, even when their indexes have the same hash.
+            if ($linked -or $tocs.ContainsKey($entry.Name)) {
+                $tocs[$entry.Name] = $null
+            } else {
+                $tocs[$entry.Name] = $entry
+            }
+        }
+    }
+    return [pscustomobject]@{ Tocs=$tocs; Flat=$flat }
+}
+
 function Get-QuickDriveCatalog {
     param([Parameter(Mandatory)][string]$GameRoot, [Parameter(Mandatory)][string]$Build,
           [string]$Bridge, [string]$DataPath=(Join-Path $env:LOCALAPPDATA 'CreatorRallyQuickDrive'),
@@ -139,26 +168,9 @@ function Get-QuickDriveCatalog {
     $stages = @{}
     foreach ($row in $stock.Stages) { $stages[$row.Id] = $row }
     $mods = Join-Path $GameRoot 'acr/Content/Paks/~mods'
-    $tocs = @{}
-    # Descriptors contain a basename. Only the two documented mount locations
-    # participate. Never choose between duplicate providers, even by hash.
-    $directory = $mods
-    $nested = $false
-    foreach ($part in @('', 'Stages', 'Contour Community Stages')) {
-        if ($part) { $directory = Join-Path $directory $part }
-        $item = Get-Item -LiteralPath $directory -Force -ErrorAction SilentlyContinue
-        if (!$item -or !$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { break }
-        if ($part -eq 'Stages') { continue }
-        foreach ($file in @(Get-ChildItem -LiteralPath $directory -Filter '*.utoc' -File -Force -ErrorAction SilentlyContinue)) {
-            if ($part) { $nested = $true }
-            if ($tocs.ContainsKey($file.Name) -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                $tocs[$file.Name] = $null
-            } else {
-                $tocs[$file.Name] = $file
-            }
-        }
-    }
-    if ($Bridge -and !$nested) {
+    $index = Get-QuickDriveMenuIndex $mods
+    $tocs = $index.Tocs
+    if ($Bridge -and $index.Flat) {
         # The project installation can share its private, build-specific catalog
         # with the portable UI. Only accept a scan of this exact mounted mod set.
         $cached = Join-Path (Split-Path -Parent $Bridge) 'session-catalog.json'
@@ -193,9 +205,9 @@ function Get-QuickDriveCatalog {
             if ($d.schema -ne 1 -or $d.build -cne $Build -or $d.provider -notmatch '\A[\w. -]+\.utoc\z' -or
                 $d.sha256 -notmatch '\A[0-9a-fA-F]{64}\z' -or !$tocs.ContainsKey($d.provider)) { continue }
             $provider = $tocs[$d.provider]
-            if (!$provider) { continue }
+            if (!$provider -or !$provider.Length) { continue }
             $payload = Get-Item -LiteralPath ([IO.Path]::ChangeExtension($provider.FullName,'.ucas')) -Force -ErrorAction SilentlyContinue
-            if (!$payload -or $payload.PSIsContainer -or ($payload.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            if (!$payload -or $payload.PSIsContainer -or !$payload.Length -or ($payload.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
                 (Get-FileHash -LiteralPath $provider.FullName -Algorithm SHA256).Hash -ne $d.sha256) { continue }
             $audited = if ($legacyLengths -and $legacyLengths.PSObject.Properties[$d.sha256]) { $legacyLengths.PSObject.Properties[$d.sha256].Value }
             foreach ($row in @($d.stages)) {

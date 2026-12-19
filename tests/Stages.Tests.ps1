@@ -36,12 +36,13 @@ try {
     $manifest.files.Remove('../outside.py')
     [IO.File]::WriteAllText($manifestPath,($manifest|ConvertTo-Json -Depth 5))
     $mods=Join-Path $fixture 'acr/Content/Paks/~mods'
-    [void][IO.Directory]::CreateDirectory($mods)
+    $group=Join-Path $mods 'Stages/Other author'
+    [void][IO.Directory]::CreateDirectory($group)
     $user=Join-Path $fixture 'user'
     [void][IO.Directory]::CreateDirectory((Join-Path $user 'catalogs'))
-    [IO.File]::WriteAllText((Join-Path $mods 'fixture.utoc'),'menu')
-    [IO.File]::WriteAllText((Join-Path $mods 'fixture.ucas'),'data')
-    $descriptor=@{schema=1;build='26756580';provider='fixture.utoc';sha256=(Get-FileHash (Join-Path $mods 'fixture.utoc')).Hash;
+    [IO.File]::WriteAllText((Join-Path $group 'fixture.utoc'),'menu')
+    [IO.File]::WriteAllText((Join-Path $group 'fixture.ucas'),'data')
+    $descriptor=@{schema=1;build='26756580';provider='fixture.utoc';sha256=(Get-FileHash (Join-Path $group 'fixture.utoc')).Hash;
         stages=@(@{id='UnmanagedFullForward';world='Unmanaged';name='Original mod';region='Test'},
             @{id='ContourLidar111111111111FullForward';world='ContourLidar111111111111';name='One';region='Test'})}
     [IO.File]::WriteAllText((Join-Path $user 'catalogs/fixture.json'),($descriptor|ConvertTo-Json -Depth 6))
