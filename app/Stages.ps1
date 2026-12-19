@@ -129,6 +129,11 @@ function Get-QuickDriveInstalledStages {
         $rows[$row.World]=[pscustomobject]@{Id=$row.Id;World=$row.World;Name=$row.Name;Bytes=0;
             CanUninstall=$false;Managed=$false;Reason=$(if ($providerError) {$providerError} else {'No supported installation record. Use the original mod installer.'})}
     }
+    foreach ($row in $catalog.Unregistered) {
+        if ($rows.ContainsKey($row.World)) { continue }
+        $rows[$row.World]=[pscustomobject]@{Id='';World=$row.World;Name="$($row.Name) (needs menu)";Bytes=0;
+            CanUninstall=$false;Managed=$false;Reason='No matching stage menu. Use Launch in ACR Launcher to refresh its merged tables, then reopen Quick Drive.'}
+    }
     return [pscustomobject]@{Stages=@($rows.Values | Sort-Object Name,Id);Pending=$pending;ServiceError=$providerError;ServiceMissing=$serviceMissing}
 }
 

@@ -67,7 +67,7 @@ try {
                         $row | Add-Member -NotePropertyName snow_allowed -NotePropertyValue (Test-QDSnowAllowed $row.World $install.Build)
                         $row | Add-Member -NotePropertyName weather -NotePropertyValue @(Get-QDWeatherOptions $row.World $install.Build)
                     }
-                    Write-QDJson @{build=$install.Build; stages=$catalog.Stages; cars=$catalog.Cars;
+                    Write-QDJson @{build=$install.Build; stages=$catalog.Stages; cars=$catalog.Cars; unregistered=$catalog.Unregistered;
                         snow_percent=@{min=0; max=100}; wetness_percent=@{min=0; max=100; weather_minimums=$script:QDMinWetness};
                         saved=$catalog.Saved; modes=@('hotlap','freedrive'); times=@($script:QDTimeLabels.Keys); adapter_ready=$install.Ready}
                 } else {

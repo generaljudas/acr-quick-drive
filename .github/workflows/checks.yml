@@ -20,6 +20,8 @@ jobs:
         run: |
           .\tests\Game.Tests.ps1
           .\tests\Catalog.Tests.ps1
+          python .\tests\test_stage_discovery.py
+          if ($LASTEXITCODE -ne 0) { throw 'Automatic discovery failed' }
           .\tests\Test-Session.ps1
           .\tests\Stages.Tests.ps1
           .\build\TestDesktopUpdate.ps1
