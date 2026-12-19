@@ -132,7 +132,7 @@ function Get-QuickDriveInstalledStages {
     foreach ($row in $catalog.Unregistered) {
         if ($rows.ContainsKey($row.World)) { continue }
         $rows[$row.World]=[pscustomobject]@{Id='';World=$row.World;Name="$($row.Name) (needs menu)";Bytes=0;
-            CanUninstall=$false;Managed=$false;Reason='No matching stage menu. Close ACR and ACR Launcher, then choose Merge menu here.'}
+            CanUninstall=$false;Managed=$false;Reason='No matching menu entry. Quick Drive checks automatically on return to the picker. Use Merge menu to retry.'}
     }
     return [pscustomobject]@{Stages=@($rows.Values | Sort-Object Name,Id);Pending=$pending;ServiceError=$providerError;ServiceMissing=$serviceMissing}
 }

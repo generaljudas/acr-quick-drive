@@ -89,7 +89,38 @@ internal static class MenuMerge {
         return tables.GetMethod("Check").Invoke(null,new object[]{game,mods});
     }
 
-    static void Run(string root, bool apply) {
+    // The last mod was removed. Keep the complete generated trio off the
+    // mount so the next scan sees stock tables. Never delete launcher state.
+    internal static string ArchiveMenu(string root, string mods) {
+        string parent = root;
+        if ((File.GetAttributes(mods) & FileAttributes.ReparsePoint) != 0) {
+            // Compile with Framework csc, run under the pinned .NET 10 host.
+            var resolve = typeof(DirectoryInfo).GetMethod("ResolveLinkTarget",new[]{typeof(bool)});
+            Require(resolve != null, "Cannot resolve the mod mount.");
+            mods = ((DirectoryInfo)resolve.Invoke(new DirectoryInfo(mods),new object[]{true})).FullName;
+            if (!String.Equals(Path.GetPathRoot(mods),Path.GetPathRoot(root),StringComparison.OrdinalIgnoreCase))
+                parent = Path.GetDirectoryName(mods);
+            Require(!String.IsNullOrEmpty(parent), "Cannot archive beside a drive root.");
+        }
+        Require(!(parent + Path.DirectorySeparatorChar).StartsWith(mods + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase), "The recovery folder must be outside the mod mount.");
+        Plain(parent);
+        Plain(mods);
+        string output = Path.Combine(mods,Folder);
+        CheckOutput(output);
+        string[] indexes = Directory.GetFiles(output,"*.utoc");
+        Require(indexes.Length == 1 && new FileInfo(indexes[0]).Length <= 1024*1024,
+                "Unexpected shared menu index.");
+        string index = Encoding.ASCII.GetString(File.ReadAllBytes(indexes[0]));
+        Require(index.StartsWith("-==--==--==--==-",StringComparison.Ordinal)
+                && index.Contains("DT_TracksVariants.uasset") && index.Contains("DT_Levels.uasset"),
+                "Cannot identify the old stage menu. Left it in place.");
+        string archive = Path.Combine(parent,"QuickDrive-previous-menu-" + Guid.NewGuid().ToString("N"));
+        Directory.Move(output,archive);
+        return archive;
+    }
+
+    static void Run(string root, string action) {
         string paks = Path.Combine(root,@"acr\Content\Paks");
         string mods = Path.Combine(paks,"~mods");
         string output = Path.Combine(mods,Folder);
@@ -133,9 +164,21 @@ internal static class MenuMerge {
             Console.WriteLine("Current|No stage menu changes needed.");
             return;
         }
-        Require(Get(status,"Need").ToString() != "OwnPakLeft","Remove an unused shared menu in ACR Launcher.");
+        if (Get(status,"Need").ToString() == "OwnPakLeft") {
+            if (action == "Check") {
+                Console.WriteLine("Obsolete|Archive the unused shared menu from " + output);
+                return;
+            }
+            Require(action == "Archive", "The mod list changed. Check the menu again.");
+            Idle(root);
+            Require(Get(Status(scanner,tables,game),"Need").ToString() == "OwnPakLeft",
+                    "The mod list changed. Check the menu again.");
+            Console.WriteLine("Merged|Unused menu moved to " + ArchiveMenu(root,mods));
+            return;
+        }
+        Require(action != "Archive","The mod list changed. Check the menu again.");
         string stem = (string)tables.GetMethod("StemAfter").Invoke(null,new[]{Get(status,"Mods")});
-        if (!apply) {
+        if (action == "Check") {
             Console.WriteLine("Needed|"+Path.Combine(output,stem)+" (.pak, .utoc, .ucas)");
             return;
         }
@@ -160,12 +203,12 @@ internal static class MenuMerge {
     public static int Main(string[] args) {
         Console.OutputEncoding = new UTF8Encoding(false);
         try {
-            Require(args.Length == 3 && args[1] == Build && (args[2] == "Check" || args[2] == "Merge"),
+            Require(args.Length == 3 && args[1] == Build && (args[2] == "Check" || args[2] == "Merge" || args[2] == "Archive"),
                 "Unsupported build or menu command.");
             bool created;
             using (var mutex = new Mutex(true,@"Local\QuickDriveSharedMenu",out created)) {
                 Require(created,"A menu operation is already running.");
-                Run(Path.GetFullPath(args[0]),args[2] == "Merge");
+                Run(Path.GetFullPath(args[0]),args[2]);
             }
             return 0;
         } catch (Exception e) {

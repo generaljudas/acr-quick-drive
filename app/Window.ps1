@@ -1,4 +1,5 @@
 . (Join-Path $PSScriptRoot 'Theme.ps1')
+. (Join-Path $PSScriptRoot 'MenuMerge.ps1')
 
 function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     Add-Type -AssemblyName System.Windows.Forms
@@ -127,6 +128,9 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     $form.AcceptButton = $start
     $timer = New-Object Windows.Forms.Timer
     $timer.Interval = 400
+    $menuTimer = New-Object Windows.Forms.Timer
+    $menuTimer.Interval = 2000
+    $auto = @{Work=$null; Closing=$false; Seen=$null; Done=$null; Initial=$null}
     $ui = @{Run=$null; Install=$null; Stages=@(); Cars=@(); Times=@(); Weather=@(); Wetness=@(); Snow=@()}
     $pickers = @($stageBox,$carBox,$modeBox,$timeBox,$weatherBox,$wetnessBox,$snowBox,$logos)
     $weatherBox.Add_SelectedIndexChanged({
@@ -171,7 +175,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
         $form.Close()
     }
     $updateButton.Add_Click({
-        if ($ui.Run -or $update.Task) { return }
+        if ($ui.Run -or $update.Task -or $auto.Work) { return }
         $updateButton.Enabled = $false
         try {
             if ($update.Ticket) { & $installUpdate; return }
@@ -203,7 +207,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
                 $update.Release = $result
                 $updateButton.Text = "Update to $($result.Version)"
                 $updateButton.Visible = !$ui.Run
-                $updateButton.Enabled = !$ui.Run
+                $updateButton.Enabled = !$ui.Run -and !$auto.Work
             } else {
                 $update.Ticket = $result
                 if (!$update.Closing) { & $installUpdate }
@@ -224,6 +228,12 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     })
     $form.Add_FormClosing({
         param($sender,$eventArgs)
+        if ($auto.Work) {
+            $eventArgs.Cancel = $true
+            $auto.Closing = $true
+            $status.Text = 'Finishing the stage menu before closing...'
+            return
+        }
         if ($update.Release -and $update.Task) {
             $eventArgs.Cancel = $true
             $update.Closing = $true
@@ -232,6 +242,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
         }
     })
     $refreshConditions = {
+        if ($ui.Rebinding) { return }
         $previous = $timeBox.SelectedIndex
         $world = if ($stageBox.SelectedIndex -ge 0) { $ui.Stages[$stageBox.SelectedIndex].World }
         $build = if ($ui.Install) { $ui.Install.Build }
@@ -298,7 +309,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     $browse = New-Object Windows.Forms.Timer
     $browse.Interval = 80
     $browse.Add_Tick($showPreview)
-    $showStage = { $ui.Vehicle=$false; & $showPreview }
+    $showStage = { if (!$ui.Rebinding) { $ui.Vehicle=$false; & $showPreview } }
     $showCar = { $ui.Vehicle=$true; & $showPreview }
     $stageBox.Add_Enter($showStage)
     $stageBox.Add_MouseDown($showStage)
@@ -373,7 +384,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
                 if ($ui.Install.Ready -and $ui.Stages.Count -and $ui.Cars.Count) {
                     $start.Enabled = $true
                     $status.Text = if ($catalog.Unregistered.Count) {
-                        'Some maps need a menu. Choose Installed stages > Merge menu.'
+                        'Some maps need compatible menu entries. See Installed stages.'
                     } else { 'Start with ACR closed. The launcher takes you to the service park.' }
                 }
             }
@@ -382,8 +393,103 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
         & $showPreview
         foreach ($box in $pickers) { $box.Enabled = $ui.Install.Ready }
         $snowBox.Enabled = $ui.Install.Ready -and !$ui.Install.NeedsSnowAdapter -and $ui.Snow.Count -gt 1
+        $auto.Message = $status.Text
+        $auto.Done = $auto.Seen = $auto.Initial = $null
     }
+    # Two identical samples let a multi-file install settle. Only the desktop
+    # starts this timer. CLI discovery, previews, demos and form checks stay read-only.
+    $reloadMenu = {
+        $catalog = Get-QuickDriveCatalog -GameRoot $ui.Install.GameDirectory -Build $ui.Install.Build -Bridge $ui.Install.Bridge
+        $selected = if ($stageBox.SelectedIndex -ge 0) { $ui.Stages[$stageBox.SelectedIndex].Id }
+        $ui.Rebinding = $true
+        $stageBox.BeginUpdate()
+        try {
+            $ui.Stages = @($catalog.Stages | Sort-Object Region,Name,Id)
+            Set-QDRows $stageBox $ui.Stages $selected $true
+        } finally {
+            $stageBox.EndUpdate()
+            $ui.Rebinding = $false
+        }
+        & $refreshConditions
+        & $showPreview
+        if ($selected -and $selected -notin $ui.Stages.Id) {
+            $status.Text = 'The selected stage was removed. Choose another stage.'
+        } elseif ($catalog.Unregistered.Count) {
+            $status.Text = 'Some maps still need compatible menu entries. See Installed stages.'
+        }
+    }
+    $pollMenu = {
+        if ($auto.Work) {
+            if (!$auto.Work.Read.IsCompleted) { return }
+            $work = $auto.Work
+            try {
+                $result = $work.Worker.EndInvoke($work.Read)[0]
+                if (!$result -or $result.State -notin 'Current','Deferred','Merged') { throw 'No menu status returned.' }
+                $after = Get-QDMenuSnapshot $ui.Install.GameDirectory
+                if ($result.State -eq 'Deferred' -or $after.Inputs -cne $auto.Before.Inputs) {
+                    $auto.Seen = $null
+                    $status.Text = 'Waiting for stage changes to finish...'
+                } else {
+                    $status.Text = $auto.Message
+                    if ($result.State -eq 'Merged') { $status.Text = $result.Detail }
+                    if ($auto.Done -or $result.State -eq 'Merged' -or $after.Key -cne $auto.Initial) {
+                        if ($ui.Install.Ready -and $result.State -eq 'Current') { $status.Text = 'Stage list refreshed.' }
+                        & $reloadMenu
+                    }
+                    $auto.Done = $after.Key
+                }
+            } catch {
+                $auto.Done = $auto.Before.Key
+                $status.Text = 'Menu update paused. ' + $_.Exception.GetBaseException().Message
+            } finally {
+                $work.Worker.Dispose()
+                $auto.Work = $null
+                $menuTimer.Interval = 2000
+                $start.Enabled = $auto.StartEnabled
+                $manage.Enabled = $remove.Enabled = $true
+                $updateButton.Enabled = !$update.Task
+                if ($auto.Closing) { $form.Close() }
+            }
+            return
+        }
+        if ($auto.Paused -or !$form.Enabled -or $ui.Run -or $update.Installing -or ($update.Release -and $update.Task) -or
+            !$ui.Install.GameDirectory -or $ui.Install.Build -cne $script:QuickDriveBuild) { return }
+        try {
+            $snapshot = Get-QDMenuSnapshot $ui.Install.GameDirectory
+            if ($snapshot.Key -ceq $auto.Done) {
+                if ($auto.Seen -and $auto.Seen -cne $auto.Done) { $status.Text = $auto.Message }
+                $auto.Seen = $null
+                return
+            }
+            if (!$snapshot.Complete -or $snapshot.Key -cne $auto.Seen) {
+                $auto.Seen = $snapshot.Key
+                if (!$snapshot.Complete) { $status.Text = 'Waiting for complete stage packages...' }
+                return
+            }
+            if ($snapshot.Empty) {
+                $status.Text = $auto.Message
+                if ($auto.Done -or $auto.Initial -cne $snapshot.Key) { & $reloadMenu }
+                $auto.Done = $snapshot.Key
+                return
+            }
+            if (Test-QDMenuBusy) {
+                $status.Text = 'The menu will update when ACR, ACR Launcher and Contour are closed.'
+                return
+            }
+            if ($stageBox.DroppedDown -or $carBox.DroppedDown) { return }
+            $auto.Before = $snapshot
+            $auto.Work = Start-QDAutomaticMenu $ui.Install $snapshot.Key
+            $auto.StartEnabled = $start.Enabled
+            $start.Enabled = $manage.Enabled = $remove.Enabled = $updateButton.Enabled = $false
+            $status.Text = 'Checking and updating the stage menu...'
+            $menuTimer.Interval = 150
+        } catch {
+            $status.Text = 'Menu update paused. ' + $_.Exception.GetBaseException().Message
+        }
+    }
+    $menuTimer.Add_Tick($pollMenu)
     $start.Add_Click({
+        $auto.Paused = $true
         try {
             if (!$ui.Install.GameDirectory) {
                 $dialog = New-Object Windows.Forms.FolderBrowserDialog
@@ -429,14 +535,18 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
             $status.Text = 'Starting ACR through Steam...'
             $timer.Start()
         } catch { $status.Text = $_.Exception.Message }
+        finally { $auto.Paused = $false }
     })
     $manage.Add_LinkClicked({
+        $auto.Paused = $true
         try {
             Show-QDStagesWindow -Owner $form -Installation $ui.Install
             & $refresh
         } catch { $status.Text = $_.Exception.Message }
+        finally { $auto.Paused = $false }
     })
     $remove.Add_LinkClicked({
+        $auto.Paused = $true
         try {
             $plan = Get-QuickDriveRemovalPlan
             if ([Windows.Forms.MessageBox]::Show($form, $plan.Description, 'Remove local adapter?', 'YesNo', 'Question',
@@ -445,6 +555,7 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
                 & $refresh
             }
         } catch { $status.Text = $_.Exception.Message }
+        finally { $auto.Paused = $false }
     })
     $cancel.Add_Click({
         try { if ($ui.Run) { [void](Stop-QDRequest $ui.Run.Bridge $ui.Run.Request.id) } }
@@ -510,9 +621,16 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
                 $update.Task = $QDDesktopUpdate.Check()
                 $updateTimer.Start()
             }
+            $form.Add_Shown({
+                & $pollMenu
+                $auto.Initial = $auto.Seen
+                $menuTimer.Start()
+            })
             [void]$form.ShowDialog()
         }
     } finally {
+        $menuTimer.Dispose()
+        if ($auto.Work) { $auto.Work.Worker.Dispose() }
         $updateTimer.Dispose()
         if ($update.Cancellation) { $update.Cancellation.Dispose() }
         if ($update.Ticket -and !$update.Installing) { $QDDesktopUpdate.Discard($update.Ticket) }

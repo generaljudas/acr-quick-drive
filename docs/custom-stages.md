@@ -8,21 +8,25 @@ Quick Drive scans `~mods` and its ordinary subfolders, including files directly 
 
 ## Automatic discovery
 
-Install the mod’s matching `.pak`, `.utoc` and `.ucas` files together. Keep the mod’s menu package if it ships separately. Reopen Quick Drive. A Worldlaps stage with its menu can appear directly in the picker. The shared menu only enables variants whose map is present.
+Install the mod’s matching `.pak`, `.utoc` and `.ucas` files together. Keep the mod’s menu package if it ships separately. A Worldlaps stage with its menu can appear directly in the picker. The shared menu only enables variants whose map is present.
 
 Map-only mods such as Sando Chile need game menu entries. Check **Installed stages…** for maps marked **needs menu**. Both directions can appear when both maps and their variant rows are present.
 
 On build `26756580`, Quick Drive reads indexed, unsigned, unencrypted single-part IoStore packages and uncompressed menu assets. The highest numeric patch suffix wins for each of the four supported tables. Equal priorities are ambiguous. Quick Drive checks the variant, track, location, level and map path together before offering a session. Unsupported layouts may still need a descriptor. The CLI’s `Catalog` output lists map-only candidates separately under `unregistered`.
 
-## Merge the stage menu in Quick Drive
+## Automatic menu updates
 
-1. Finish installing or changing stages. Close ACR, ACR Launcher and Contour if running.
-2. Choose **Installed stages… → Merge menu**. Wait for the result, then close the stages window to refresh the picker.
+1. Install, remove, enable or disable stages. Close ACR, ACR Launcher and Contour when finished.
+2. Open Quick Drive or return to its main window. Give the files a few seconds to settle. Quick Drive checks whether the menu is current, updates it if needed and refreshes the picker. It keeps your selection if the stage is still available.
 3. Pick **Sando Chile - Bio Bio Forward** or **Reverse**. The shared ACR Launcher menu uses the suffixes `SandoChlBio` and `SandoChlBioRev` respectively.
 
 The Windows ZIP includes the offline menu builder. No ACR Launcher, Contour, Python installation or .NET 10 installation is required. Quick Drive reads your own Steam tables and enabled mods. It combines compatible Contour and Worldlaps menus and adds Free Practice entries for both directions of the supported Sando Chile Bio Bio release. It uses stock artwork for Chile. Unrecognized map-only mods still need menu entries from their author.
 
-Run **Merge menu** after changing enabled mods. Both builders use a single **AcrLauncher Merged Tables** folder under `~mods`. The standalone builder records its output hashes in `%LOCALAPPDATA%\CreatorRallyQuickDrive`. It replaces or removes only its own verified output. An existing shared menu with matching routes can stay in place. If a previous installation left a stale menu, close the game and move just that generated folder outside `~mods` before retrying. Keep original stage and menu packages installed.
+If an update pauses, check for incomplete packages and interrupted installations. Use **Installed stages… → Merge menu** to retry manually. The picker checks again after you close that window.
+
+Both builders use a single **AcrLauncher Merged Tables** folder under `~mods`. The standalone builder records its output hashes in `%LOCALAPPDATA%\CreatorRallyQuickDrive`. It replaces or removes only its own verified output. An existing shared menu with matching routes can stay in place. If a previous installation left a stale menu, close the game and move just that generated folder outside `~mods` before retrying. Keep original stage and menu packages installed.
+
+When ACR Launcher reports that the generated menu is no longer needed, Quick Drive moves the verified three-file menu outside the mod mount. Look for `QuickDrive-previous-menu-…` in the game root or beside the mod folder on another drive. This preserves the previous menu while restoring the original game tables.
 
 When the tested per-user ACR Launcher 0.1.0 tools, map and x64 .NET 10 are available, Quick Drive automatically uses their shared builder, status and report. Neither app needs to start the other. Only this integration needs space for temporary stock copies plus 1 GB if your `~mods` junction points to another drive. The standalone builder reads stock data in place. Browsing and session previews stay read-only.
 
