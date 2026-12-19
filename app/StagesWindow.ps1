@@ -64,7 +64,7 @@ function Show-QDStagesWindow {
     $dialog.FormBorderStyle='FixedDialog'; $dialog.MaximizeBox=$false
     $dialog.Font=New-Object Drawing.Font('Segoe UI',10)
     $intro=New-Object Windows.Forms.Label
-    $intro.Text='Merge menu combines enabled stages. No other launcher required. Close ACR, Contour and ACR Launcher if running. Stage files stay in place.'
+    $intro.Text='The menu updates automatically when you return to the picker. Close ACR, Contour and ACR Launcher first. Use Merge menu to retry.'
     $intro.SetBounds(20,18,680,42); $dialog.Controls.Add($intro)
     $list=New-Object Windows.Forms.ListView
     $list.AccessibleName='Installed custom stages'

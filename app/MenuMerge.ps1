@@ -25,7 +25,7 @@ function Invoke-QDStandaloneMenu([string]$GameRoot, [bool]$Check) {
     $lock = [Threading.Mutex]::new($true,'Local\QuickDriveSharedMenu',[ref]$created)
     try {
         if (!$created) { throw 'A menu operation is already running.' }
-        if (Get-Process -Name 'acr','acr-*','AssettoCorsaRally','AcrLauncher','Contour' -ErrorAction SilentlyContinue) {
+        if (Test-QDMenuBusy) {
             throw 'Close ACR, ACR Launcher and Contour before merging the stage menu.'
         }
         Assert-QdPlainPath $state
@@ -44,7 +44,7 @@ function Invoke-QDStandaloneMenu([string]$GameRoot, [bool]$Check) {
 }
 
 # Keep both builders out of the Windows PowerShell UI process.
-function Invoke-QDMenuWorker([string]$GameRoot, [string]$Build, [ValidateSet('Check','Merge')][string]$Action) {
+function Invoke-QDMenuWorker([string]$GameRoot, [string]$Build, [ValidateSet('Check','Merge','Archive')][string]$Action) {
     $hostPath = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'dotnet\dotnet.exe'
     $worker = Join-Path $PSScriptRoot 'MenuMerge.exe'
     if (![IO.File]::Exists($hostPath)) { throw 'Install the x64 .NET 10 runtime to merge stage menus.' }
@@ -69,7 +69,7 @@ function Invoke-QDMenuProcess([string]$HostPath, [string]$Arguments) {
         $process.WaitForExit()
         $diagnostic = $errors.GetAwaiter().GetResult()
         if ($message -match '(?s)^Error\|(.+)$') { throw $Matches[1] }
-        if ($process.ExitCode -or $message -notmatch '(?s)^(Current|Needed|Merged)\|(.+)$') {
+        if ($process.ExitCode -or $message -notmatch '(?s)^(Current|Needed|Merged|Obsolete)\|(.+)$') {
             if ($diagnostic -match 'Microsoft.NETCore.App') { throw 'Install the x64 .NET 10 runtime to merge stage menus.' }
             throw "Could not run the stage menu builder. $diagnostic"
         }
@@ -134,6 +134,10 @@ function Invoke-QDMenuMerge {
     }
     if (!(Test-QDSharedMenuTools)) { return Invoke-QDStandaloneMenu $GameRoot $Check.IsPresent }
     $status = Invoke-QDMenuWorker $GameRoot $Build Check
+    if ($status.State -eq 'Obsolete') {
+        if ($Check) { return [pscustomobject]@{State='Needed'; Detail=$status.Detail} }
+        return Invoke-QDMenuWorker $GameRoot $Build Archive
+    }
     if ($Check -or $status.State -eq 'Current') { return $status }
     $paks = Join-Path $GameRoot 'acr\Content\Paks'
     $mount = Get-Item -LiteralPath (Join-Path $paks '~mods') -Force -ErrorAction Stop
@@ -149,4 +153,93 @@ function Invoke-QDMenuMerge {
         }
     }
     return Invoke-QDMenuWorker $GameRoot $Build Merge
+}
+
+# Metadata only. Watch the shared output too so a refresh in ACR Launcher
+# invalidates the picker. Never count a generated menu as a stage input.
+function Get-QDMenuSnapshot([string]$GameRoot) {
+    $mods = Join-Path $GameRoot 'acr\Content\Paks\~mods'
+    $output = Join-Path $mods 'AcrLauncher Merged Tables'
+    $inputs = [Collections.Generic.List[string]]::new()
+    $generated = [Collections.Generic.List[string]]::new()
+    $stack = [Collections.Generic.Stack[IO.DirectoryInfo]]::new()
+    $pairs = @{}
+    $complete = $true
+    if ([IO.Directory]::Exists($mods)) { $stack.Push([IO.DirectoryInfo]::new($mods)) }
+    while ($stack.Count) {
+        $dir = $stack.Pop()
+        foreach ($file in $dir.EnumerateFileSystemInfos()) {
+            if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Linked mod child. Check $($file.Name)."
+            }
+            if ($file -is [IO.DirectoryInfo]) {
+                $stack.Push($file)
+                continue
+            }
+            if ($file.Extension -notin '.utoc','.ucas','.pak') { continue }
+            $stamp = "$($file.FullName)|$($file.Length)|$($file.LastWriteTimeUtc.Ticks)"
+            if ($dir.FullName -ieq $output) { $generated.Add($stamp); continue }
+            $inputs.Add($stamp)
+            $stem = [IO.Path]::ChangeExtension($file.FullName,$null)
+            $bit = switch ($file.Extension) { '.pak' {1} '.utoc' {2} '.ucas' {4} }
+            $pairs[$stem] = [int]$pairs[$stem] -bor $bit
+            if (!$file.Length) { $complete = $false }
+        }
+    }
+    # Plain pak-only mods are valid. IoStore packages arrive in three pieces.
+    foreach ($mask in $pairs.Values) { if ($mask -notin 1,7) { $complete = $false } }
+    $inputs.Sort([StringComparer]::Ordinal)
+    $generated.Sort([StringComparer]::Ordinal)
+    $key = $GameRoot + "|" + ($inputs -join "|")
+    [pscustomobject]@{
+        Inputs=$key; Key=$key + "||" + ($generated -join "|")
+        Complete=$complete; Empty=(!$inputs.Count -and !$generated.Count)
+    }
+}
+
+function Test-QDMenuBusy {
+    return [bool](Get-Process -Name 'acr','acr-*','AssettoCorsaRally*','AcrLauncher','Contour','Contour*Setup*' -ErrorAction SilentlyContinue)
+}
+
+function Invoke-QDAutomaticMenu([string]$GameRoot,[string]$Build,[string]$Expected) {
+    $later = [pscustomobject]@{State='Deferred'; Detail='Waiting for stage changes to finish.'}
+    if (Test-QDMenuBusy) { return $later }
+    try {
+        $status = Invoke-QDMenuMerge $GameRoot $Build -Check
+        if ($status.State -eq 'Current') { return $status }
+        # Never merge through an interrupted Contour install or removal.
+        try {
+            $managed = Invoke-QDStageService -Action list -GameRoot $GameRoot
+            if ($managed.pending) { throw 'Recover the interrupted change in Installed stages first.' }
+        } catch [IO.FileNotFoundException] {
+            # No optional management service on a standalone installation.
+            if ([IO.File]::Exists((Join-Path $env:LOCALAPPDATA 'CreatorRallyQuickDrive\providers\contour.json'))) { throw }
+        }
+        $now = Get-QDMenuSnapshot $GameRoot
+        if (!$now.Complete -or $now.Key -cne $Expected -or (Test-QDMenuBusy)) { return $later }
+        return Invoke-QDMenuMerge $GameRoot $Build
+    } catch {
+        $message = $_.Exception.GetBaseException().Message
+        if ($message -match 'menu operation is already running|Close ACR,|mod list changed|Mods changed during merge') {
+            return $later
+        }
+        throw
+    }
+}
+
+function Start-QDAutomaticMenu($Installation,[string]$Expected) {
+    $settings = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+    $settings.ExecutionPolicy = Get-ExecutionPolicy
+    $worker = [PowerShell]::Create($settings)
+    try {
+        [void]$worker.AddScript({
+            param($Directory,$GameRoot,$Build,$Expected)
+            $ErrorActionPreference = 'Stop'
+            . (Join-Path $Directory 'Game.ps1')
+            . (Join-Path $Directory 'Stages.ps1')
+            . (Join-Path $Directory 'MenuMerge.ps1')
+            Invoke-QDAutomaticMenu $GameRoot $Build $Expected
+        }).AddArgument($PSScriptRoot).AddArgument($Installation.GameDirectory).AddArgument($Installation.Build).AddArgument($Expected)
+        return [pscustomobject]@{ Worker=$worker; Read=$worker.BeginInvoke() }
+    } catch { $worker.Dispose(); throw }
 }

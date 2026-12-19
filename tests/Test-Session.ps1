@@ -205,6 +205,56 @@ try {
         $form.mode -like 'Free Roam*' -and !$form.skip_logos -and $form.time_of_day -like '*15:45*' -and
         $form.snow_enabled -and $form.snow -ceq '65%' -and $form.snow_options.Count -eq 22 -and
         $form.weather -ceq 'Storm' -and $form.wetness -ceq '75%' -and $form.wetness_options[1] -ceq '25%') 'Update lost the active selection.'
+    # Exercise desktop polling without showing a form or invoking any real builder.
+    $watch = @{Count=0; Busy=$true; State='Merged'}
+    function Test-QDMenuBusy { $watch.Busy }
+    function Start-QDAutomaticMenu($Installation,$Expected) {
+        $watch.Count++
+        $worker = [PowerShell]::Create()
+        [void]$worker.AddScript({param($value) [pscustomobject]@{State=$value; Detail='Updated'}}).AddArgument($watch.State)
+        [pscustomobject]@{Worker=$worker; Read=$worker.BeginInvoke()}
+    }
+    $group = Join-Path $testBridge 'acr\Content\Paks\~mods\Stages\Community'
+    [void][IO.Directory]::CreateDirectory($group)
+    function Write-TestPackage([string]$Name) {
+        foreach ($ext in 'utoc','ucas','pak') { [IO.File]::WriteAllText("$group\$Name.$ext",'fake') }
+    }
+    Write-TestPackage 'First'
+    Show-QDWindow -CheckForm | Out-Null
+    Assert-That (!$watch.Count) 'Form check started a menu change.'
+    Show-QDWindow -Demo {
+        $finish = {
+            Assert-That ($auto.Work -and !$start.Enabled -and !$manage.Enabled) "Expected busy menu. $($status.Text)"
+            Assert-That ($auto.Work.Read.AsyncWaitHandle.WaitOne(5000)) 'Menu worker timed out.'
+            & $pollMenu
+            Assert-That (!$auto.Work -and $manage.Enabled -and $start.Enabled -and $auto.Done) "Menu completion failed. $($status.Text)"
+        }
+        $before = @($pickers | ForEach-Object { $_.Text })
+        & $pollMenu
+        & $pollMenu
+        Assert-That (!$watch.Count) 'Started while another launcher was busy.'
+        $watch.Busy = $false
+        & $pollMenu
+        & $finish
+        & $pollMenu
+        & $pollMenu
+        Assert-That ($watch.Count -eq 1) 'Unchanged packages triggered another merge.'
+        [IO.File]::WriteAllText("$group\Second.utoc",'fake')
+        & $pollMenu
+        & $pollMenu
+        Write-TestPackage 'Second'
+        & $pollMenu
+        Assert-That ($watch.Count -eq 1) 'Partial or changing packages triggered a merge.'
+        & $pollMenu
+        & $finish
+        foreach ($ext in 'utoc','ucas','pak') { [IO.File]::Delete("$group\First.$ext") }
+        $watch.State = 'Current'
+        & $pollMenu
+        & $pollMenu
+        & $finish
+        $after = @($pickers | ForEach-Object { $_.Text })
+        Assert-That ($watch.Count -eq 3 -and !(Compare-Object $before $after -SyncWindow 0)) 'Menu refresh lost selections or missed removal.'
+    }
     $QDUpdateResume = '{"Stage":"Other","Car":"TestCar","Time":"night","Mode":0,"Logos":true}'
     $form = Show-QDWindow -CheckForm
     Assert-That (!$form.snow_enabled -and $form.snow -ceq 'Game setting' -and $form.snow_options.Count -eq 1 -and

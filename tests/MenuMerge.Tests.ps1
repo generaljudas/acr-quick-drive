@@ -30,6 +30,7 @@ try {
     Add-Type -TypeDefinition ($source + @'
 public static class MenuTest {
     public static void Validate(string dir) { MenuMerge.CheckOutput(dir); }
+    public static string Archive(string root, string mods) { return MenuMerge.ArchiveMenu(root,mods); }
 }
 '@)
     [MenuTest]::Validate($menu)
@@ -39,6 +40,11 @@ public static class MenuTest {
     [IO.File]::WriteAllText("$prefix.ucas",'data')
     [IO.File]::WriteAllText("$prefix.pak",'pak')
     [MenuTest]::Validate($menu)
+    Assert-MenuBlock { [MenuTest]::Archive($game,$mods) } '*Cannot identify*'
+    [IO.File]::WriteAllText("$prefix.utoc",'-==--==--==--==- DT_Levels.uasset DT_TracksVariants.uasset')
+    $archive = [MenuTest]::Archive($game,$mods)
+    Assert-MenuTest (!(Test-Path -LiteralPath $menu) -and @(Get-ChildItem -LiteralPath $archive).Count -eq 3) 'Old menu still active or not preserved.'
+    [void][IO.Directory]::CreateDirectory($menu)
     [IO.File]::WriteAllText((Join-Path $menu 'unrelated.txt'),'untouched')
     Assert-MenuBlock { [MenuTest]::Validate($menu) } '*Unexpected files*'
 
@@ -70,6 +76,24 @@ public static class MenuTest {
     Assert-MenuBlock { Invoke-QDMenuOnModDrive $paks $mods '26756580' } '*Cannot safely stage*'
     Assert-MenuTest (!(Get-ChildItem -LiteralPath $fixture -Directory -Filter 'QuickDriveMenu-*')) 'Staging leaked.'
     Assert-MenuTest ([IO.File]::ReadAllText($original) -eq 'original') 'Source changed.'
+    function Test-QDMenuBusy { $false }
+    function Invoke-QDStageService { [pscustomobject]@{pending=$test.Pending} }
+    $test.Need=$false
+    $test.Writes=0
+    function Invoke-QDMenuWorker($GameRoot,$Build,$Action) {
+        if ($Action -ne 'Check') { $test.Writes++; return [pscustomobject]@{State='Merged'} }
+        [pscustomobject]@{State=$(if ($test.Need) {'Needed'} else {'Current'})}
+    }
+    $mount=Join-Path $paks '~mods'
+    [void][IO.Directory]::CreateDirectory($mount)
+    $key=(Get-QDMenuSnapshot $game).Key
+    Assert-MenuTest ((Invoke-QDAutomaticMenu $game '26756580' $key).State -eq 'Current') 'Current shared menu was changed.'
+    $test.Need=$true
+    $test.Pending=@('interrupted')
+    Assert-MenuBlock { Invoke-QDAutomaticMenu $game '26756580' $key } '*Recover the interrupted*'
+    $test.Pending=@()
+    Assert-MenuTest ((Invoke-QDAutomaticMenu $game '26756580' 'old').State -eq 'Deferred' -and !$test.Writes) 'Changed inputs were published.'
+    Assert-MenuTest ((Invoke-QDAutomaticMenu $game '26756580' $key).State -eq 'Merged' -and $test.Writes -eq 1) 'Expected one shared merge.'
     Write-Output 'Menu checks passed for output ownership, no-op, unsupported build and temporary input cleanup.'
 } finally {
     $full=[IO.Path]::GetFullPath($fixture)
