@@ -70,6 +70,14 @@ try {
     [Windows.Forms.Application]::EnableVisualStyles()
     Copy-Item (Join-Path $PSScriptRoot '../app/StagesWindow.ps1') $fixture
     [IO.File]::WriteAllText((Join-Path $fixture 'Catalog.ps1'), '')
+    [IO.File]::WriteAllText((Join-Path $fixture 'Game.ps1'), '')
+    [IO.File]::WriteAllText((Join-Path $fixture 'MenuMerge.ps1'), @'
+function Invoke-QDMenuMerge($GameRoot,$Build) {
+    if ($Build -ne '26756580') {throw 'Missing build'}
+    Start-Sleep -Milliseconds 300
+    [pscustomobject]@{Detail='Fixture menu merged.'}
+}
+'@)
     [IO.File]::WriteAllText((Join-Path $fixture 'Stages.ps1'), @'
 function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
     if (Test-Path (Join-Path $GameRoot 'fail')) { throw 'Fixture scan failed' }
@@ -99,6 +107,7 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
             $rows=$window.Controls | Where-Object {$_ -is [Windows.Forms.ListView]}
             $status=$window.Controls | Where-Object AccessibleName -eq 'Stage management status'
             $reload=$window.Controls | Where-Object Text -eq 'Refresh'
+            $merge=$window.Controls | Where-Object Text -eq 'Merge menu'
             $dismiss=$window.CancelButton
             switch ($check.Phase) {
                 'loading' {
@@ -132,6 +141,15 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
                 'loaded' {
                     if (!$reload.Enabled) {return}
                     Assert-StageTest (!$bar.Visible -and $rows.Items[0].Text -ceq 'Fixture stage') 'Scan result was not displayed.'
+                    $check.Phase='merging'
+                    $merge.PerformClick()
+                    Assert-StageTest ($bar.Visible -and !$merge.Enabled -and !$reload.Enabled -and !$dismiss.Enabled) 'Merge controls not locked.'
+                    $window.Close()
+                    Assert-StageTest $window.Visible 'Closing interrupted a menu change.'
+                }
+                'merging' {
+                    if (!$reload.Enabled) {return}
+                    Assert-StageTest ($status.Text -like 'Fixture menu merged.*' -and $merge.Enabled) 'Merge did not refresh the view.'
                     [IO.File]::WriteAllText((Join-Path $fixture 'fail'),'')
                     $check.Phase='failed'
                     $reload.PerformClick()

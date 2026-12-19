@@ -225,9 +225,13 @@ namespace QuickDrive {
                     return row;
                 }
                 int p = start+10;
-                if (properties == 22 && bytes[start+8] == 0 && p+9 <= end &&
-                    bytes[p+4] == 255 && Int(p+5) == 1) {
-                    using (var text = new BinaryReader(new MemoryStream(bytes,p+9,end-p-9)))
+                // Rows synthesized by the shared builder have a 32-bit zero
+                // mask before the first FText. Bit 0 means the label is absent.
+                bool masked = bytes[start+8] == 128;
+                int label = masked ? p+4 : p;
+                if (properties == 22 && label+9 <= end && (!masked || (bytes[p] & 1) == 0) &&
+                    bytes[label+4] == 255 && Int(label+5) == 1) {
+                    using (var text = new BinaryReader(new MemoryStream(bytes,label+9,end-label-9)))
                         row.Label = FString(text);
                 }
                 // ACR row handles store two FNames after a two-property header.

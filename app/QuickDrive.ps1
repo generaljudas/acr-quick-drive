@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('UI','Catalog','Preview','Start','Status','Cancel','InstalledStages','UninstallPlan','Uninstall','RecoverUninstall')][string]$Action = 'UI',
+    [ValidateSet('UI','Catalog','Preview','Start','Status','Cancel','InstalledStages','MenuStatus','MergeMenu','UninstallPlan','Uninstall','RecoverUninstall')][string]$Action = 'UI',
     [string]$Stage,
     [string]$Car,
     [ValidateSet('hotlap','freedrive')][string]$Mode = 'hotlap',
@@ -50,6 +50,11 @@ try {
     } else {
         $install = Get-QuickDriveInstallation
         switch ($Action) {
+            { $_ -in 'MenuStatus','MergeMenu' } {
+                if (!$install.GameDirectory) { throw $install.Detail }
+                . (Join-Path $PSScriptRoot 'MenuMerge.ps1')
+                Write-QDJson (Invoke-QDMenuMerge -GameRoot $install.GameDirectory -Build $install.Build -Check:($Action -eq 'MenuStatus'))
+            }
             'InstalledStages' {
                 if (!$install.GameDirectory) { throw $install.Detail }
                 Write-QDJson (Get-QuickDriveInstalledStages -GameRoot $install.GameDirectory -Build $install.Build -Bridge $install.Bridge)

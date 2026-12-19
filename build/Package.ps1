@@ -14,6 +14,7 @@ $launcher = $temporary + '.exe'
 $updater = $temporary + '.updater.exe'
 $files = @(
     'preview/NOTICES.txt', 'docs/stage-previews.md', 'app/preview.exe',
+    'app/MenuMerge.ps1', 'app/MenuMerge.exe', 'app/MenuMerge.runtimeconfig.json',
     'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/QuickDrive.ico', 'app/Catalog.ps1', 'app/StockStageLengths.json', 'app/CarSpecs.json', 'app/Liveries.ps1',
     'app/Game.ps1', 'app/Install.ps1', 'app/RuntimeArchive.ps1', 'app/SetupWindow.ps1', 'app/StageDiscovery.cs',
     'app/QuickDrive.ps1', 'app/Session.ps1', 'app/Window.ps1', 'app/Theme.ps1',

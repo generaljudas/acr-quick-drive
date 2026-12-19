@@ -81,7 +81,8 @@ def menu(routes):
                 rows.append(row(track) + handle("Levels", world) + handle("TracksLocations", "Hills")
                             + handle("TracksVariants", variant))
             elif table == "TracksVariants":
-                rows.append(row(variant) + ints(0) + b"\xff" + ints(1) + string("Drive "+world)
+                header = key(variant) + b"\x80\x2d" + ints(1 << 21) if world == "HillRev" else row(variant)
+                rows.append(header + ints(0) + b"\xff" + ints(1) + string("Drive "+world)
                             + handle("Tracks", track) + handle("TireCompoundsSets", "Gravel")
                             + struct.pack("<f", 8.75))
         if table == "TracksLocations":

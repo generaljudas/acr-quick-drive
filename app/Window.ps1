@@ -372,7 +372,9 @@ function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
                 Set-QDRows $carBox $ui.Cars $catalog.Saved.Car $false
                 if ($ui.Install.Ready -and $ui.Stages.Count -and $ui.Cars.Count) {
                     $start.Enabled = $true
-                    $status.Text = 'Start with ACR closed. The launcher takes you to the service park.'
+                    $status.Text = if ($catalog.Unregistered.Count) {
+                        'Some maps need a menu. Choose Installed stages > Merge menu.'
+                    } else { 'Start with ACR closed. The launcher takes you to the service park.' }
                 }
             }
         } catch { $status.Text = $_.Exception.Message }

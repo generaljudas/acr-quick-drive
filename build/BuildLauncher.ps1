@@ -16,6 +16,8 @@ if (!(Test-Path -LiteralPath $compiler -PathType Leaf) -or !(Test-Path -LiteralP
 }
 
 $OutputPath = [IO.Path]::GetFullPath($OutputPath)
+& $compiler /nologo /target:exe /platform:x64 /optimize+ "/out:$root\app\MenuMerge.exe" (Join-Path $root 'app/MenuMerge.cs')
+if ($LASTEXITCODE -ne 0) { throw "Menu helper compilation failed with exit code $LASTEXITCODE." }
 $updateReferences = @('/r:System.Windows.Forms.dll','/r:System.Web.Extensions.dll','/r:System.Net.Http.dll',
     '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll')
 if ($UpdaterPath) {
