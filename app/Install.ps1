@@ -84,11 +84,26 @@ function Write-QdReceipt($Receipt, [switch]$New) {
     } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
 }
 
-function Test-QdFiles($Game, $Files) {
+function Test-QdFiles($Game, $Files, [switch]$ForLaunch) {
     foreach ($name in $Files.Keys) {
         $p = Join-Path $Game.Win64 $name
         Assert-QdPlainPath $p
-        if (![IO.File]::Exists($p) -or (Get-QdFileHash $p) -cne $Files[$name]) { return $false }
+        if (![IO.File]::Exists($p)) { return $false }
+        $hash = Get-QdFileHash $p
+        if ($hash -ceq $Files[$name]) { continue }
+        # ACR Launcher can add its own entry and normalize the file to CRLF.
+        # Recognize these lists only for readiness. Ownership, setup, updates
+        # and removal continue to require the original receipt and hashes.
+        if (!$ForLaunch -or $name -cne 'ue4ss/Mods/mods.txt') { return $false }
+        $session = 'CreatorRallySession : 1'
+        $known = foreach ($eol in "`n","`r`n") {
+            Get-QdHash ($script:QuickDriveText.GetBytes($session+$eol))
+            foreach ($extras in 'AcrLauncherExtras : 1','AcrLauncherExtras : 0') {
+                Get-QdHash ($script:QuickDriveText.GetBytes($session+$eol+$extras+$eol))
+                Get-QdHash ($script:QuickDriveText.GetBytes($extras+$eol+$session+$eol))
+            }
+        }
+        if ($hash -cnotin $known) { return $false }
     }
     return $true
 }
@@ -162,7 +177,7 @@ function Get-QuickDriveInstallation {
                 $s.Detail = 'Close ACR and choose Update add-on to review the session script change.'
                 return [pscustomobject]$s
             }
-            if (!(Test-QdFiles $g (Get-QdManifest $s.Bridge))) { throw 'The Quick Drive add-on is incomplete or has changed. Close ACR and choose Remove adapter to review what can be cleaned up, then set up again.' }
+            if (!(Test-QdFiles $g (Get-QdManifest $s.Bridge) -ForLaunch)) { throw 'The Quick Drive add-on is incomplete or has changed. Close ACR and choose Remove adapter to review what can be cleaned up, then set up again.' }
         } else {
             if (!(Test-Path -LiteralPath (Join-Path $g.Win64 'ue4ss')) -and !(Test-Path -LiteralPath (Join-Path $g.Win64 'dwmapi.dll'))) {
                 $s.CanSetup=$true
@@ -196,7 +211,7 @@ function Get-QuickDriveInstallation {
                 }
             }
             if ($prior.state -cne 'installed' -or $prior.plan.destination -ne $g.Win64 -or $prior.plan.build -cne $g.Build -or
-                $prior.plan.archive_sha256 -cne $script:QuickDriveZipHash -or !(Test-QdFiles $g $external)) {
+                $prior.plan.archive_sha256 -cne $script:QuickDriveZipHash -or !(Test-QdFiles $g $external -ForLaunch)) {
                 throw 'The external launcher differs from this release.'
             }
             $s.Bridge=$bridge; $s.Conflict=$false

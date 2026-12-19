@@ -28,6 +28,8 @@ When the tested per-user ACR Launcher 0.1.0 tools, map and x64 .NET 10 are avail
 
 The command line supports `-Action MenuStatus` for a read-only check and `-Action MergeMenu` to update the shared menu.
 
+Quick Drive also recognizes an enabled `CreatorRallySession` alongside `AcrLauncherExtras` in the UE4SS mod list. Quick Drive leaves that shared list untouched. Adapter updates and removal still require the original Quick Drive file list.
+
 ## Optional descriptors
 
 Stage authors can provide a small JSON descriptor with their mod. Install the stage through its own installer, then place the descriptor in `%LOCALAPPDATA%\CreatorRallyQuickDrive\catalogs\`. Reopen Quick Drive. The descriptor registers the picker entry against an installed menu package. The game still validates the variant before starting Free Practice.
