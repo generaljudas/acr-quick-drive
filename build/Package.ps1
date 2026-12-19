@@ -12,7 +12,11 @@ $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
 $launcher = $temporary + '.exe'
 $updater = $temporary + '.updater.exe'
+& python (Join-Path $PSScriptRoot 'PrepareMenu.py')
+if ($LASTEXITCODE) { throw 'Could not prepare the standalone menu runtime.' }
+$menuFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'menu-runtime.json') | ConvertFrom-Json
 $files = @(
+    'app/StandaloneMenu.py',
     'preview/NOTICES.txt', 'docs/stage-previews.md', 'app/preview.exe',
     'app/MenuMerge.ps1', 'app/MenuMerge.exe', 'app/MenuMerge.runtimeconfig.json',
     'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/QuickDrive.ico', 'app/Catalog.ps1', 'app/StockStageLengths.json', 'app/CarSpecs.json', 'app/Liveries.ps1',
@@ -22,6 +26,7 @@ $files = @(
     'docs/development.md', 'docs/roadmap.md', 'docs/licensing.md', 'CONTRIBUTING.md',
     'app/QuickDrive.png', 'docs/images/quick-drive.png', 'mod/CreatorRallySession/Scripts/main.lua'
 )
+$files += @($menuFiles.PSObject.Properties.Name | ForEach-Object { "app/menu-runtime/$_" })
 $files += @(Get-ChildItem -LiteralPath (Join-Path $root 'app/showcases') -File |
     Where-Object { $_.Name -cmatch '^(CastleCreek|Panuco|ElHabal)\.(photo\.jpg|route\.png)$' } |
     ForEach-Object { 'app/showcases/' + $_.Name })
@@ -78,7 +83,7 @@ try {
                         $path = Join-Path $root $rel
                         $utf8 = [Text.UTF8Encoding]::new($false, $true)
                         $bytes = [IO.File]::ReadAllBytes($path)
-                        if ($rel -notmatch '\.(ico|png|jpg|exe)$') {
+                        if ($rel -notlike 'app/menu-runtime/*' -and $rel -notmatch '\.(ico|png|jpg|exe)$') {
                             $source = $utf8.GetString($bytes).Replace("`r`n", "`n")
                             $bytes = $utf8.GetBytes($source)
                         }

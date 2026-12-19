@@ -17,6 +17,10 @@ The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receip
 
 ## Shared stage menu
 
+Run `python build/PrepareMenu.py` before using the standalone builder from a checkout. Packaging runs it automatically. Use Python 3.10 or newer at build time. The script fetches pinned interpreter, decoder and Stagegen files into the ignored `app/menu-runtime` directory. The package and verifier use the exact SHA-256 inventory in `build/menu-runtime.json`. Run `app\menu-runtime\python.exe -I -B tests/test_standalone_menu.py` for synthetic row, container and publication tests.
+
+`app/StandaloneMenu.py` runs in isolation under the same menu mutex. It verifies the Steam index and individual compressed blocks before native decompression. It accepts raw mod tables with a compatible stock name prefix and rebases handles for installed worlds. It round-trips the generated container before a same-volume directory swap, retaining the old folder until the local receipt commits. Keep build-specific offsets, the Chile index and stock hashes together when auditing a new Steam build. Never use an existing merged package as a source.
+
 `BuildLauncher.ps1` compiles the small x64 helper from `app/MenuMerge.cs`. Windows PowerShell starts it through the x64 .NET 10 host only for explicit menu commands. The reader and session adapter work without this optional integration. The helper pins the tested ACR Launcher components, checks the reserved output directories, and uses the launcher's public scan, status and table generation methods. Recheck the signatures, pins, output scope and shared lock before supporting another version. Run `tests/MenuMerge.Tests.ps1` and the stage discovery and UI tests before packaging.
 
 ## Free Practice weather

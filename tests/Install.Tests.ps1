@@ -57,6 +57,18 @@ try {
     Install-QuickDrive -Archive $RuntimeZip -Approval $p.Id
     $s = Get-QuickDriveInstallation
     Check ($s.Ready -and $s.Owned -and $s.Installed) "Failed installed readback: $($s.Detail)"
+    $list = Join-Path $s.Win64 'ue4ss/Mods/mods.txt'
+    $original = [IO.File]::ReadAllBytes($list)
+    $shared = "CreatorRallySession : 1`r`nAcrLauncherExtras : 1`r`n"
+    [IO.File]::WriteAllText($list,$shared)
+    Check (Get-QuickDriveInstallation).Ready 'ACR Launcher Extras blocked a compatible session'
+    Fails { Get-QuickDriveRemovalPlan } 'edited'
+    Check ([IO.File]::ReadAllText($list) -ceq $shared) 'Shared mod list changed'
+    foreach ($bad in "CreatorRallySession : 0`nAcrLauncherExtras : 1`n",($shared+"Other : 1`n"),($shared+$shared)) {
+        [IO.File]::WriteAllText($list,$bad)
+        Check (!(Get-QuickDriveInstallation).Ready) 'Unexpected shared mod list accepted'
+    }
+    [IO.File]::WriteAllBytes($list,$original)
     # Switch the packaged script while leaving the earlier installation and receipt in place.
     $current = $script:QuickDriveMod
     $script:QuickDriveMod = Join-Path $fixture 'next.lua'

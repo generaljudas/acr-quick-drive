@@ -35,7 +35,7 @@ Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks 
 
 Build **El Habal – La Noria (6.00 km)** or **Pánuco – Copala (13.35 km)** in [Contour](https://github.com/generaljudas/contour-track-painter/releases) under **New Track → Showcase stages**. After installation, reopen Quick Drive and select the stage under **Local stages**. You can change the weather on an existing track without rebuilding it.
 
-Quick Drive detects compatible community stages from their maps and menu entries. For maps such as Sando Chile, close ACR, ACR Launcher and Contour, then choose **Installed stages… → Merge menu**. Quick Drive uses the installed ACR Launcher 0.1.0 tools and x64 .NET 10 to generate one shared menu without starting the game. Close the stages window to refresh the picker. [Menu setup, automatic discovery and optional catalogs](docs/custom-stages.md)
+Quick Drive detects compatible community stages from their maps and menu entries. To combine Contour, Worldlaps and Sando Chile, close ACR and any stage tools, then choose **Installed stages… → Merge menu**. Quick Drive includes its own offline builder. If you also use ACR Launcher, the two apps share one menu. Close the stages window to refresh the picker. [Menu setup, automatic discovery and optional catalogs](docs/custom-stages.md)
 
 ## One-click updates
 
