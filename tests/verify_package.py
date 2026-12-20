@@ -53,8 +53,17 @@ def verify(path):
     pins = json.loads((ROOT / "build/menu-runtime.json").read_text())
     managed = files | {"app/preview.exe", "app/MenuMerge.exe", "Quick Drive.exe", "AppUpdater.exe", RUNTIME}
     managed.update("app/menu-runtime/" + name for name in pins)
-    expected = {PREFIX + name for name in managed | {"PACKAGE-MANIFEST.json"}}
     with ZipFile(path) as package:
+        service = "providers/contour/"
+        raw = package.read(PREFIX + service + "SERVICE-MANIFEST.json")
+        if hashlib.sha256(raw).hexdigest() != (ROOT / "build/stage-manager.sha256").read_text().strip():
+            raise ValueError("Unexpected Stage Manager inventory")
+        manager = json.loads(raw)
+        if not manager["provider"]["permanent_uninstall"]:
+            raise ValueError("Stage Manager lacks permanent removal")
+        managed.add(service + "SERVICE-MANIFEST.json")
+        managed.update(service + name for name in manager["files"])
+        expected = {PREFIX + name for name in managed | {"PACKAGE-MANIFEST.json"}}
         names = package.namelist()
         if len(names) != len(expected) or set(names) != expected:
             raise ValueError("Unexpected, missing or duplicated ZIP entries: "
@@ -66,6 +75,9 @@ def verify(path):
                 or any(hashlib.sha256(package.read(PREFIX + name)).hexdigest() != sha
                        for name, sha in manifest["files"].items())):
             raise ValueError("The desktop update inventory differs from the package.")
+        for name, pin in manager["files"].items():
+            if manifest["files"][service + name] != pin:
+                raise ValueError(f"Incorrect Stage Manager component {name}")
         for name, pin in pins.items():
             if manifest["files"]["app/menu-runtime/" + name] != pin:
                 raise ValueError(f"Incorrect menu component {name}")

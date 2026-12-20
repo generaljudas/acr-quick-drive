@@ -1,16 +1,18 @@
 function Confirm-QDStageRemoval {
-    param($Owner,$Plan,[ValidateSet('uninstall','restore','recover')][string]$Mode='uninstall')
+    param($Owner,$Plan,[ValidateSet('uninstall','restore','recover','cleanup')][string]$Mode='uninstall')
     $confirm=New-Object Windows.Forms.Form
     $confirm.Icon=$Owner.Icon
-    $verb=if ($Mode -eq 'uninstall') {'Uninstall'} elseif ($Mode -eq 'recover') {'Recover'} else {'Restore'}
+    $verb=if ($Mode -eq 'uninstall') {'Uninstall'} elseif ($Mode -eq 'cleanup') {'Finish uninstall'} elseif ($Mode -eq 'recover') {'Recover'} else {'Restore'}
     $confirm.Text="$verb stage?"
     $confirm.ClientSize=New-Object Drawing.Size(680,490)
     $confirm.StartPosition='CenterParent'; $confirm.FormBorderStyle='FixedDialog'
     $confirm.MaximizeBox=$false; $confirm.Font=New-Object Drawing.Font('Segoe UI',10)
     $summary=New-Object Windows.Forms.Label
     $summary.SetBounds(20,18,640,105)
-    $summary.Text="Uninstall $($Plan.title)?`r`n`r`nRemoves $(Format-QDStageSize $Plan.bytes_removed) from the game and updates the ACR menu and launcher list. Your Contour projects and drafts are kept. Other tracks keep their menu entries."
-    if ($Mode -ne 'uninstall') {
+    $summary.Text="Uninstall $($Plan.title)?`r`n`r`nPermanently removes $(Format-QDStageSize $Plan.bytes_removed) and updates the stage menu. No backup will be created. Your Contour projects and drafts are kept."
+    if ($Mode -eq 'cleanup') {
+        $summary.Text="Finish uninstalling $($Plan.title)?`r`n`r`nThe stage has already been removed from the menu. Delete any remaining temporary files. Your projects and drafts are kept."
+    } elseif ($Mode -ne 'uninstall') {
         $summary.Text="$verb $($Plan.title)?`r`n`r`nRestores the track files and its previous menu and launcher entries. Projects and drafts are kept. Close ACR first. Restore is blocked if later stage changes would be overwritten."
     }
     $confirm.Controls.Add($summary)
@@ -18,7 +20,8 @@ function Confirm-QDStageRemoval {
     $details.AccessibleName='Exact stage removal plan'
     $details.SetBounds(20,132,640,290); $details.Multiline=$true; $details.ReadOnly=$true
     $details.ScrollBars='Both'; $details.WordWrap=$false
-    $details.Text="Game mods folder: $($Plan.destination)`r`n`r`nRemove:`r`n$($Plan.remove -join "`r`n")`r`n`r`nInstall:`r`n$($Plan.install -join "`r`n")`r`n`r`nRecovery copy: $($Plan.recovery)`r`nPlan: $($Plan.id)"
+    $details.Text="Game mods folder: $($Plan.destination)`r`n`r`nRemove:`r`n$($Plan.remove -join "`r`n")`r`n`r`nInstall:`r`n$($Plan.install -join "`r`n")`r`nPlan: $($Plan.id)"
+    if ($Plan.recovery) { $details.Text+="`r`nRecovery copy: $($Plan.recovery)" }
     $confirm.Controls.Add($details)
     $keep=New-Object Windows.Forms.Button
     $keep.Text=if ($Mode -eq 'uninstall') {'Keep stage'} else {'Cancel'}
@@ -105,7 +108,7 @@ function Show-QDStagesWindow {
     $refreshButton=New-Object Windows.Forms.Button
     $refreshButton.Text='Refresh'; $refreshButton.SetBounds(169,416,100,34); $dialog.Controls.Add($refreshButton)
     $recover=New-Object Windows.Forms.Button
-    $recover.Text='Recovery copies...'; $recover.SetBounds(283,416,155,34)
+    $recover.Text='Previous backups...'; $recover.Visible=$false; $recover.SetBounds(283,416,155,34)
     $dialog.Controls.Add($recover)
     $mergeButton=New-Object Windows.Forms.Button
     $mergeButton.Text='Merge menu'; $mergeButton.SetBounds(452,416,134,34)
@@ -122,7 +125,7 @@ function Show-QDStagesWindow {
             $row=$list.SelectedItems[0].Tag
             $uninstall.Enabled=$row.CanUninstall -and !$state.Pending.Count
             $detail.Text=if ($row.CanUninstall) {
-                'Uninstall removes this track from ACR and the launcher. You can build and install it again from its saved Contour project.'
+                'Uninstall permanently removes this stage without a backup. You can rebuild it from your saved Contour project.'
             } else {$row.Reason}
         }
     }
@@ -130,8 +133,8 @@ function Show-QDStagesWindow {
         $Value=$Value -or $null -ne $state.Scan
         $state.Busy=$Value
         # A disabled native list paints its body with the light system color.
-        # An empty list has no stage actions and can keep its themed surface.
-        $list.Enabled=!$Value -or ($darkLoading -and $progress.Visible -and !$list.Items.Count)
+        # Keep dark rows readable. Busy guards lock actions, including during DoEvents.
+        $list.Enabled=!$Value -or $darkLoading
         $list.TabStop=!$Value
         $refreshButton.Enabled=!$Value
         $close.Enabled=!$Value -or ($null -ne $state.Scan -and !$state.Merging)
@@ -189,7 +192,8 @@ function Show-QDStagesWindow {
             }
             $state.Pending=@($result.Pending)
             $state.ServiceMissing=$result.ServiceMissing
-            $recover.Text=if ($state.Pending.Count) {'Recover change...'} else {'Recovery copies...'}
+            $recover.Text=if ($state.Pending.Count) {'Recover change...'} else {'Previous backups...'}
+            $recover.Visible=$state.Pending.Count -gt 0 -or $result.HasBackups
             $detail.Text=if ($state.Pending.Count) {'An interrupted change needs recovery before another uninstall.'}
                 elseif ($state.Merging) {$result.MenuNotice + ' Close this window to refresh the stage picker.'}
                 elseif ($result.ServiceError) {$result.ServiceError}
@@ -215,12 +219,14 @@ function Show-QDStagesWindow {
     $uninstall.Add_Click({
         if (!$list.SelectedItems.Count -or $state.Busy) {return}
         $row=$list.SelectedItems[0].Tag
+        $applying=$false
         if (!$row.CanUninstall) {return}
         & $busy $true
         try {
-            $detail.Text='Preparing removal and a recovery copy...'; $dialog.Refresh()
+            $detail.Text='Checking stage files and preparing the menu...'; $dialog.Refresh()
             $plan=Invoke-QDStageService -Action plan -Stage $row.Id -GameRoot $Installation.GameDirectory
             if (Confirm-QDStageRemoval -Owner $dialog -Plan $plan) {
+                $applying=$true
                 $detail.Text='Uninstalling stage...'; $dialog.Refresh()
                 $result=Invoke-QDStageService -Action apply -PlanId $plan.id -Approval $plan.id -GameRoot $Installation.GameDirectory
                 & $refresh "$($result.title) uninstalled. Your projects and drafts are kept."
@@ -228,8 +234,10 @@ function Show-QDStagesWindow {
                 [void](Invoke-QDStageService -Action discard -PlanId $plan.id -GameRoot $Installation.GameDirectory)
                 $detail.Text='Uninstall cancelled. The stage is still installed.'
             }
-        } catch {$detail.Text=$_.Exception.Message}
-        finally {& $busy $false}
+        } catch {
+            if ($applying) { & $refresh $_.Exception.Message }
+            else { $detail.Text=$_.Exception.Message }
+        } finally {& $busy $false}
     })
     $recover.Add_Click({
         if ($state.Busy) {return}

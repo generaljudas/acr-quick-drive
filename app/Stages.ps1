@@ -12,7 +12,7 @@ function Get-QDStageProvider {
         $service = [IO.Path]::GetFullPath($bundled)
     } else {
         $pointer = Join-Path $DataPath 'providers/contour.json'
-        if (![IO.File]::Exists($pointer)) { throw [IO.FileNotFoundException]::new('To uninstall or restore tracks here, register the optional Contour stage-management service. You can still drive installed tracks or manage them with their original installer.', $pointer) }
+        if (![IO.File]::Exists($pointer)) { throw [IO.FileNotFoundException]::new('Stage Manager is missing. Extract the complete Quick Drive ZIP to a fresh folder.', $pointer) }
         $location = [IO.File]::ReadAllText($pointer) | ConvertFrom-Json
         if ($location.format -cne 'acr-stage-manager-location/1' -or
             $location.manifest_sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'The stage-management service registration is invalid.' }
@@ -29,22 +29,31 @@ function Get-QDStageProvider {
         $manifest.provider.python -cne 'runtime/python/python.exe' -or
         $manifest.provider.script -cne 'stage_management.py') { throw 'This stage-management service is not supported.' }
     $prefix = $service.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
-    foreach ($entry in $manifest.files.PSObject.Properties) {
-        if ([IO.Path]::IsPathRooted($entry.Name) -or $entry.Value -notmatch '\A[0-9a-f]{64}\z') { throw 'Invalid stage-service manifest path.' }
-        $file = [IO.Path]::GetFullPath((Join-Path $service $entry.Name))
-        if (!$file.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { throw 'Stage-service file escapes its package.' }
-        $item = Get-Item -LiteralPath $file -ErrorAction Stop
-        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.PSIsContainer -or
-            (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -cne $entry.Value) {
-            throw ('The stage-management service file changed: ' + $entry.Name)
+    # Recheck every file on each invocation. Avoid thousands of PowerShell
+    # provider and hashing cmdlet calls on the interactive uninstall path.
+    $hash = if ($PSVersionTable.PSEdition -eq 'Desktop') { [Security.Cryptography.SHA256Cng]::new() }
+            else { [Security.Cryptography.SHA256]::Create() }
+    try {
+        foreach ($entry in $manifest.files.PSObject.Properties) {
+            if ([IO.Path]::IsPathRooted($entry.Name) -or $entry.Value -notmatch '\A[0-9a-f]{64}\z') { throw 'Invalid stage-service manifest path.' }
+            $file = [IO.Path]::GetFullPath([IO.Path]::Combine($service,$entry.Name))
+            if (!$file.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) { throw 'Stage-service file escapes its package.' }
+            if ([IO.File]::GetAttributes($file) -band ([IO.FileAttributes]::ReparsePoint -bor [IO.FileAttributes]::Directory)) {
+                throw ('Invalid stage-management service file: ' + $entry.Name)
+            }
+            $stream = [IO.File]::OpenRead($file)
+            try { $digest = [BitConverter]::ToString($hash.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+            finally { $stream.Dispose() }
+            if ($digest -cne $entry.Value) { throw ('The stage-management service file changed: ' + $entry.Name) }
         }
-    }
+    } finally { $hash.Dispose() }
     foreach ($required in @('stage_management.py','runtime/python/python.exe')) {
         if (!$manifest.files.PSObject.Properties[$required]) { throw 'The stage-management service is incomplete.' }
     }
     $script:QDStageProviderCache = [pscustomobject]@{
         Root=$service; Manifest=$manifestHash; Executable=(Join-Path $service 'runtime/python/python.exe');
         Script=(Join-Path $service 'stage_management.py')
+        PermanentUninstall=($manifest.provider.permanent_uninstall -eq $true)
     }
     return $script:QDStageProviderCache
 }
@@ -59,9 +68,12 @@ function Invoke-QDStageService {
         throw 'Approve the exact displayed stage-removal plan.'
     }
     if ($Action -eq 'discard' -and $PlanId -notmatch '\A[0-9a-f]{24}\z') { throw 'Choose an exact removal review.' }
+    if ($Action -eq 'plan' -and !$Provider.PermanentUninstall) {
+        throw 'This copy needs Stage Manager 1.0.0-preview.8 or later. Extract the complete Quick Drive ZIP to a fresh folder.'
+    }
     if ($Action -in 'plan','apply','recover','restore') { Assert-QuickDriveGameClosed }
     $arguments = @('-I','-B',$Provider.Script,$Action)
-    if ($Action -eq 'plan') { $arguments += @('--stage',$Stage) }
+    if ($Action -eq 'plan') { $arguments += @('--stage',$Stage,'--permanent') }
     if ($Action -in 'apply','recover','restore','delete-copy') { $arguments += @('--id',$PlanId,'--approval',$Approval) }
     if ($Action -eq 'discard') { $arguments += @('--id',$PlanId) }
     if ($Action -eq 'register-workspace') {
@@ -94,6 +106,9 @@ function Invoke-QDStageService {
             throw $(if ($result.detail) { [string]$result.detail } else { 'Stage management failed. ' + $errorText })
         }
         if ($result.protocol -cne 'contour-stage-management/1') { throw 'Unexpected stage-management response.' }
+        if ($Action -eq 'plan' -and ($result.permanent -ne $true -or $result.recovery)) {
+            throw 'Stage Manager did not confirm permanent removal. Update Quick Drive.'
+        }
         return $result
     } finally {
         try {
@@ -110,10 +125,12 @@ function Get-QuickDriveInstalledStages {
           [string]$Bridge,[string]$DataPath=(Join-Path $env:LOCALAPPDATA 'CreatorRallyQuickDrive'))
     $catalog=Get-QuickDriveCatalog -GameRoot $GameRoot -Build $Build -Bridge $Bridge -DataPath $DataPath
     $stockWorlds=@((Get-QuickDriveStockChoices).Stages | Select-Object -ExpandProperty World -Unique)
-    $rows=@{}; $pending=@(); $providerError=''; $serviceMissing=$false
+    $rows=@{}; $pending=@(); $providerError=''; $serviceMissing=$false; $hasBackups=$false
     try {
         $managed=Invoke-QDStageService -Action list -GameRoot $GameRoot
         $pending=@($managed.pending)
+        # Older services have no inventory flag but may still have recoverable stages.
+        $hasBackups=$managed.has_backups -ne $false
         foreach ($row in @($managed.stages)) {
             $mods=Join-Path $GameRoot 'acr/Content/Paks/~mods'
             if ($row.build -cne $Build -or [IO.Path]::GetFullPath($row.destination).TrimEnd('\') -ine [IO.Path]::GetFullPath($mods).TrimEnd('\')) { continue }
@@ -134,7 +151,7 @@ function Get-QuickDriveInstalledStages {
         $rows[$row.World]=[pscustomobject]@{Id='';World=$row.World;Name="$($row.Name) (needs menu)";Bytes=0;
             CanUninstall=$false;Managed=$false;Reason='No matching menu entry. Quick Drive checks automatically on return to the picker. Use Merge menu to retry.'}
     }
-    return [pscustomobject]@{Stages=@($rows.Values | Sort-Object Name,Id);Pending=$pending;ServiceError=$providerError;ServiceMissing=$serviceMissing}
+    return [pscustomobject]@{Stages=@($rows.Values | Sort-Object Name,Id);Pending=$pending;ServiceError=$providerError;ServiceMissing=$serviceMissing;HasBackups=$hasBackups}
 }
 
 function Format-QDStageSize([long]$Bytes) {

@@ -6,7 +6,7 @@ if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 Add-Type -AssemblyName System.IO.Compression
-$version = '0.2.2'
+$version = '0.2.3'
 $name = "ACR-Quick-Drive-v$version-windows.zip"
 $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
@@ -36,13 +36,16 @@ $stamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
 if (!$RuntimeZip) { $RuntimeZip = Find-QdRuntimeArchive }
 if (!$RuntimeZip) { throw "Pass the pinned $script:QuickDriveZipName with -RuntimeZip." }
 $RuntimeZip = (Resolve-Path -LiteralPath $RuntimeZip).Path
-$serviceFiles = @()
-if ($StageServicePath) {
-    # Only an explicit service path opts a private build into bundling Contour.
-    $service = Get-QDStageProvider -ServiceRoot $StageServicePath
-    $serviceManifest = [IO.File]::ReadAllText((Join-Path $service.Root 'SERVICE-MANIFEST.json')) | ConvertFrom-Json
-    $serviceFiles = @('SERVICE-MANIFEST.json') + @($serviceManifest.files.PSObject.Properties.Name)
+if (!$StageServicePath) {
+    & python (Join-Path $PSScriptRoot 'PrepareStageManager.py')
+    if ($LASTEXITCODE) { throw 'Could not prepare Stage Manager.' }
+    $StageServicePath = Join-Path $root '.work/StageManager'
 }
+$service = Get-QDStageProvider -ServiceRoot $StageServicePath
+$pin = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'stage-manager.sha256')).Trim()
+if (!$service.PermanentUninstall -or $service.Manifest -cne $pin) { throw 'Unexpected Stage Manager build.' }
+$serviceManifest = [IO.File]::ReadAllText((Join-Path $service.Root 'SERVICE-MANIFEST.json')) | ConvertFrom-Json
+$serviceFiles = @('SERVICE-MANIFEST.json') + @($serviceManifest.files.PSObject.Properties.Name)
 $runtimeStream = [IO.File]::OpenRead($RuntimeZip)
 try {
     if ((Get-FileHash -InputStream $runtimeStream -Algorithm SHA256).Hash -ine $script:QuickDriveZipHash) {
@@ -90,6 +93,11 @@ try {
                     } finally { $entryStream.Dispose() }
                 }
             } finally { $sha.Dispose() }
+            # The existing desktop updater requires every payload file in its inventory.
+            $inventory['providers/contour/SERVICE-MANIFEST.json'] = $service.Manifest
+            foreach ($file in $serviceManifest.files.PSObject.Properties) {
+                $inventory["providers/contour/$($file.Name)"] = $file.Value
+            }
             $entry = $zip.CreateEntry('ACR-Quick-Drive/PACKAGE-MANIFEST.json', 'Optimal')
             $entry.LastWriteTime = $stamp
             $entryStream = $entry.Open()

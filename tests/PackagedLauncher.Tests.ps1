@@ -11,14 +11,28 @@ if (Get-ChildItem -LiteralPath $Root -Recurse -Filter '*.ps1') { throw 'Loose sc
 . ([QuickDriveScripts]::Load('MenuMerge.ps1'))
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ('QuickDriveEmbedded-' + [Guid]::NewGuid().ToString('N'))
 $previousLocal = $env:LOCALAPPDATA
+$previousData = $env:CONTOUR_DATA
+$previousGame = $env:CONTOUR_GAME_ROOT
+$previousLab = $env:ACR_STAGE_LAB
+$env:ACR_STAGE_LAB = $null
 try {
     $env:LOCALAPPDATA = $fixture
     [void][IO.Directory]::CreateDirectory((Join-Path $fixture 'acr/Content/Paks/~mods'))
     $game = [pscustomobject]@{ GameDirectory=$fixture; Build='26756580'; Bridge='' }
+    # No other Contour installation or registration is present in this profile.
+    . ([QuickDriveScripts]::Load('Stages.ps1'))
+    $provider = Get-QDStageProvider
+    if (!$provider.PermanentUninstall -or $provider.Root -ne (Join-Path $Root 'providers\contour')) {
+        throw 'Bundled Stage Manager unavailable'
+    }
+    $env:CONTOUR_DATA = Join-Path $fixture 'workspace'
+    $env:CONTOUR_GAME_ROOT = $fixture
+    & $provider.Executable -I -B -c "import project,stage_management_menu,new_stage_menu,loading_screens,bootstrap"
+    if ($LASTEXITCODE) { throw 'Stage Manager could not load the menu reader' }
     $scan = New-QDInstalledStagesScan $game
     try {
         $rows = $scan.Worker.EndInvoke($scan.Read)
-        if ($rows.Count -ne 1 -or !$rows[0].ServiceMissing -or $rows[0].Stages.Count) {
+        if ($rows.Count -ne 1 -or $rows[0].ServiceMissing -or $rows[0].ServiceError -or $rows[0].Stages.Count) {
             throw 'Unexpected stage scan result'
         }
     } finally { $scan.Worker.Dispose() }
@@ -32,6 +46,9 @@ try {
     } finally { $menu.Worker.Dispose() }
 } finally {
     $env:LOCALAPPDATA = $previousLocal
+    $env:CONTOUR_DATA = $previousData
+    $env:CONTOUR_GAME_ROOT = $previousGame
+    $env:ACR_STAGE_LAB = $previousLab
     [IO.Directory]::Delete($fixture, $true)
 }
 

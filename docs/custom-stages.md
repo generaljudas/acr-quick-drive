@@ -8,7 +8,7 @@ Quick Drive scans `~mods` and its ordinary subfolders, including files directly 
 
 ## Automatic discovery
 
-Quick Drive 0.2.2 reads ACR Launcher’s active menu and verifies that each stage map is present. ACRLauncher Edition exports work without a separate catalog. Each priority-1 Contour ZIP contributes its own menu. Direct installations continue to use their verified catalog names and distances. Keep one copy per stage and use its original installer for removal.
+Quick Drive 0.2.3 reads ACR Launcher’s active menu and verifies that each stage map is present. ACRLauncher Edition exports work without a separate catalog. Each priority-1 Contour ZIP contributes its own menu. Direct installations continue to use their verified catalog names and distances. Keep one copy per stage and use its original installer for removal.
 
 After changing mods in ACR Launcher, let it finish and close it. In Quick Drive check **Stage** for **Contour Stages**, **Worldlaps** and **Mod Stages**. If a route is missing, check that it is enabled and that ACR Launcher finished merging. A disabled stage or missing map cannot be inferred from a menu row alone.
 
@@ -67,7 +67,7 @@ Quick Drive checks the provider under `acr\Content\Paks\~mods`, its companion `.
 
 ## Managed removal
 
-Automatic discovery and descriptors grant no file-deletion rights. **Installed stages…** lists recognized custom tracks. Removal requires the optional Contour service, a supported LiDAR installation and verified workspace receipts and file hashes. Unknown custom stages remain protected. With a separately registered Contour service, the `contour-stage-management/1` interface removes the selected private world/paint containers, rebuilds all four active menu tables without the selected registration, and updates matching launcher rows and ownership records. With Contour Stage Manager 1.0.0-preview.5 or newer, removal takes superseded Contour menu archives out of the game and points surviving descriptors to the replacement. Loading photos for retained stages and the authoring workspace are preserved. Recovery restores the previous files and descriptor references.
+Automatic discovery and descriptors grant no file-deletion rights. **Installed stages…** lists recognized custom tracks. The bundled Contour Stage Manager requires a supported LiDAR installation, verified workspace receipts and matching file hashes. Unknown stages remain protected. Permanent uninstall removes the selected world and paint files, replaces superseded Contour menus, and updates the surviving launcher entries. Other stages keep their menu rows and loading photos. Projects and drafts stay in place. [Review removal and manage earlier backups](getting-started.md#installed-stages-and-recovery)
 
 New Contour source installs register their receipts automatically. With the service registered, choose **Add Contour workspace…** in **Installed stages…** for older workspaces. It verifies existing receipts and hashes before offering removal. [Optional service setup](development.md#optional-contour-service) Quick Drive refreshes registered workspaces and the configured Contour workspace. Unregistered workspaces are not searched across arbitrary drives.
 

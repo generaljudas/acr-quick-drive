@@ -41,6 +41,17 @@ function Draw-QDHeader($List, $EventArgs) {
         $List.Font, $bounds, $List.ForeColor, 'Left,VerticalCenter,SingleLine,EndEllipsis,NoPrefix')
 }
 
+function Draw-QDStageCell($List, $EventArgs) {
+    if (!$EventArgs.Item.Selected) { $EventArgs.DrawDefault=$true; return }
+    $bounds=$EventArgs.Bounds
+    $brush=[Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml('#205883'))
+    try { $EventArgs.Graphics.FillRectangle($brush,$bounds) }
+    finally { $brush.Dispose() }
+    $bounds.Inflate(-3,0)
+    [Windows.Forms.TextRenderer]::DrawText($EventArgs.Graphics,$EventArgs.SubItem.Text,
+        $List.Font,$bounds,$List.ForeColor,'Left,VerticalCenter,SingleLine,EndEllipsis,NoPrefix')
+}
+
 function Draw-QDDisabledButton($Button, $EventArgs) {
     # WinForms paints disabled flat button text almost black regardless of ForeColor.
     if (!$Button.Enabled -and $Button.FlatStyle -eq 'Flat') {
@@ -78,7 +89,8 @@ function Set-QDTheme($Window, [bool]$Dark) {
             if ($item -is [Windows.Forms.ListView]) {
                 if ($firstUse) {
                     $item.Add_DrawColumnHeader(${function:Draw-QDHeader})
-                    $item.Add_DrawItem({ param($sender,$e) $e.DrawDefault = $true })
+                    $item.Add_DrawItem({ param($sender,$e) $e.DrawDefault = !$e.Item.Selected })
+                    $item.Add_DrawSubItem(${function:Draw-QDStageCell})
                 }
                 $item.OwnerDraw = $Dark
             } elseif ($item -is [Windows.Forms.ComboBox]) {
