@@ -55,3 +55,6 @@ try {
         throw 'Expected a JSON error and a failing exit code for an invalid preview'
     }
 } finally { $env:PSExecutionPolicyPreference = $previousPolicy }
+
+# The last native command intentionally failed. Report success only after checking its response.
+exit 0
