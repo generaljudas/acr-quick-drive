@@ -2,7 +2,7 @@
 
 ## Windows release
 
-Version 0.2.1 supports Steam build **26756580**. Guided setup verifies the bundled UE4SS archive, shows its install plan and checks ownership on removal. The stage picker, CLI, optional logo skip and local session status are available. Custom catalogs work independently of the optional Contour management service.
+Version 0.2.2 supports Steam build **26756580**. Guided setup verifies the bundled UE4SS archive, shows its install plan and checks ownership on removal. The stage picker, CLI, optional logo skip and local session status are available. Custom catalogs work independently of the optional Contour management service.
 
 | Area | Evidence | Next check |
 | --- | --- | --- |

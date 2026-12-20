@@ -4,11 +4,13 @@
 
 Pick a stage, car, time of day, weather, starting road wetness and starting snow cover for **Assetto Corsa Rally**. Quick Drive opens the game through Steam and takes you to the service park for local Free Practice.
 
-**[Download Quick Drive v0.2.1 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.1/ACR-Quick-Drive-v0.2.1-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.1/ACR-Quick-Drive-v0.2.1-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.1)
+**[Download Quick Drive v0.2.2 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.2/ACR-Quick-Drive-v0.2.2-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.2/ACR-Quick-Drive-v0.2.2-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.2)
 
 Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580**. Each game update needs a compatibility check.
 
-**Coming from beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
+**Windows blocked an unsigned script?** Quick Drive 0.2.2 bundles the launcher scripts inside **Quick Drive.exe**. Extract the full Windows ZIP to a fresh folder and open the EXE there. Leave Windows script policy unchanged.
+
+**Coming from 0.2.0-beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
 
 ![Quick Drive showing the Citroën Xsara WRC preview, specifications and livery settings](docs/images/quick-drive.png)
 

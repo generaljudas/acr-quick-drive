@@ -44,10 +44,9 @@ def verify(path):
         raise ValueError("The ZIP does not match its SHA-256 sidecar.")
 
     files = {"preview/NOTICES.txt", "LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/QuickDrive.ico", "app/StockStageLengths.json", "app/CarSpecs.json",
-             "app/QuickDrive.png", "app/StageDiscovery.cs", "app/MenuMerge.runtimeconfig.json",
+             "app/QuickDrive.png", "app/MenuMerge.runtimeconfig.json",
              "docs/images/quick-drive.png", "mod/CreatorRallySession/Scripts/main.lua"}
-    for pattern in ("app/*.ps1", "docs/*.md"):
-        files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
+    files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob("docs/*.md"))
     files.update(f"app/showcases/{name}.{suffix}" for name in ("CastleCreek","ElHabal","Panuco")
                  for suffix in ("photo.jpg","route.png"))
     files.add("app/StandaloneMenu.py")
@@ -88,6 +87,9 @@ def verify(path):
                 or struct.unpack_from("<H", exe, pe + 4)[0] != 0x8664
                 or struct.unpack_from("<H", exe, pe + 24 + 68)[0] != 2):
             raise ValueError("Expected a Windows x64 GUI executable.")
+        for script in (ROOT / "app").glob("*.ps1"):
+            if script.read_bytes() not in exe:
+                raise ValueError(f"Launcher resource differs from checkout: {script.name}")
         verify_icon(exe, package.read(PREFIX + "app/QuickDrive.ico"))
         runtime = package.read(PREFIX + RUNTIME)
         if hashlib.sha256(runtime).hexdigest() != RUNTIME_SHA256:

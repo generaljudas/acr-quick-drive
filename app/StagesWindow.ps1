@@ -39,11 +39,15 @@ function New-QDInstalledStagesScan($Installation, [bool]$MergeMenu=$false) {
         [void]$worker.AddScript({
             param($AppDirectory, $GameDirectory, $Build, $Bridge, $MergeMenu)
             $ErrorActionPreference = 'Stop'
-            . (Join-Path $AppDirectory 'Catalog.ps1')
-            . (Join-Path $AppDirectory 'Stages.ps1')
+            foreach ($moduleName in 'Catalog.ps1','Stages.ps1') {
+                if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load($moduleName)) }
+                else { . (Join-Path $AppDirectory $moduleName) }
+            }
             if ($MergeMenu) {
-                . (Join-Path $AppDirectory 'Game.ps1')
-                . (Join-Path $AppDirectory 'MenuMerge.ps1')
+                foreach ($moduleName in 'Game.ps1','MenuMerge.ps1') {
+                    if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load($moduleName)) }
+                    else { . (Join-Path $AppDirectory $moduleName) }
+                }
                 $merge=Invoke-QDMenuMerge -GameRoot $GameDirectory -Build $Build
             }
             $result=Get-QuickDriveInstalledStages -GameRoot $GameDirectory -Build $Build -Bridge $Bridge

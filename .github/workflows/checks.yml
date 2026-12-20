@@ -44,8 +44,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
           $destination = Join-Path $env:RUNNER_TEMP 'Extracted Quick Drive'
           Expand-Archive -LiteralPath $zip -DestinationPath $destination
-          $form = & (Join-Path $destination 'ACR-Quick-Drive\app\QuickDrive.ps1') -CheckForm | ConvertFrom-Json
-          if ($form.button -ne 'Locate ACR...' -or !$form.enabled) { throw 'Unexpected first-run form' }
+          .\tests\PackagedLauncher.Tests.ps1 -Root (Join-Path $destination 'ACR-Quick-Drive') -ExpectFirstRun
 
   lua:
     name: Lua session and intro scenarios

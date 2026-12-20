@@ -15,23 +15,22 @@ param(
     [switch]$CheckForm
 )
 $ErrorActionPreference = 'Stop'
-if ($Action -ne 'UI' -or $CheckForm) {
+if (($Action -ne 'UI' -or $CheckForm) -and !('QuickDriveScripts' -as [type])) {
     [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
 }
-. (Join-Path $PSScriptRoot 'Install.ps1')
-. (Join-Path $PSScriptRoot 'Catalog.ps1')
-. (Join-Path $PSScriptRoot 'Session.ps1')
-. (Join-Path $PSScriptRoot 'Stages.ps1')
+foreach ($moduleName in 'Install.ps1','Catalog.ps1','Session.ps1','Stages.ps1') {
+    if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load($moduleName)) }
+    else { . (Join-Path $PSScriptRoot $moduleName) }
+}
 
 function Write-QDJson($Value) { $Value | ConvertTo-Json -Depth 6 -Compress }
 
 try {
     if ($Action -eq 'UI') {
-        . (Join-Path $PSScriptRoot 'RuntimeArchive.ps1')
-        . (Join-Path $PSScriptRoot 'SetupWindow.ps1')
-        . (Join-Path $PSScriptRoot 'Window.ps1')
-        . (Join-Path $PSScriptRoot 'StagesWindow.ps1')
-        . (Join-Path $PSScriptRoot 'RecoveryWindow.ps1')
+        foreach ($moduleName in 'RuntimeArchive.ps1','SetupWindow.ps1','Window.ps1','StagesWindow.ps1','RecoveryWindow.ps1') {
+            if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load($moduleName)) }
+            else { . (Join-Path $PSScriptRoot $moduleName) }
+        }
         Show-QDWindow -CheckForm:$CheckForm
     } elseif ($Action -eq 'Start') {
         $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos) $TimeOfDay.ToLowerInvariant() $Weather.ToLowerInvariant() $Wetness.ToLowerInvariant() -Snow $Snow.ToLowerInvariant()
@@ -46,13 +45,17 @@ try {
                 Start-Sleep -Milliseconds 400
             } while ($true)
         } finally { Close-QDLaunch $run }
-        if ($state.state -ne 'park') { exit 2 }
+        if ($state.state -ne 'park') {
+            if ('QuickDriveScripts' -as [type]) { $global:QDExitCode = 2; return }
+            exit 2
+        }
     } else {
         $install = Get-QuickDriveInstallation
         switch ($Action) {
             { $_ -in 'MenuStatus','MergeMenu' } {
                 if (!$install.GameDirectory) { throw $install.Detail }
-                . (Join-Path $PSScriptRoot 'MenuMerge.ps1')
+                if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load('MenuMerge.ps1')) }
+                else { . (Join-Path $PSScriptRoot 'MenuMerge.ps1') }
                 Write-QDJson (Invoke-QDMenuMerge -GameRoot $install.GameDirectory -Build $install.Build -Check:($Action -eq 'MenuStatus'))
             }
             'InstalledStages' {
@@ -93,5 +96,6 @@ try {
 } catch {
     if ($Action -eq 'UI' -and !$CheckForm) { throw }
     Write-QDJson @{state='error';detail=$_.Exception.Message}
+    if ('QuickDriveScripts' -as [type]) { $global:QDExitCode = 1; return }
     exit 1
 }
