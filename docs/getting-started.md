@@ -4,13 +4,13 @@
 
 Already installed 0.2.0-beta.1 or an earlier preview? [Move to the new updater](#update-or-remove-quick-drive).
 
-**Testing 0.2.2-beta.1?** Use the test ZIP and its matching checksum in the steps below. This build puts the launcher scripts inside **Quick Drive.exe**. If an older version cannot open, extract the new ZIP to a fresh folder and update your shortcut. Leave Windows script policy unchanged.
+**Windows blocked a launcher script?** Quick Drive 0.2.2 bundles the scripts inside **Quick Drive.exe**. If an older version cannot open, extract the new ZIP to a fresh folder and update your shortcut. Leave Windows script policy unchanged.
 
-1. Download [ACR-Quick-Drive-v0.2.1-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.1/ACR-Quick-Drive-v0.2.1-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.1/ACR-Quick-Drive-v0.2.1-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
+1. Download [ACR-Quick-Drive-v0.2.2-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.2/ACR-Quick-Drive-v0.2.2-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.2/ACR-Quick-Drive-v0.2.2-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
 2. In PowerShell, run the command below from the download folder. Compare the full digest with the one on the release page or in the checksum file.
 
    ```powershell
-   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.1-windows.zip -Algorithm SHA256
+   Get-FileHash -LiteralPath .\ACR-Quick-Drive-v0.2.2-windows.zip -Algorithm SHA256
    ```
 
 3. Close ACR, choose **Extract All** in Explorer and open **Quick Drive.exe** inside the extracted folder. Use a writable local folder. Keep all the files together, including `AppUpdater.exe` and `PACKAGE-MANIFEST.json`.
@@ -87,14 +87,14 @@ For a bug report, include the launcher version, Steam build, stage, car, mode an
 
 ## Update or remove Quick Drive
 
-### From beta.1 or an older preview
+### From 0.2.0-beta.1 or an older preview
 
 1. Close ACR and the old launcher. Download and extract the [Windows ZIP](#install-quick-drive-on-windows) into a new writable folder. Keep your previous folder until the upgrade works.
 2. Open the new **Quick Drive.exe** and point your shortcut to it once.
 3. If you see **Update add-on…**, review the file path and backup location, then choose **Yes**. This replaces the session script for a verified Quick Drive installation and saves the previous script under `%LOCALAPPDATA%\CreatorRallyQuickDrive\adapter-backups`. UE4SS, stages and unrelated mods stay in place.
 4. If you see **Start Session**, the add-on already matches. If you see **Set up launcher…**, follow the first-install instructions. For an externally managed add-on, use its original installer.
 
-### From beta.2 onward
+### From 0.2.0-beta.2 onward
 
 The desktop launcher checks GitHub in the background. A beta can pick up newer betas and stable releases. When **Update to …** appears next to **Start Session**, click it once. Quick Drive checks the download against GitHub’s SHA-256, updates the packaged app files and restarts at the same path. It restores the stage, car, mode, time, weather, wetness, starting snow cover, livery and logo preference when those choices are available. Files you added, custom stages and Stage Manager registration stay in place.
 
@@ -115,7 +115,7 @@ Open **Installed stages…** to see recognized custom tracks. You can launch the
 
 ## Command line
 
-For **0.2.2-beta.1**, run these examples in PowerShell from the extracted launcher folder. Pipe the output to `Out-Host` to wait for the Windows application and display its JSON, or to `ConvertFrom-Json` to work with the results. `Catalog` lists the available IDs. `Preview` resolves the selection without starting Steam. `Start` launches the session and reports progress as JSON.
+For **0.2.2**, run these examples in PowerShell from the extracted launcher folder. Pipe the output to `Out-Host` to wait for the Windows application and display its JSON, or to `ConvertFrom-Json` to work with the results. `Catalog` lists the available IDs. `Preview` resolves the selection without starting Steam. `Start` launches the session and reports progress as JSON.
 
 ```powershell
 & '.\Quick Drive.exe' -Action Catalog | Out-Host
