@@ -8,7 +8,9 @@ Pick a stage, car, time of day, weather, starting road wetness and starting snow
 
 Requires **Windows x64**, Windows PowerShell 5.1 and **Steam ACR build 26756580**. Each game update needs a compatibility check.
 
-**Coming from beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
+**Testing 0.2.2-beta.1 on Windows 10?** This build bundles the launcher scripts inside **Quick Drive.exe** and still uses the Windows PowerShell 5.1 engine. If 0.2.1 reports an unsigned script, extract the test ZIP to a fresh folder and start the EXE there. No change to Windows script policy is needed.
+
+**Coming from 0.2.0-beta.1?** Extract the new ZIP once, open **Quick Drive.exe** and choose **Update add-on…** if prompted. Future releases appear in the launcher. [Update guide](docs/getting-started.md#update-or-remove-quick-drive)
 
 ![Quick Drive showing the Citroën Xsara WRC preview, specifications and livery settings](docs/images/quick-drive.png)
 

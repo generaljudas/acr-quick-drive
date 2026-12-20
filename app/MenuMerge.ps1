@@ -235,9 +235,10 @@ function Start-QDAutomaticMenu($Installation,[string]$Expected) {
         [void]$worker.AddScript({
             param($Directory,$GameRoot,$Build,$Expected)
             $ErrorActionPreference = 'Stop'
-            . (Join-Path $Directory 'Game.ps1')
-            . (Join-Path $Directory 'Stages.ps1')
-            . (Join-Path $Directory 'MenuMerge.ps1')
+            foreach ($moduleName in 'Game.ps1','Stages.ps1','MenuMerge.ps1') {
+                if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load($moduleName)) }
+                else { . (Join-Path $Directory $moduleName) }
+            }
             Invoke-QDAutomaticMenu $GameRoot $Build $Expected
         }).AddArgument($PSScriptRoot).AddArgument($Installation.GameDirectory).AddArgument($Installation.Build).AddArgument($Expected)
         return [pscustomobject]@{ Worker=$worker; Read=$worker.BeginInvoke() }

@@ -1,4 +1,4 @@
-// Read-only ACR build 26756580 metadata. Compiled by Windows PowerShell on demand.
+// Read-only ACR build 26756580 metadata. Compiled into the launcher or loaded on demand in source runs.
 // No extraction, external executables, game writes or loading code from mods.
 using System;
 using System.Collections.Generic;

@@ -1,5 +1,7 @@
-. (Join-Path $PSScriptRoot 'Theme.ps1')
-. (Join-Path $PSScriptRoot 'MenuMerge.ps1')
+foreach ($moduleName in 'Theme.ps1','MenuMerge.ps1') {
+    if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load($moduleName)) }
+    else { . (Join-Path $PSScriptRoot $moduleName) }
+}
 
 function Show-QDWindow([switch]$CheckForm, [scriptblock]$Demo) {
     Add-Type -AssemblyName System.Windows.Forms

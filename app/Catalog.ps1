@@ -1,6 +1,7 @@
 # Offline selection catalog. The row IDs are interoperability keys for the audited
 # Steam build. Stock distances are audited from that build's TracksVariants table.
-. (Join-Path $PSScriptRoot 'Workshop.ps1')
+if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load('Workshop.ps1')) }
+else { . (Join-Path $PSScriptRoot 'Workshop.ps1') }
 
 function Get-QuickDriveStockChoices {
     $lengths = Read-QuickDriveCatalogFile (Join-Path $PSScriptRoot 'StockStageLengths.json')

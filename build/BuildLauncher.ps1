@@ -24,5 +24,10 @@ if ($UpdaterPath) {
     & $compiler /nologo /target:winexe /platform:x64 /optimize+ /define:QUICK_DRIVE,UPDATE_WORKER "/out:$UpdaterPath" @updateReferences $update
     if ($LASTEXITCODE -ne 0) { throw "Quick Drive updater compilation failed with exit code $LASTEXITCODE." }
 }
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /define:QUICK_DRIVE "/out:$OutputPath" "/win32icon:$icon" "/reference:$automation" /r:System.Drawing.dll @updateReferences $source $picker $update (Join-Path $root 'app/StagePreview.cs')
+$scripts = @(
+    'QuickDrive','Install','Game','Catalog','Workshop','Session','Liveries','Stages',
+    'RuntimeArchive','SetupWindow','Window','Theme','MenuMerge','StagesWindow','RecoveryWindow'
+)
+$resources = foreach ($name in $scripts) { "/resource:$root\app\$name.ps1,$name.ps1" }
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /define:QUICK_DRIVE "/out:$OutputPath" "/win32icon:$icon" "/reference:$automation" /r:System.Drawing.dll @updateReferences $source $picker $update (Join-Path $root 'app/StagePreview.cs') (Join-Path $root 'app/StageDiscovery.cs') @resources
 if ($LASTEXITCODE -ne 0) { throw "Quick Drive launcher compilation failed with exit code $LASTEXITCODE." }

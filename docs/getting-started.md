@@ -2,7 +2,9 @@
 
 ## Install Quick Drive on Windows
 
-Already installed beta.1 or an earlier preview? [Move to the new updater](#update-or-remove-quick-drive).
+Already installed 0.2.0-beta.1 or an earlier preview? [Move to the new updater](#update-or-remove-quick-drive).
+
+**Testing 0.2.2-beta.1?** Use the test ZIP and its matching checksum in the steps below. This build puts the launcher scripts inside **Quick Drive.exe**. If an older version cannot open, extract the new ZIP to a fresh folder and update your shortcut. Leave Windows script policy unchanged.
 
 1. Download [ACR-Quick-Drive-v0.2.1-windows.zip](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.1/ACR-Quick-Drive-v0.2.1-windows.zip) and its [SHA-256 checksum](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.1/ACR-Quick-Drive-v0.2.1-windows.zip.sha256). The Windows ZIP contains the desktop launcher, updater, guides and pinned UE4SS add-on. GitHub’s **Source code** archives are for developers.
 2. In PowerShell, run the command below from the download folder. Compare the full digest with the one on the release page or in the checksum file.
@@ -71,7 +73,7 @@ Choose **Starting snow cover** on a snow-enabled stage to set the initial accumu
 
 | What you see | What to do |
 | --- | --- |
-| Windows blocks an unsigned script | Verify the ZIP digest first. If you trust the download and Windows offers **Unblock** in the ZIP’s **Properties**, select it and extract again to a fresh folder. On a managed PC, follow the administrator’s script policy. |
+| Windows blocks an unsigned .ps1 file | Check that your shortcut opens **Quick Drive.exe** from the new folder. Versions through 0.2.1 load separate scripts. For an older version, verify the ZIP checksum first. If you trust the download and Windows offers **Unblock** in the ZIP’s **Properties**, select it and extract again to a fresh folder. On a managed PC, follow the administrator’s script policy. |
 | Unsupported ACR build | Compare the reported Steam build with the release notes. Setup and launch require a supported build. |
 | Another add-on or runtime already exists | Use the original add-on’s instructions to manage it. Quick Drive refuses to replace another installation’s files. |
 | Included add-on missing or damaged | Extract the complete Windows ZIP again. Alternatively, click **Get ZIP in browser**, then **Use a ZIP…** and select the original UE4SS ZIP while it is still compressed. Setup checks its SHA-256. |
@@ -113,13 +115,15 @@ Open **Installed stages…** to see recognized custom tracks. You can launch the
 
 ## Command line
 
-Run these examples from the extracted launcher folder. `Catalog` lists the available IDs. `Preview` resolves the selection without starting Steam. `Start` launches the session and reports progress as JSON.
+For **0.2.2-beta.1**, run these examples in PowerShell from the extracted launcher folder. Pipe the output to `Out-Host` to wait for the Windows application and display its JSON, or to `ConvertFrom-Json` to work with the results. `Catalog` lists the available IDs. `Preview` resolves the selection without starting Steam. `Start` launches the session and reports progress as JSON.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Catalog
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Preview -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Start -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap
+& '.\Quick Drive.exe' -Action Catalog | Out-Host
+& '.\Quick Drive.exe' -Action Preview -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap | Out-Host
+& '.\Quick Drive.exe' -Action Start -Stage GreeceS3ElatiaCut2Forward -Car Peugeot306IIMaxiKitCar -Mode hotlap | Out-Host
 ```
+
+For **0.2.1 and earlier**, replace `& '.\Quick Drive.exe'` with `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1`.
 
 Pass `-Snow 75` to Preview or Start to request 75% initial snow on a snow-enabled stage. The CLI accepts whole percentages from 0 to 100.
 
@@ -128,7 +132,7 @@ Use `-TimeOfDay morning`, `noon`, `evening` or `night` with Preview or Start. Th
 Use `-Weather` with Preview or Start. Each stage in Catalog lists its supported IDs under `weather`. For example, preview an afternoon downpour with the following command.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -Action Preview -Stage WelesS4HafrenSouthFullForward -Car SubaruImprezaS3 -TimeOfDay evening -Weather heavyrain
+& '.\Quick Drive.exe' -Action Preview -Stage WelesS4HafrenSouthFullForward -Car SubaruImprezaS3 -TimeOfDay evening -Weather heavyrain | Out-Host
 ```
 
 The common choices are `default`, `clear`, `lightclouds`, `heavyclouds`, `lightrain`, `heavyrain`, `storm`, `lightfog` and `heavyfog`. Snow-enabled stages also list `lightsnow`, `heavysnow` and `blizzard`.

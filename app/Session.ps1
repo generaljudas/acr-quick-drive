@@ -1,4 +1,5 @@
-. (Join-Path $PSScriptRoot 'Liveries.ps1')
+if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load('Liveries.ps1')) }
+else { . (Join-Path $PSScriptRoot 'Liveries.ps1') }
 # Host side of the single-player session protocol. Windows PowerShell 5.1.
 $script:QDTimeLabels = [ordered]@{
     default='Game setting'; morning='Morning'; noon='Noon'

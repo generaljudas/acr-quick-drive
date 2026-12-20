@@ -1,5 +1,6 @@
 # Local setup for the exact UE4SS revision used by this launcher.
-. (Join-Path $PSScriptRoot 'Game.ps1')
+if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load('Game.ps1')) }
+else { . (Join-Path $PSScriptRoot 'Game.ps1') }
 $script:QuickDriveMod = Join-Path (Split-Path $PSScriptRoot -Parent) 'mod\CreatorRallySession\Scripts\main.lua'
 $script:QuickDriveZipHash = '899b6dbe84539c0b19d5ef08eb3a6e99e2195ebc0706baf24fe5799e3a6888f8'
 $script:QuickDriveRuntime = [ordered]@{

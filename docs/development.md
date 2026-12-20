@@ -13,6 +13,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\BuildLaunc
 
 The original Quick Drive icon is embedded in the desktop executable and used by its windows. Its source artwork is `app/QuickDrive.png`; `app/QuickDrive.ico` contains nine sizes from 16 to 256 pixels. After changing the artwork, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\CreateIcon.ps1` before building the launcher. The artwork was generated with built-in ImageGen using the [saved prompt](../build/QuickDriveIcon.prompt.txt).
 
+Starting in 0.2.2-beta.1, BuildLauncher embeds an explicit list of PowerShell sources and compiles StageDiscovery into the EXE. The entry point and both background workers load those resources in memory. The parser uses the original file paths for diagnostics and relative data lookups. Script files on disk are for source runs only. Rebuild after editing them. The package verifier checks the embedded source bytes and rejects loose scripts.
+
 The GUI and CLI share `app/QuickDrive.ps1`. Steam discovery and the setup receipt live in `Game.ps1` and `Install.ps1`. `Catalog.ps1` resolves stock and custom selections. `Session.ps1` writes short-lived local requests and reads progress from the game adapter in `mod/CreatorRallySession/Scripts/main.lua`. The adapter checks the world, Free Practice configuration, time-upload setting and final selection before confirming arrival. Quick Drive resolves morning and evening from the stage sky times audited for the supported Steam build. Explicit launches carry the selected minute of the day and confirm the clock at service park. Game setting leaves the Free Practice time as ACR supplies it.
 
 ## Shared stage menu
@@ -78,7 +80,7 @@ Use a clean checkout of the intended tag and the verified runtime from the previ
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\Package.ps1 -RuntimeZip $runtime
-python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.1-windows.zip
+python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.2-beta.1-windows.zip
 ```
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.
@@ -87,7 +89,7 @@ The in-app updater reads the public GitHub release list and verifies the ZIP aga
 
 The desktop host passes a session selection to the new process after a verified update. Resume the stage before the time and weather fields, then apply the wetness limit for the restored weather. Test the case where the prior process supplied only a time selection. The app update affects the extracted application folder. When the separate in-game Lua needs an update, the launcher verifies ownership and every installed file, reviews a plan tied to both Lua digests, saves the previous file and replaces only that script with ACR closed. The receipt temporarily records both digests to recognize either side of an interrupted replacement. Exercise both cases with the installer fixture.
 
-On Windows, extract the finished ZIP and run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\app\QuickDrive.ps1 -CheckForm` inside its application folder to construct the window and report its state as JSON. On a PC without ACR, expect **Locate ACR...**. On a supported installation, `-Action Catalog` and `-Action Preview` exercise discovery and selection without launching Steam. A full driver test starts with the downloaded ZIP and ends at the selected service park.
+On Windows, extract the finished ZIP and run `& '.\Quick Drive.exe' -CheckForm | Out-Host` inside its application folder to construct the window and report its state as JSON. On a PC without ACR, expect **Locate ACR...**. On a supported installation, `-Action Catalog` and `-Action Preview` exercise discovery and selection without launching Steam. For the download regression test, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\PackagedLauncher.Tests.ps1 -Root "<extracted ACR-Quick-Drive folder>"` from the checkout with a disposable extraction on NTFS. This checks both workers, marks the extracted files as downloaded and checks form construction under RemoteSigned and Restricted. A full driver test starts with the downloaded ZIP and ends at the selected service park.
 
 ## Optional Contour service
 
