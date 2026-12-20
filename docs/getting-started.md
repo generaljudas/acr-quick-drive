@@ -106,11 +106,11 @@ To uninstall, close ACR, choose **Remove adapter** and review the files. Quick D
 
 ## Installed stages and recovery
 
-Open **Installed stages…** to see recognized custom tracks. You can launch them without any extra service. For removal and recovery, download the optional **Contour Stage Manager** ZIP and checksum from [Contour beta.6](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.0-beta.6), verify it, extract it to a permanent folder and run **Register with Quick Drive.cmd**.
+Open **Installed stages…** to see recognized custom tracks. You can launch them without any extra service. For permanent removal, use **Contour Stage Manager 1.0.0-preview.8** or later. Extract the verified package to a permanent folder and run **Register with Quick Drive.cmd**. Earlier versions can still manage their saved backups, but cannot perform a permanent uninstall or read newer Contour background tables.
 
-- **Uninstall…** shows the stage, exact file changes and recovery location. Close ACR and review the plan. Stage Manager 1.0.0-preview.5 or newer removes the selected stage from both menus and takes superseded Contour menu archives out of the game folder. Saved projects and drafts remain available for rebuilding.
-- **Recovery copies…** lists backups in the Contour workspace. **Restore track…** restores a completed removal. **Recover change…** handles an interrupted operation. Restore newer removals first when later menu changes block restoration.
-- **Open folder** shows the recovery files. **Delete copy…** removes an eligible backup after confirmation. Keep the copy while you may need to restore the stage.
+- **Uninstall…** shows the stage and exact file changes. Close ACR and review the plan. Confirming removes the stage and updates the menus without creating a backup. You can rebuild it from a saved Contour project. Projects and drafts stay in place.
+- **Previous backups…** appears if you have backups from earlier removals. Restore newer removals first if later menu changes block restoration. **Delete copy…** removes a selected backup after confirmation.
+- **Recover change…** appears after an interruption. It restores the originals if the menu update did not finish. If the menu update succeeded, choose **Finish uninstall…** to delete any remaining temporary files.
 - **Add Contour workspace…** checks an older workspace’s installation receipts. For manually installed tracks and tracks with changed files, use the original installer.
 
 ## Command line
@@ -141,4 +141,4 @@ Use `-Wetness` with a whole percentage from 0 to 100 or `default`. For example, 
 
 Use `-Mode freedrive` for Free Roam and `-KeepLogos` for standard logo playback. `-Action Status` reads the current request. `-Action Cancel -RequestId <id>` cancels a pending request with that ID.
 
-`-Action InstalledStages` lists removal availability. With the Contour service, `-Action UninstallPlan -Stage <stage-id>` prepares a review and recovery copy. Read the plan before applying it with `-Action Uninstall -PlanId <id> -Approval <same-id>`. Use `-Action RecoverUninstall` with those same ID and approval arguments for an interrupted operation.
+`-Action InstalledStages` lists removal availability. With the Contour service, `-Action UninstallPlan -Stage <stage-id>` prepares a permanent removal review without a recovery copy. Read the plan before applying it with `-Action Uninstall -PlanId <id> -Approval <same-id>`. Use `-Action RecoverUninstall` with those same ID and approval arguments for an interrupted operation.

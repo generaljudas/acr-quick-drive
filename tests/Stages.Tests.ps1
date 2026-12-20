@@ -62,6 +62,12 @@ try {
     $result=Get-QuickDriveInstalledStages -GameRoot $fixture -Build '26756580' -DataPath $user
     Assert-StageTest ($result.ServiceMissing -and $result.Stages.Count -eq 2) 'Optional service loss hid installed stages.'
     . (Join-Path $PSScriptRoot '../app/Stages.ps1')
+    try {
+        Invoke-QDStageService -Action plan -Stage 'lidar-111111111111' -Provider $valid
+        throw 'Legacy provider was allowed to create a backup.'
+    } catch {
+        Assert-StageTest ($_.Exception.Message -like '*preview.8*') 'Missing legacy service upgrade guidance.'
+    }
     Assert-StageThrows {Invoke-QDStageService -Action plan -Stage 'stock' -Provider $valid} 'Stock identity accepted.'
     Assert-StageThrows {Invoke-QDStageService -Action apply -PlanId ('a'*24) -Approval ('b'*24) -Provider $valid} 'Mismatched approval accepted.'
     # Exercise the modal window with a slow catalog, a failed refresh and a close during retry.
@@ -98,6 +104,32 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
         $Window.ShowInTaskbar=$false
         $check.Window=$Window
     }
+    function Invoke-QDStageService($Action,$Stage,$PlanId,$Approval,$GameRoot) {
+        $window=$check.Window
+        $rows=$window.Controls | Where-Object {$_ -is [Windows.Forms.ListView]}
+        $status=$window.Controls | Where-Object AccessibleName -eq 'Stage management status'
+        $button=$window.Controls | Where-Object Text -eq 'Uninstall...'
+        $check.Actions+=$Action
+        if ($button.Enabled -or $rows.TabStop -or $status.Text -match 'recovery copy') {
+            $check.Error='Stage controls not locked or preparing backup.'
+        }
+        if ($owner.Tag -and ![Windows.Forms.SystemInformation]::HighContrast) {
+            $bitmap=New-Object Drawing.Bitmap($rows.Width,$rows.Height)
+            try {
+                $rows.DrawToBitmap($bitmap,$rows.ClientRectangle)
+                if (!$rows.Enabled -or $bitmap.GetPixel(24,148).GetBrightness() -gt 0.4 -or
+                    $bitmap.GetPixel(270,$rows.Items[0].Bounds.Top+6).GetBrightness() -gt 0.5) {
+                    $check.Error="Bright populated list during $Action."
+                }
+            } finally { $bitmap.Dispose() }
+        }
+        if ($Action -eq 'plan') { return @{id='a'*24;permanent=$true;title='Fixture stage'} }
+        if ($Action -ne 'apply' -or $PlanId -ne ('a'*24) -or $Approval -ne $PlanId) {
+            $check.Error='Incorrect uninstall approval.'
+        }
+        return @{title='Fixture stage'}
+    }
+    function Confirm-QDStageRemoval($Owner,$Plan) { return $Plan.permanent }
     $probe.Add_Tick({
         $window=$check.Window
         if (!$window -or !$window.Visible) {return}
@@ -141,6 +173,15 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
                 'loaded' {
                     if (!$reload.Enabled) {return}
                     Assert-StageTest (!$bar.Visible -and $rows.Items[0].Text -ceq 'Fixture stage') 'Scan result was not displayed.'
+                    $rows.Items[0].Selected=$true
+                    $button=$window.Controls | Where-Object Text -eq 'Uninstall...'
+                    $check.Phase='uninstalled'
+                    $button.PerformClick()
+                    Assert-StageTest (($check.Actions -join ',') -eq 'plan,apply') "Uninstall failed: $($status.Text)"
+                }
+                'uninstalled' {
+                    if (!$reload.Enabled) {return}
+                    Assert-StageTest ($status.Text -like 'Fixture stage uninstalled.*') 'Uninstall result missing.'
                     $check.Phase='merging'
                     $merge.PerformClick()
                     Assert-StageTest ($bar.Visible -and !$merge.Enabled -and !$reload.Enabled -and !$dismiss.Enabled) 'Merge controls not locked.'
@@ -178,7 +219,7 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
         $probe.Start()
         foreach ($dark in $false,$true) {
             $owner.Tag=$dark
-            $check=@{Phase='loading';Ticks=0;Error='';Window=$null;StartLeft=0}
+            $check=@{Phase='loading';Actions=@();Ticks=0;Error='';Window=$null;StartLeft=0}
             $deadline=[DateTime]::UtcNow.AddSeconds(15)
             Show-QDStagesWindow $owner ([pscustomobject]@{GameDirectory=$fixture;Build='26756580';Bridge=''})
             Assert-StageTest (!$check.Error -and $check.Phase -eq 'closed') "Installed stages window failed: $($check.Error)"

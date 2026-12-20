@@ -97,7 +97,7 @@ Quick Drive uses the `contour-stage-management/1` process/JSON interface for rem
 
 A launcher with no registered service still lists and launches compatible installed custom stages. Internal integration builds may pass an explicit `-StageServicePath` to the packager. The public packaging command above omits this option. A service bundled in an existing installation takes precedence over the registered service. Quick Drive verifies the service’s files before invoking it and passes the selected game root.
 
-Stage removal requires a hash-bound plan, a verified recovery copy, a transaction lock and a closed game. Use disposable fixtures for changes to game files. [Removal and recovery](getting-started.md#installed-stages-and-recovery)
+Stage removal requires a hash-bound plan, a transaction lock and a closed game. Quick Drive checks for `permanent_uninstall` in the Stage Manager manifest before requesting `plan --permanent`. Version 1.0.0-preview.8 adds this capability and supports Contour background tables. Older services remain usable for previous backups. Use disposable fixtures for changes to game files. [Removal and recovery](getting-started.md#installed-stages-and-recovery)
 
 ## Catalog maintenance
 

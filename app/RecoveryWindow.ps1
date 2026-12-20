@@ -7,7 +7,7 @@ function Show-QDRecoveryWindow {
     $form.StartPosition='CenterParent'; $form.FormBorderStyle='FixedDialog'; $form.MaximizeBox=$false
     $form.Font=New-Object Drawing.Font('Segoe UI',10)
     $intro=New-Object Windows.Forms.Label
-    $intro.Text='Restore removed tracks or free space by deleting recovery copies. Projects and drafts are kept.'
+    $intro.Text='Finish an interrupted change or manage backups from earlier versions. Projects and drafts are kept.'
     $intro.SetBounds(20,18,740,42); $form.Controls.Add($intro)
     $list=New-Object Windows.Forms.ListView
     $list.AccessibleName='Saved stage recovery copies'; $list.SetBounds(20,64,740,238)
@@ -33,14 +33,16 @@ function Show-QDRecoveryWindow {
         $restore.Enabled=$has -and $list.SelectedItems[0].Tag.can_restore
         $delete.Enabled=$has -and $list.SelectedItems[0].Tag.can_delete
         $open.Enabled=$has
-        $refreshButton.Enabled=!$state.Busy; $close.Enabled=!$state.Busy; $list.Enabled=!$state.Busy
+        $refreshButton.Enabled=!$state.Busy; $close.Enabled=!$state.Busy
+        $list.Enabled=!$state.Busy -or $list.OwnerDraw
+        $list.TabStop=!$state.Busy
         $form.UseWaitCursor=$state.Busy
     }
     $selection={
         & $enable
         if ($list.SelectedItems.Count -and !$state.Busy) {
             $copy=$list.SelectedItems[0].Tag
-            $restore.Text=if ($copy.state -eq 'applying') {'Recover change...'} else {'Restore track...'}
+            $restore.Text=if ($copy.state -eq 'cleanup') {'Finish uninstall...'} elseif ($copy.state -eq 'applying') {'Recover change...'} else {'Restore track...'}
             $help=if ($copy.can_restore -and $copy.state -eq 'complete') {'Ready to restore this track. The copy remains until you delete it.'} else {$copy.reason}
             $detail.Text="$help`r`n`r`nLocation: $($copy.path)"
         }
@@ -55,7 +57,8 @@ function Show-QDRecoveryWindow {
                 $item=New-Object Windows.Forms.ListViewItem([string]$copy.name)
                 $when=[DateTimeOffset]::FromUnixTimeSeconds([long]$copy.created_at).ToLocalTime().ToString('g')
                 [void]$item.SubItems.Add($when); [void]$item.SubItems.Add((Format-QDStageSize $copy.bytes))
-                $status=if ($copy.state -eq 'applying') {'Interrupted - recover'}
+                $status=if ($copy.state -eq 'cleanup') {'Finish uninstall'}
+                    elseif ($copy.state -eq 'applying') {'Interrupted - recover'}
                     elseif ($copy.state -eq 'complete' -and $copy.can_restore) {'Ready to restore'}
                     elseif ($copy.state -eq 'complete') {'Restore unavailable'}
                     elseif ($copy.state -in 'restored','rolled_back') {'Stage restored'}
@@ -63,7 +66,7 @@ function Show-QDRecoveryWindow {
                 [void]$item.SubItems.Add($status); $item.Tag=$copy; [void]$list.Items.Add($item)
             }
             $detail.Text=if ($list.Items.Count) {'Select a copy to restore its track, view its folder or delete the copy.'}
-                else {'No recovery copies yet. When you uninstall a track, its copy will appear here.'}
+                else {'No previous backups or interrupted changes.'}
         } catch {$detail.Text=$_.Exception.Message}
         finally {$state.Busy=$false; & $enable}
     }
@@ -72,15 +75,18 @@ function Show-QDRecoveryWindow {
         if (!$list.SelectedItems.Count -or $state.Busy) {return}
         $copy=$list.SelectedItems[0].Tag
         if (!$copy.can_restore) {return}
-        $mode=if ($copy.state -eq 'applying') {'recover'} else {'restore'}
+        $mode=if ($copy.state -eq 'cleanup') {'cleanup'} elseif ($copy.state -eq 'applying') {'recover'} else {'restore'}
         $plan=[pscustomobject]@{title=$copy.name;id=$copy.id;destination=$copy.destination;
-            remove=$copy.remove;install=$copy.restore;recovery=$copy.path}
+            remove=$copy.remove;install=$copy.restore;recovery=$(if (!$copy.permanent) {$copy.path})}
         if (!(Confirm-QDStageRemoval -Owner $form -Plan $plan -Mode $mode)) {return}
         $state.Busy=$true; & $enable
         try {
-            $detail.Text='Restoring stage files and menu entries...'; $form.Refresh()
-            [void](Invoke-QDStageService -Action $mode -PlanId $copy.id -Approval $copy.id -GameRoot $Installation.GameDirectory)
-            & $refresh; $detail.Text="$($copy.name) restored. The copy is kept until you delete it."
+            $action=if ($mode -eq 'cleanup') {'recover'} else {$mode}
+            $detail.Text=if ($mode -eq 'cleanup') {'Finishing uninstall...'} else {'Restoring stage files and menu entries...'}
+            $form.Refresh()
+            [void](Invoke-QDStageService -Action $action -PlanId $copy.id -Approval $copy.id -GameRoot $Installation.GameDirectory)
+            & $refresh
+            $detail.Text=if ($mode -eq 'cleanup') {"$($copy.name) uninstalled."} else {"$($copy.name) restored."}
         } catch {$detail.Text=$_.Exception.Message}
         finally {$state.Busy=$false; & $enable}
     })
