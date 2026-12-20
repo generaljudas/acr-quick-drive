@@ -12,7 +12,7 @@ function Get-QDStageProvider {
         $service = [IO.Path]::GetFullPath($bundled)
     } else {
         $pointer = Join-Path $DataPath 'providers/contour.json'
-        if (![IO.File]::Exists($pointer)) { throw [IO.FileNotFoundException]::new('To uninstall or restore tracks here, register the optional Contour stage-management service. You can still drive installed tracks or manage them with their original installer.', $pointer) }
+        if (![IO.File]::Exists($pointer)) { throw [IO.FileNotFoundException]::new('Stage Manager is missing. Extract the complete Quick Drive ZIP to a fresh folder.', $pointer) }
         $location = [IO.File]::ReadAllText($pointer) | ConvertFrom-Json
         if ($location.format -cne 'acr-stage-manager-location/1' -or
             $location.manifest_sha256 -notmatch '\A[0-9a-f]{64}\z') { throw 'The stage-management service registration is invalid.' }
@@ -69,7 +69,7 @@ function Invoke-QDStageService {
     }
     if ($Action -eq 'discard' -and $PlanId -notmatch '\A[0-9a-f]{24}\z') { throw 'Choose an exact removal review.' }
     if ($Action -eq 'plan' -and !$Provider.PermanentUninstall) {
-        throw 'Register Contour Stage Manager 1.0.0-preview.8 or later to uninstall without a backup and support newer Contour menus.'
+        throw 'This copy needs Stage Manager 1.0.0-preview.8 or later. Extract the complete Quick Drive ZIP to a fresh folder.'
     }
     if ($Action -in 'plan','apply','recover','restore') { Assert-QuickDriveGameClosed }
     $arguments = @('-I','-B',$Provider.Script,$Action)
@@ -107,7 +107,7 @@ function Invoke-QDStageService {
         }
         if ($result.protocol -cne 'contour-stage-management/1') { throw 'Unexpected stage-management response.' }
         if ($Action -eq 'plan' -and ($result.permanent -ne $true -or $result.recovery)) {
-            throw 'Stage Manager did not confirm permanent removal. Update the registered service.'
+            throw 'Stage Manager did not confirm permanent removal. Update Quick Drive.'
         }
         return $result
     } finally {

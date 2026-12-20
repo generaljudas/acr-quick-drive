@@ -80,7 +80,7 @@ Use a clean checkout of the intended tag and the verified runtime from the previ
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build\Package.ps1 -RuntimeZip $runtime
-python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.2-windows.zip
+python .\tests\verify_package.py .\dist\ACR-Quick-Drive-v0.2.3-windows.zip
 ```
 
 The packager compiles the desktop executable and places the launcher, guides and original UE4SS archive in `dist/`, alongside a SHA-256 file. The verifier uses Python 3.8+ and its standard library. It checks the public archive inventory, checkout files, executable format, runtime pin, license and archive integrity. Compare the downloaded release asset with the uploaded digest as a separate final check.
@@ -91,11 +91,13 @@ The desktop host passes a session selection to the new process after a verified 
 
 On Windows, extract the finished ZIP and run `& '.\Quick Drive.exe' -CheckForm | Out-Host` inside its application folder to construct the window and report its state as JSON. On a PC without ACR, expect **Locate ACR...**. On a supported installation, `-Action Catalog` and `-Action Preview` exercise discovery and selection without launching Steam. For the download regression test, run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\tests\PackagedLauncher.Tests.ps1 -Root "<extracted ACR-Quick-Drive folder>"` from the checkout with a disposable extraction on NTFS. This checks both workers, marks the extracted files as downloaded and checks form construction under RemoteSigned and Restricted. A full driver test starts with the downloaded ZIP and ends at the selected service park.
 
-## Optional Contour service
+## Bundled Contour Stage Manager
 
-Quick Drive uses the `contour-stage-management/1` process/JSON interface for removal and recovery. Install the separate service using the [registration instructions](getting-started.md#installed-stages-and-recovery). For maintainers with the Contour source and a matching prepared preview, run Contour’s `build/PackageStageManager.py --base <verified-preview> --output <new-artifact> --register-local` from that repository. This writes a pointer under `%LOCALAPPDATA%\CreatorRallyQuickDrive\providers\contour.json` with format `acr-stage-manager-location/1`, the artifact’s absolute root and the SHA-256 of its manifest.
+The Windows packager runs `python build/PrepareStageManager.py` to assemble the service in `.work/StageManager`. It verifies the public Contour 0.3.10 Windows ZIP and the Stage Manager module from [Contour PR 95](https://github.com/generaljudas/contour-track-painter/pull/95). The service uses the original engine, Python modules and runtimes without the editor, sample projects or registration tools. Python dependencies sit directly beside the interpreter to shorten Windows update paths.
 
-A launcher with no registered service still lists and launches compatible installed custom stages. Internal integration builds may pass an explicit `-StageServicePath` to the packager. The public packaging command above omits this option. A service bundled in an existing installation takes precedence over the registered service. Quick Drive verifies the service’s files before invoking it and passes the selected game root.
+For repeat builds use `python build/PrepareStageManager.py --inputs <cache-directory>` with an existing directory, then pass `-StageServicePath .work/StageManager` to Package.ps1. Both builds require the exact manifest hash in `build/stage-manager.sha256`. Review the input sources, notices and inventory before changing that pin. The desktop manifest covers every service file so the 0.2.2 updater can verify and install the full package.
+
+Quick Drive prefers `providers/contour` over any earlier per-user registration. It verifies the service files and passes the selected game root through the `contour-stage-management/1` process interface. Run the packaged launcher test with an isolated profile to check service discovery and imports.
 
 Stage removal requires a hash-bound plan, a transaction lock and a closed game. Quick Drive checks for `permanent_uninstall` in the Stage Manager manifest before requesting `plan --permanent`. Version 1.0.0-preview.8 adds this capability and supports Contour background tables. Older services remain usable for previous backups. Use disposable fixtures for changes to game files. [Removal and recovery](getting-started.md#installed-stages-and-recovery)
 

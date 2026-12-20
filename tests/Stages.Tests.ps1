@@ -14,7 +14,7 @@ try {
         Get-QDStageProvider -Root $fixture -DataPath $fixture | Out-Null
         throw 'A clean launcher found an unexpected service.'
     } catch [IO.FileNotFoundException] {
-        Assert-StageTest ($_.Exception.Message -like '*optional Contour*') 'Missing-service guidance was unclear.'
+        Assert-StageTest ($_.Exception.Message -like '*Stage Manager is missing*') 'Missing-service guidance was unclear.'
     }
     $provider=Join-Path $fixture 'providers/contour'
     [void][IO.Directory]::CreateDirectory((Join-Path $provider 'runtime/python'))
