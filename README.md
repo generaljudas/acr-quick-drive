@@ -2,6 +2,36 @@
 
 # ACR Quick Drive
 
+## Christmas Rally · ACR Splits
+
+This branch contains the [Christmas Rally launcher and provisional standings](rally/README.md). **[Start here for ACR Splits development](rally/acrsplits/README.md)** for the client patch, stage IDs, installation kit and proposed event rules. The first shared test is a private El Habal finish with a penalty, followed by a slower run in the same car.
+
+To contribute, [fork Quick Drive](https://github.com/generaljudas/acr-quick-drive/fork). Even if the fork contains only `main`, you can start from the rally branch. Replace `YOUR-ACCOUNT` with the fork owner and run these commands in a fresh directory.
+
+```sh
+git clone --branch feature/christmas-rally --origin upstream https://github.com/generaljudas/acr-quick-drive.git
+cd acr-quick-drive
+git remote add origin https://github.com/YOUR-ACCOUNT/acr-quick-drive.git
+git switch -c acr-splits-integration
+git push -u origin acr-splits-integration
+```
+
+Open contributions against **`generaljudas/acr-quick-drive` → `feature/christmas-rally`**. Keep the ACR Splits client changes in a separate checkout of [ACR Splits](https://github.com/Faviogames/ACR-Splits).
+
+### Check a fresh checkout
+
+Use Windows x64, Windows PowerShell 5.1 and Node.js 24 from the repository root. These checks use synthetic races and require no game installation, saves or service credentials.
+
+```powershell
+node --test "rally/*.test.mjs"
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File rally/acrsplits/Build-Pack.ps1
+Expand-Archive -LiteralPath dist/Christmas-Rally-Partner.zip -DestinationPath dist/Christmas-Rally-Partner
+```
+
+The extracted kit contains the stage setup tool and the patch. Follow its [client checks](rally/acrsplits/README.md#1-add-the-stages) in the ACR Splits checkout, substituting the path to the extracted folder. The kit does not publish scores or change the live website.
+
+## Quick Drive for Windows
+
 Pick a stage, car, time of day, weather, starting road wetness and starting snow cover for **Assetto Corsa Rally**. Quick Drive opens the game through Steam and takes you to the service park for local Free Practice.
 
 **[Download Quick Drive v0.2.3 for Windows x64](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.3/ACR-Quick-Drive-v0.2.3-windows.zip)** · [SHA-256](https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.3/ACR-Quick-Drive-v0.2.3-windows.zip.sha256) · [Release notes](https://github.com/generaljudas/acr-quick-drive/releases/tag/v0.2.3)
