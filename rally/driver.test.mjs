@@ -114,15 +114,17 @@ class Fixture {
     writeFileSync(path('launcher/ACR-Quick-Drive/Quick Drive.exe'),bytes);
     writeFileSync(path('downloads.json'),JSON.stringify(Object.fromEntries([...installers].map(n=>[n,{sha:sha(bytes),url:base+'/'+n}]))));
     const driver=read('Driver.cs').replace(/public const string Site = ".*?";/,'public const string Site = "'+base+'";')
+      .replace(/readonly string Save = .*?;/,'readonly string Save = Path.Combine(Local,"save");');
+    const setup=read('StageSetup.cs')
       .replace(/const string ExeHash = ".*?";/,'const string ExeHash = "'+sha(bytes)+'";')
       .replace(/readonly string Local = .*?;/,'readonly string Local = Environment.GetEnvironmentVariable("RALLY_FIXTURE");')
-      .replace(/readonly string Save = .*?;/,'readonly string Save = Path.Combine(Local,"save");')
       .replace(/readonly string Root = .*?;/,'readonly string Root = Local;');
-    assert.ok(!driver.includes('https:') && !driver.includes('SpecialFolder') && driver.includes('Root = Local;'));
+    assert.ok(!driver.includes('https:') && !setup.includes('SpecialFolder') && setup.includes('Root = Local;'));
+    writeFileSync(path('StageSetup.cs'),setup);
     writeFileSync(path('Driver.cs'),driver);
     for(const file of ['christmas.json','LocalResults.cs']) writeFileSync(path(file),read(file));
     await shell(compiler+String.raw`
-      & $c /nologo /target:library /out:test.dll /r:System.Security.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll "/r:$([System.Management.Automation.PSObject].Assembly.Location)" /resource:Game.ps1,Game.ps1 /resource:christmas.json,christmas.json /resource:downloads.json,downloads.json /resource:stage-files.json,stage-files.json Driver.cs LocalResults.cs
+      & $c /nologo /target:library /out:test.dll /r:System.Security.dll /r:System.IO.Compression.FileSystem.dll /r:System.Web.Extensions.dll "/r:$([System.Management.Automation.PSObject].Assembly.Location)" /resource:Game.ps1,Game.ps1 /resource:christmas.json,christmas.json /resource:downloads.json,downloads.json /resource:stage-files.json,stage-files.json StageSetup.cs Driver.cs LocalResults.cs
       if($LASTEXITCODE){throw "client build"}
       [void][Reflection.Assembly]::LoadFrom((Resolve-Path test.dll))
       $client=[QuickDrive.Rally.RallyClient]::new([Action[string]]{param($msg) Write-Host $msg})
@@ -136,6 +138,11 @@ class Fixture {
         $r=$client.Drive($r['entry'])
       }
       if ($client.Pending){throw "missing receipt"}
+      foreach ($stage in [QuickDrive.Rally.RallyClient]::Stages) {
+        $i=[array]::IndexOf([QuickDrive.Rally.RallyClient]::Stages,$stage)
+        $park=$client.StartLocalStage($i,'SubaruImprezaS3')
+        if (!$park.Contains($stage['world']+'FullForward') -or !$park.Contains($stage['clock'])) {throw 'Partner stage mismatch'}
+      }
 `);
     assert.equal(dropped,true);
     const board=await (await api(new Request(base+'/api/board'),binding,event,now)).json();

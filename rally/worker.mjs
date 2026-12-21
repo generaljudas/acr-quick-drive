@@ -18,14 +18,17 @@ export default {
       headers['Content-Type']='image/x-icon';
       return new Response(Uint8Array.from(atob(data.icon),c=>c.charCodeAt(0)),{headers});
     }
-    if (path==='/Christmas-Rally.zip.sha256') {
-      headers['Content-Type']='text/plain; charset=utf-8';
-      return new Response(data.sha+'  Christmas-Rally.zip\n',{headers});
-    }
-    if (path==='/Christmas-Rally.zip') {
-      headers['Content-Type']='application/zip';
-      headers['Content-Disposition']='attachment; filename="Christmas-Rally.zip"';
-      return new Response(Uint8Array.from(atob(data.zip),c=>c.charCodeAt(0)),{headers});
+    for (const [name,zip,hash] of [['Christmas-Rally.zip',data.zip,data.sha],
+                                   ['Christmas-Rally-Partner.zip',data.partner,data.partnerSha]]) {
+      if (path==='/'+name+'.sha256') {
+        headers['Content-Type']='text/plain; charset=utf-8';
+        return new Response(hash+'  '+name+'\n',{headers});
+      }
+      if (path==='/'+name) {
+        headers['Content-Type']='application/zip';
+        headers['Content-Disposition']='attachment; filename="'+name+'"';
+        return new Response(Uint8Array.from(atob(zip),c=>c.charCodeAt(0)),{headers});
+      }
     }
     return new Response('Not found',{status:404});
   }

@@ -9,6 +9,8 @@ const read=f=>readFileSync(resolve(root,f),'utf8');
 const event=JSON.parse(read('rally/christmas.json'));
 const zip=readFileSync(resolve(root,'dist/Christmas-Rally.zip'));
 const sha=createHash('sha256').update(zip).digest('hex');
+const partner=readFileSync(resolve(root,'dist/Christmas-Rally-Partner.zip'));
+const partnerSha=createHash('sha256').update(partner).digest('hex');
 const routes=event.stages.map((s,i)=>{
   const weather={clear:'Clear',lightrain:'Light rain',heavyclouds:'Heavy clouds'}[s.weather]??s.weather;
   const map=read('rally/'+s.slug+'.svg').replace('<svg ', '<svg class="route" role="img" aria-label="Forward route outline" ');
@@ -24,10 +26,16 @@ const icon=readFileSync(resolve(root,'rally/brand/Contour.ico')).toString('base6
 const credits=['LICENSE','rally/ACR-Daily-LICENSE.txt','rally/Contour-LICENSE.txt'].map(read).join('\n');
 const config=resolve(root,'.openai/hosting.json');
 const worker=[read('rally/rules.mjs'),read('rally/service.mjs').replace(/^import .*rules\.mjs';/m,''),
-  'const data='+JSON.stringify({event,html,credits,icon,sha,zip:zip.toString('base64')})+';',read('rally/worker.mjs')].join('\n');
+  'const data='+JSON.stringify({event,html,credits,icon,sha,zip:zip.toString('base64'),
+    partnerSha,partner:partner.toString('base64')})+';',read('rally/worker.mjs')].join('\n');
 const {default:site}=await import('data:text/javascript;base64,'+Buffer.from(worker).toString('base64'));
 const response=await site.fetch(new Request('https://test.invalid/Christmas-Rally.zip'),{});
 if (response.status!==200 || !zip.equals(Buffer.from(await response.arrayBuffer()))) throw Error('Download mismatch');
+const testUrl='https://test.invalid/Christmas-Rally-Partner.zip';
+const pack=await site.fetch(new Request(testUrl),{});
+const sums=await site.fetch(new Request(testUrl+'.sha256'),{});
+if (!partner.equals(Buffer.from(await pack.arrayBuffer())) || !(await sums.text()).startsWith(partnerSha))
+  throw Error('Partner download mismatch');
 const home=await site.fetch(new Request('https://test.invalid/'),{});
 if (home.status!==200 || !(await home.text()).includes(sha)) throw Error('Missing page or checksum');
 new Function(html.split('<script>')[1].split('</script>')[0]);

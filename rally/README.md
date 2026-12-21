@@ -13,6 +13,8 @@ The launcher reads existing times only when starting a stage. It checks again at
 
 ## Build and validate
 
+The separate [ACR Splits integration kit](acrsplits/README.md) includes an installation and launch tool with no registration or score submission code. From this repository, regenerate the proposed stage data with `node rally/acrsplits/prepare.mjs PATH_TO_PUBLIC_CONTOUR_CHECKOUT`. Add `--check` for verification only. Run `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File rally/acrsplits/Build-Pack.ps1` to build the partner ZIP. Build both ZIPs before running Build-Site.mjs. The player download and partner download have separate checksums.
+
 Run **powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File rally/Build-Driver.ps1** to compile the .NET Framework client and produce **dist/Christmas-Rally.zip** with license notices. The client downloads the pinned Quick Drive 0.2.3 ZIP and stage installers at setup time. The installation check in the compiled client can be run without registering via **Christmas Rally.exe --inspect** followed by the full path to the extracted Quick Drive 0.2.3 executable.
 
 The [hosted API](service.mjs) uses a separate D1 database, server UTC, revision-checked writes and at most 500 entries. The client holds the only credential for its entry. Reinstalling on another profile can create another driver. Reports can be forged. A service park confirmation and one fresh saved row do not establish identity, prove the absence of restarts or detect changes after launch. ACR may omit a slower result, which leaves an attempt open. Validate real finishes and review discrepancies before declaring official results.

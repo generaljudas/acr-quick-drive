@@ -15,7 +15,7 @@ $resources = foreach ($file in 'christmas.json','downloads.json','stage-files.js
     "/reference:$([System.Management.Automation.PSObject].Assembly.Location)"
     '/r:System.Security.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll'
     '/r:System.Windows.Forms.dll','/r:System.Drawing.dll'
-    "$PSScriptRoot\LocalResults.cs","$PSScriptRoot\Driver.cs","$PSScriptRoot\DriverWindow.cs"
+    "$PSScriptRoot\StageSetup.cs","$PSScriptRoot\LocalResults.cs","$PSScriptRoot\Driver.cs","$PSScriptRoot\DriverWindow.cs"
 )
 if ($LASTEXITCODE) { throw 'Rally client build failed.' }
 & $exe --check | Out-Host

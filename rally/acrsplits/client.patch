@@ -1,0 +1,59 @@
+diff --git a/records/stages.json b/records/stages.json
+--- a/records/stages.json
++++ b/records/stages.json
+@@ -316,2 +316,32 @@
+     "source_url": "https://acr.lari.dev/index.html"
++  },
++  {
++    "id": "ContourLidar83d59aac2cc7FullForward",
++    "slug": "contour_el_habal",
++    "name": "El Habal – La Noria",
++    "country": "México",
++    "country_code": "MX",
++    "variant": "Full",
++    "source": "Contour",
++    "source_url": "https://generaljudas.github.io/contour-track-painter/#el-habal"
++  },
++  {
++    "id": "ContourLidar50fc9107d53dFullForward",
++    "slug": "contour_panuco_forward",
++    "name": "Pánuco – Copala",
++    "country": "México",
++    "country_code": "MX",
++    "variant": "Full",
++    "source": "Contour",
++    "source_url": "https://generaljudas.github.io/contour-track-painter/#panuco-forward"
++  },
++  {
++    "id": "ContourLidarb757e67b50c8FullForward",
++    "slug": "contour_castle_creek",
++    "name": "Castle Creek, Arizona",
++    "country": "Estados Unidos",
++    "country_code": "US",
++    "variant": "Full",
++    "source": "Contour",
++    "source_url": "https://generaljudas.github.io/contour-track-painter/#castle-creek"
+   }
+diff --git a/records/app.py b/records/app.py
+--- a/records/app.py
++++ b/records/app.py
+@@ -437,3 +437,3 @@
+                 stage = parse_qs(urlsplit(self.path).query).get("stage", [""])[0]
+-                if not re.fullmatch(r"(?:Wrcg[A-Za-z0-9_]{1,90}|SandoChlBio(?:Rev)?Full|AcrXsThi04FullForward|AcrXsPtLousaFullForward|RsgLaukaa01R2Forward)", stage):
++                if not re.fullmatch(r"(?:ContourLidar83d59aac2cc7FullForward|ContourLidar50fc9107d53dFullForward|ContourLidarb757e67b50c8FullForward|Wrcg[A-Za-z0-9_]{1,90}|SandoChlBio(?:Rev)?Full|AcrXsThi04FullForward|AcrXsPtLousaFullForward|RsgLaukaa01R2Forward)", stage):
+                     return self.send(400, {"error": "Invalid stage"})
+diff --git a/records/desktop/Program.cs b/records/desktop/Program.cs
+--- a/records/desktop/Program.cs
++++ b/records/desktop/Program.cs
+@@ -155,3 +155,3 @@
+                     var website = "https://acrsplits.online";
+-                    if (stage is not null && System.Text.RegularExpressions.Regex.IsMatch(stage, @"^Wrcg[A-Za-z0-9_]{1,90}$")) website += "/#/stage/" + stage;
++                    if (stage is not null && System.Text.RegularExpressions.Regex.IsMatch(stage, @"^(?:ContourLidar83d59aac2cc7FullForward|ContourLidar50fc9107d53dFullForward|ContourLidarb757e67b50c8FullForward|Wrcg[A-Za-z0-9_]{1,90})$")) website += "/#/stage/" + stage;
+                     Process.Start(new ProcessStartInfo(website) { UseShellExecute = true });
+diff --git a/records/ui/i18n.js b/records/ui/i18n.js
+--- a/records/ui/i18n.js
++++ b/records/ui/i18n.js
+@@ -4,2 +4,3 @@
+   const pairs={
++    'Estados Unidos':'United States',
+     'Al llegar a 20 pasadas, conservamos las 10 más recientes y borramos las antiguas de este PC. Tus récords online permanecen.':'At 20 saved runs, we keep the 10 most recent and delete older runs from this PC. Your online records remain.',
