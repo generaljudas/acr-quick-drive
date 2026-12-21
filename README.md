@@ -4,7 +4,9 @@
 
 ## Christmas Rally · ACR Splits
 
-This branch contains the [Christmas Rally launcher and provisional standings](rally/README.md). **[Start here for ACR Splits development](rally/acrsplits/README.md)** for the client patch, stage IDs, installation kit and proposed event rules. The first shared test is a private El Habal finish with a penalty, followed by a slower run in the same car.
+**[Start here · Claim a task on the Christmas Rally checklist](https://github.com/generaljudas/acr-quick-drive/blob/feature/christmas-rally/rally/TASKS.md)**. Both partners use the same list, even when working from forks.
+
+Our next goal is a [practice rally on two PCs](rally/PRACTICE.md) with both drivers on one ACR Splits leaderboard. The [existing launcher and provisional standings](rally/README.md) run separately. The [ACR Splits kit](rally/acrsplits/README.md) contains the stage installer, proposed client patch and scoring requirements.
 
 To contribute, [fork Quick Drive](https://github.com/generaljudas/acr-quick-drive/fork). Even if the fork contains only `main`, you can start from the rally branch. Replace `YOUR-ACCOUNT` with the fork owner and run these commands in a fresh directory.
 

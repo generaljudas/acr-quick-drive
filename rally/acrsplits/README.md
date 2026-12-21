@@ -1,5 +1,7 @@
 # Christmas Rally · ACR Splits integration kit
 
+[Shared task list](https://github.com/generaljudas/acr-quick-drive/blob/feature/christmas-rally/rally/TASKS.md) · [Practice record for both drivers](https://github.com/generaljudas/acr-quick-drive/blob/feature/christmas-rally/rally/PRACTICE.md)
+
 **First request for the ACR Splits maintainer** — Can we enable El Habal – La Noria on a staging build and a private test board? We need to confirm one Free Practice finish with a penalty, then a slower second finish in the same car. Please tell us if your service can bind the first attempt to an event entry and return a validated result ID even when it is not a personal best. If you have an event API or an export format, a redacted example and the supported sign-in flow are enough. No production credentials, Discord sessions, saves or player traces are needed.
 
 [Download the kit for Windows x64](https://contour-christmas-rally.cooldell8192.chatgpt.site/Christmas-Rally-Partner.zip) · [SHA-256](https://contour-christmas-rally.cooldell8192.chatgpt.site/Christmas-Rally-Partner.zip.sha256) · [Source](https://github.com/generaljudas/acr-quick-drive/tree/feature/christmas-rally/rally/acrsplits)

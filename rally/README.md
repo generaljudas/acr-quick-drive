@@ -1,5 +1,9 @@
 # Christmas Rally
 
+**Organizers** · [Claim a task](https://github.com/generaljudas/acr-quick-drive/blob/feature/christmas-rally/rally/TASKS.md) · [Two-PC practice record](PRACTICE.md) · [ACR Splits integration kit](acrsplits/README.md)
+
+The instructions below describe the current Contour launcher. It submits to its own board. For the joint practice, use the agreed ACR Splits test setup and keep its results separate.
+
 [Open the Christmas Rally and leaderboard](https://contour-christmas-rally.cooldell8192.chatgpt.site/). The Christmas Rally uses the three released Contour routes. Standings are provisional pending live finish validation.
 
 ## Joining the Christmas Rally
