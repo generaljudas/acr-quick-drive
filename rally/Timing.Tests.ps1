@@ -62,6 +62,30 @@ if ($observer.Update($two).Length -ne 1) { throw 'Did not detect a second run' }
 $file = Join-Path ([IO.Path]::GetTempPath()) ('rally-' + [guid]::NewGuid().ToString('N') + '.fixture')
 $window = [QuickDrive.Rally.TimingWindow]::new($file)
 try {
+    if ([QuickDrive.Rally.LocalResults]::ReadHistory($file).Length) { throw 'Missing profile returned history' }
+    $empty = [byte[]]::new(72)
+    [Text.Encoding]::ASCII.GetBytes('GVAS').CopyTo($empty,0)
+    $empty[4]=3
+    [IO.File]::WriteAllBytes($file,$empty)
+    if ([QuickDrive.Rally.LocalResults]::ReadHistory($file).Length) { throw 'Empty leaderboard returned history' }
+    Assert-Rejected $empty
+    [IO.File]::WriteAllBytes($file,[byte[]]$bytes[0..($bytes.Length-2)])
+    $invalidHistory=$false
+    try { [void][QuickDrive.Rally.LocalResults]::ReadHistory($file) }
+    catch [IO.InvalidDataException] { $invalidHistory=$true }
+    if (!$invalidHistory) { throw 'Incomplete leaderboard treated as empty' }
+    [IO.File]::WriteAllBytes($file,$empty)
+    $freshWindow=[QuickDrive.Rally.TimingWindow]::new($file)
+    try {
+        $freshWindow.RefreshSave()
+        $freshWindow.RefreshSave()
+        [IO.File]::WriteAllBytes($file,$bytes)
+        [IO.File]::SetLastWriteTimeUtc($file,[datetime]::UtcNow.AddMinutes(1))
+        $freshWindow.RefreshSave()
+        $freshWindow.RefreshSave()
+        $first=$freshWindow.Controls | Where-Object { $_ -is [Windows.Forms.ListView] }
+        if ($first.Items[0].Text -ne 'New') { throw 'Lost first recorded time' }
+    } finally { $freshWindow.Dispose() }
     $board = $window.Controls | Where-Object { $_ -is [Windows.Forms.ListView] }
     [IO.File]::WriteAllBytes($file,$bytes)
     $window.RefreshSave()

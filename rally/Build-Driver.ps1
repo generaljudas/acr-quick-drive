@@ -8,6 +8,9 @@ $resources = foreach ($file in 'christmas.json','downloads.json','stage-files.js
     "/resource:$PSScriptRoot\$file,$file"
 }
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$exe" $resources @(
+    "/win32icon:$PSScriptRoot\brand\Contour.ico"
+    "/resource:$PSScriptRoot\brand\Contour-primary.png,Contour-primary.png"
+    "$PSScriptRoot\brand\ContourHeader.cs"
     "/resource:$PSScriptRoot\..\app\Game.ps1,Game.ps1"
     "/reference:$([System.Management.Automation.PSObject].Assembly.Location)"
     '/r:System.Security.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll'

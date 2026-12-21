@@ -32,10 +32,10 @@ function save(index) {
     ...[251000,5000,4,0,82000,81000,83000].map(i32),date]);
 }
 
-test('Windows client installs fixtures, joins, resumes an interrupted receipt and finishes all stages', {
+test('First-time driver joins without a save, recovers a dropped receipt and finishes all stages', {
   skip:process.platform!=='win32',timeout:90000
 },async()=>{
-  const folder=mkdtempSync(join(tmpdir(),'ContourShakedown-'));
+  const folder=mkdtempSync(join(tmpdir(),'ContourChristmasRally-'));
   const path=name=>join(folder,name);
   const db=new DatabaseSync(':memory:');
   db.exec(read('drizzle/0000_shakedown.sql'));
@@ -68,7 +68,7 @@ test('Windows client installs fixtures, joins, resumes an interrupted receipt an
     {cwd:folder,env,windowsHide:true,timeout:50000}).catch(e=>{throw Error(e.stdout+'\n'+e.stderr+'\n'+e.message);});
   try {
     mkdirSync(path('launcher/ACR-Quick-Drive'),{recursive:true});
-    writeFileSync(path('save'),save(-1));
+    // No existing profile or timed run. The first race creates the first row.
     const pins=JSON.parse(read('stage-files.json'));
     for(const [i,s] of event.stages.entries()) {
       const files=Object.keys(pins[s.slug]);
@@ -99,7 +99,10 @@ class Fixture {
     else {
       if(args[1]=="Start"){
         File.Copy(args[3]+".park","status",true);
-        File.Copy(args[3].Replace("FullForward",""),"save",true);
+        File.WriteAllText("pending",args[3].Replace("FullForward",""));
+      } else if(args[1]=="Status" && File.Exists("pending")) {
+        File.Copy(File.ReadAllText("pending"),"save",true);
+        File.Delete("pending");
       }
       Console.WriteLine(File.ReadAllText("status"));
     }

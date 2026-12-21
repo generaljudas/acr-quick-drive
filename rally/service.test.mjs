@@ -37,7 +37,7 @@ function result(i,token) {
     sectors:[82000,81000,83000],timeMs:246000,penaltyMs:5000,totalMs:251000};
 }
 
-test('complete shakedown with retries, exact scoring, stage boards and no public keys',async()=>{
+test('complete Christmas Rally with retries, exact scoring, stage boards and no public keys',async()=>{
   const db=store();
   assert.equal((await board(db)).count,0);
   const first=await (await submit(db,join)).json();

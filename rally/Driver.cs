@@ -105,7 +105,7 @@ namespace QuickDrive.Rally {
             report("Checking download  /  "+name);
             if (File.Exists(file) && Hash(file)==(string)asset["sha"]) return file;
             using (var web=new WebClient()) {
-                web.Headers["User-Agent"]="Contour-Rally-Shakedown";
+                web.Headers["User-Agent"]="Contour-Christmas-Rally";
                 web.DownloadFile((string)asset["url"],file+".part");
             }
             Require(Hash(file+".part")== (string)asset["sha"],"Download checksum failed. Nothing was run.");
@@ -168,13 +168,12 @@ namespace QuickDrive.Rally {
             return (bool)response["adapter_ready"];
         }
         static LocalResult[] Baseline() {
-            try { return LocalResults.Read(Save); }
-            catch (IOException) { throw new InvalidOperationException("Save a local Hot Lap in ACR first, then close ACR."); }
-            catch (InvalidDataException) { throw new InvalidOperationException("No readable leaderboard. Finish a local Hot Lap first, then close ACR."); }
+            try { return LocalResults.ReadHistory(Save); }
+            catch (IOException) { throw new InvalidOperationException("Could not read the ACR profile. Let Steam finish syncing and try again."); }
+            catch (InvalidDataException) { throw new InvalidOperationException("The ACR profile has an unexpected format. Check the game build and let Steam finish syncing."); }
         }
         public Map Join(string car,string division) {
             var mods=(string)Game(true)["mods"];
-            Baseline();
             report("Checking installed stage files");
             var missing=Stages.Where(s=>!Verify(mods,s,Pins)).ToList();
             PrepareLauncher();
@@ -223,11 +222,14 @@ namespace QuickDrive.Rally {
                 var mods=(string)Game(true)["mods"];
                 report("Checking "+s["name"]+" before launch");
                 Require(Verify(mods,s,Pins) && Preview(QuickDrive,s,car),"Check your stage and Quick Drive add-on.");
-                var before=Baseline().Select(r=>r.Key).ToArray();
+                var before=new HashSet<string>(Baseline().Select(r=>r.Key));
                 report("Launching ACR. Wait for the service park and keep this window open.");
                 var session=Cli(QuickDrive,"-Action Start"+Options(s,car));
                 Require((string)session["state"]=="park","Service park unconfirmed.");
-                watch=new Map{{"ss",idx+1},{"park",session["detail"]},{"id",session["id"]},{"history",before}};
+                // Steam can restore an old profile during launch. Ignore records
+                // already present when Quick Drive confirms the service park.
+                before.UnionWith(Baseline().Select(r=>r.Key));
+                watch=new Map{{"ss",idx+1},{"park",session["detail"]},{"id",session["id"]},{"history",before.ToArray()}};
                 Store("watch",watch);
             }
             var request=new Map{{"type","start"},{"ss",idx+1},{"park",watch["park"]},{"edition",s["edition"]},{"build",Event["build"]}};

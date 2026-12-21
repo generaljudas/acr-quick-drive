@@ -10,10 +10,18 @@ export default {
     const headers={'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-cache'};
     if (path==='/') {
       headers['Content-Type']='text/html; charset=utf-8';
-      headers['Content-Security-Policy']="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'";
+      headers['Content-Security-Policy']="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'";
       return new Response(data.html,{headers});
     }
     if (path==='/credits') return new Response(data.credits,{headers});
+    if (path==='/favicon.ico') {
+      headers['Content-Type']='image/x-icon';
+      return new Response(Uint8Array.from(atob(data.icon),c=>c.charCodeAt(0)),{headers});
+    }
+    if (path==='/Christmas-Rally.zip.sha256') {
+      headers['Content-Type']='text/plain; charset=utf-8';
+      return new Response(data.sha+'  Christmas-Rally.zip\n',{headers});
+    }
     if (path==='/Christmas-Rally.zip') {
       headers['Content-Type']='application/zip';
       headers['Content-Disposition']='attachment; filename="Christmas-Rally.zip"';

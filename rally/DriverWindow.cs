@@ -12,7 +12,6 @@ namespace QuickDrive.Rally {
         readonly ComboBox car=new ComboBox(), division=new ComboBox();
         readonly Button go=new Button(), board=new Button();
         readonly Label status=new Label(), identity=new Label();
-        readonly Color gold=Color.FromArgb(255,214,110);
         readonly RallyClient client;
         Map entry;
         bool busy, ready;
@@ -50,24 +49,33 @@ namespace QuickDrive.Rally {
             Text="Contour  /  Christmas Rally"; StartPosition=FormStartPosition.CenterScreen;
             Font=new Font("Segoe UI",10); AutoScaleMode=AutoScaleMode.Dpi;
             FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
-            BackColor=Color.FromArgb(15,44,37); ForeColor=Color.White;
-            ClientSize=new Size(590,492);
-            Place(new Label{ForeColor=gold},"CONTOUR    /    PUBLIC SHAKEDOWN                                      DEC 21–27",28,22,540,25);
-            Place(new Label{Font=new Font(Font.FontFamily,23,FontStyle.Bold)},"Christmas Rally",26,48,530,54);
-            Place(identity,"Choose one car and division for all stages.",30,107,535,30);
-            Place(car,"",30,142,356,34); Place(division,"",396,142,164,34);
+            ClientSize=new Size(590,554);
+            ContourHeader.Add(this,"Rally launcher");
+            Place(new Label{Font=new Font(Font.FontFamily,20,FontStyle.Bold)},"Christmas Rally",26,80,340,46);
+            Place(new Label{TextAlign=ContentAlignment.MiddleRight},"21–27 Dec 2026 · Pacific time",355,86,205,30);
+            Place(identity,"Choose one car and division for all stages.",28,133,535,29);
+            var labelFont=new Font(Font.FontFamily,9,FontStyle.Bold);
+            Place(new Label{Font=labelFont},"Car and class",28,175,356,22);
+            Place(new Label{Font=labelFont},"Driver division",394,175,164,22);
+            Place(car,"",30,199,356,34); Place(division,"",396,199,164,34);
+            car.AccessibleName="Car and class"; division.AccessibleName="Driver division";
             foreach (var box in new[]{car,division}) box.DropDownStyle=ComboBoxStyle.DropDownList;
             foreach (var c in RallyClient.Cars) car.Items.Add(c["name"]+"    /    "+c["class"]);
             division.Items.AddRange(((System.Collections.IEnumerable)RallyClient.Event["divisions"]).Cast<object>().ToArray());
             car.SelectedIndex=Array.FindIndex(RallyClient.Cars,c=>(string)c["id"]=="SubaruImprezaS3"); division.SelectedIndex=0;
-            Place(new Label{ForeColor=Color.FromArgb(198,218,209)},
-                "Close ACR before setup and each launch. Review any missing stage installs. Join shares a driver number, car and division. Driving submits new matching times and splits to this test board. No official points.",30,190,530,89);
-            Place(status,"Checking event status…",30,286,530,92);
-            status.ForeColor=gold;
-            Place(go,"Connecting…",30,387,340,55); Place(board,"Leaderboard  ↗",381,387,179,55);
-            go.BackColor=gold; go.ForeColor=BackColor; go.Font=new Font(Font,FontStyle.Bold);
+            Place(new Label(),
+                "Close Assetto Corsa Rally before setup and each launch. Review each stage installation. The leaderboard shows your driver number, car and division. The launcher sends your times and splits automatically.",28,244,534,88);
+            Place(status,"Checking event status…",30,337,530,94);
+            status.BackColor=ColorTranslator.FromHtml("#e6eee3");
+            status.Padding=new Padding(13,6,13,6);
+            status.TextAlign=ContentAlignment.MiddleLeft;
+            status.ForeColor=ContourHeader.Forest;
+            Place(go,"Connecting…",30,451,340,48); Place(board,"Leaderboard  ↗",381,451,179,48);
+            go.BackColor=ContourHeader.Action; go.ForeColor=ContourHeader.ButtonText; go.Font=new Font(Font,FontStyle.Bold);
             go.FlatStyle=board.FlatStyle=FlatStyle.Flat; go.FlatAppearance.BorderSize=0;
-            Place(new Label{Font=new Font(Font.FontFamily,9)},"Local Free Practice   /   No uploads to ACR   /   Keep this window open while driving",30,455,545,29);
+            board.FlatAppearance.BorderColor=ColorTranslator.FromHtml("#788d81");
+            board.BackColor=Color.White;
+            Place(new Label{Font=new Font(Font.FontFamily,9)},"Local Free Practice   /   No uploads to ACR   /   Keep this window open while driving",28,515,545,29);
             client=new RallyClient(msg=>BeginInvoke(new Action(()=>status.Text=msg)));
             board.Click+=(s,e)=>Process.Start(RallyClient.Site+"/#board");
             go.Click+=(s,e)=>Run(false);
@@ -111,11 +119,12 @@ namespace QuickDrive.Rally {
                     status.Text=complete?"Every result was received. See your total on the leaderboard.":"This entry is closed.";
                 } else if (entry==null) {
                     go.Text="Join rally"; car.Enabled=division.Enabled=true;
-                    status.Text="Requires a saved Hot Lap. Downloads Quick Drive and missing Contour installers from GitHub (up to 632 MB).";
+                    status.Text="Choose Join rally to check all stages and download Quick Drive and any missing Contour installers from GitHub (up to 632 MB).";
                 } else {
                     var stage=RallyClient.Stages[done];
                     go.Text=(entry["active"]==null?"Drive SS":"Resume timing for SS")+(done+1);
-                    status.Text=stage["name"]+"   /   "+stage["clock"]+"   /   "+stage["weather"]+"   /   "+stage["wetness"]+"% wet\r\nOne attempt. Wait at the results screen for confirmation.";
+                    var weather=((string)stage["weather"]).Replace("lightrain","light rain").Replace("heavyclouds","heavy clouds");
+                    status.Text=stage["name"]+"   /   "+stage["clock"]+"   /   "+weather+"   /   "+stage["wetness"]+"% wet\r\nOne attempt. Wait at the results screen for confirmation.";
                 }
             } catch (Exception ex) {
                 ready=false; go.Enabled=true; go.Text="Refresh status"; status.Text=ex.Message;

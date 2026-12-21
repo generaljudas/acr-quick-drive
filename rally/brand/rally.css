@@ -1,0 +1,115 @@
+/* Contour stage download page, adapted for the rally. See Contour-LICENSE.txt. */
+* { box-sizing: border-box }
+:root {
+  --green: #123c31;
+  --ink: #132e26;
+  --muted: #495e55;
+  --gold: #ffc340;
+  --line: #d7ded6;
+  color: var(--ink);
+  background: #f5f6f0;
+  font: 16px/1.5 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+}
+body, h1, h2, figure, p { margin: 0 }
+h1, h2, .brand {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  line-height: 1.1; letter-spacing: -.038em; font-weight: 750;
+}
+a { color: inherit; text-underline-offset: .2em }
+:focus-visible { outline: 3px solid #2587db; outline-offset: 4px }
+a:hover { text-decoration-thickness: 2px }
+.wrap { width: min(1160px, 92%); margin-inline: auto }
+header, .guide, footer { background: var(--green); color: white }
+.bar, .brand, nav, .platform, .stats, .get, .row, .fields, .actions { display: flex; align-items: center }
+.bar { min-height: 68px; justify-content: space-between; gap: 10px; flex-wrap: wrap }
+.brand { gap: 10px; font-size: 26px; text-decoration: none }
+.brand svg { color: var(--gold) }
+nav { font-size: .95rem; gap: 30px; font-weight: 600 }
+nav a { text-decoration: none }
+nav a:hover { text-decoration: underline }
+.editor { border-left: 1px solid #ffffff52; padding-left: 30px }
+.intro { margin: 36px 0 26px; display: grid; grid-template-columns: 1fr auto; gap: 16px 24px }
+.kicker, .number, .platform { font-size: .77rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase }
+.kicker { color: #376b55 }
+.kicker b { color: #ac7100; padding: 0 4px }
+h1 { font-size: clamp(2.35rem, 4vw, 3.55rem); letter-spacing: -.05em; margin: 5px 0 9px }
+.intro p:last-child { color: var(--muted); font-size: 1.08rem }
+.platform { color: var(--muted); gap: 10px; letter-spacing: .035em; flex-wrap: wrap }
+.platform i { width: 4px; height: 4px; border-radius: 50%; background: #688e79 }
+.download { display: grid; gap: 9px; align-content: center }
+.actions { justify-content: space-between; gap: 14px; flex-wrap: wrap; font-size: .89rem; font-weight: 600 }
+.get, button.primary { gap: 9px; padding: 14px 16px; text-decoration: none; background: var(--gold); color: #15251b; font-weight: 700; border-radius: 8px; border: 0 }
+.get span { margin-left: auto; font-size: .83rem; font-weight: 600 }
+.get:hover, button.primary:enabled:hover { background: #ffcf68; box-shadow: 0 2px 6px #3924001f }
+.get:active, button.primary:enabled:active { background: #ffae14 }
+.cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px }
+article, .entry, .scroll { border-radius: 15px; background: white; box-shadow: 0 4px 16px #10281a0b, 0 0 0 1px #123c311a }
+figure { position: relative; background: var(--green); aspect-ratio: 16/9; overflow: hidden; border-radius: 15px 15px 0 0 }
+.terrain { position: absolute; width: 145%; left: 5%; top: -59%; opacity: .58; mask-image: linear-gradient(105deg,transparent,black 50%) }
+article:nth-child(3n+2) .terrain { left: -58%; top: -18%; transform: rotate(195deg) }
+article:nth-child(3n) .terrain { top: -18%; left: -4%; transform: rotate(60deg) }
+.route { position: absolute; width: 81%; height: auto; bottom: 2%; right: 8%; filter: drop-shadow(0 1px 2px #0009) }
+.number { position: absolute; top: 14px; left: 15px; background: #102e26eb; color: white; padding: 4px 9px; border-radius: 5px; font-variant-numeric: tabular-nums }
+.direction { position: absolute; right: 18px; top: 17px; color: white; font-size: .87rem; font-weight: 600 }
+.info { padding: 20px }
+h2 { font-size: 1.64rem }
+.info h2 { font-size: clamp(1.22rem,2.07vw,1.6rem) }
+.stats { gap: 10px; font-size: .86rem; font-weight: 650; color: #36614f; margin-top: 10px; line-height: 1.15; flex-wrap: wrap }
+.stats span { padding: 0 10px; border-inline: 1px solid #c4d1c6 }
+.desc { margin-top: 12px; color: var(--muted) }
+.note { color: var(--muted); font-size: .91rem; margin: 14px 0 }
+section { margin: 34px 0; scroll-margin-top: 18px }
+.row, .fields { gap: 12px; flex-wrap: wrap }
+.row { justify-content: space-between }
+.fields { margin: 17px 0; align-items: end }
+select, button { color: inherit; padding: 9px 12px; border: 1px solid #788d81; border-radius: 7px; background: white; font: inherit; cursor: pointer; max-width: 100% }
+button { font-weight: 650 }
+button:disabled { cursor: default; opacity: .7 }
+label { font-size: .9rem; font-weight: 600; flex: 1 1 auto; min-width: 0 }
+label select { display: block; width: 100%; margin-top: 5px; font: 1rem "Segoe UI", sans-serif; min-height: 44px }
+.scroll { overflow: auto; margin-top: 16px }
+table { width: 100%; text-align: left; border-collapse: collapse; white-space: nowrap; font-size: .92rem; font-variant-numeric: tabular-nums }
+th, td { padding: 13px 15px }
+th { background: var(--green); color: white; font-weight: 600 }
+td { border-bottom: 1px solid var(--line) }
+td:nth-last-child(-n+3), th:nth-last-child(-n+3) { text-align: right }
+#empty { text-align: center; padding: 32px 14px; font-weight: 600 }
+details { border-bottom: 1px solid var(--line); scroll-margin-top: 20px }
+summary { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 15px 0; font-weight: 650; cursor: pointer; list-style: none }
+summary::-webkit-details-marker { display: none }
+summary::after { content: "+"; font-size: 1.4rem; line-height: 1; font-weight: 400 }
+details[open] summary::after { content: "−" }
+details p, ol { color: var(--muted); max-width: 850px; margin-bottom: 16px }
+li + li { margin-top: 8px }
+code, pre { white-space: pre-wrap; overflow-wrap: anywhere }
+footer { padding: 32px 0; color: #dbe7df; font-size: .86rem }
+footer p + p { margin-top: 12px }
+@media (max-width: 1130px) {
+  .cards { gap: 14px }
+  .info { padding: 16px }
+  .stats { font-size: .79rem; gap: 6px }
+  .stats span { padding: 0 6px }
+}
+@media (max-width: 930px) {
+  .wrap { max-width: 590px }
+  .intro { margin: 26px 0 20px; grid-template-columns: 1fr }
+  .cards { grid-template-columns: 1fr; gap: 24px }
+  .info h2 { font-size: 1.48rem }
+  .info { padding: 19px }
+  .stats { font-size: .85rem; gap: 10px }
+  .stats span { padding: 0 10px }
+  nav { gap: 16px; font-size: .9rem }
+  .editor { padding-left: 16px }
+  .fields select { flex: auto; min-width: 0 }
+}
+@media (max-width: 540px) {
+  .bar { min-height: 60px }
+  .brand { font-size: 21px; gap: 5px }
+  .brand svg { width: 32px }
+  .editor, nav .help-link { display: none }
+  .intro p:last-child { font-size: 1rem }
+  .kicker, .platform { font-size: .69rem }
+  .platform { gap: 6px }
+  .actions { gap: 8px }
+  .get { padding: 13px }
+}

@@ -17,7 +17,9 @@ function Get-TimingSelection($Catalog, [string]$Build) {
 
 function Wait-TimingResult($Selection, [string]$Backup, [string]$Save, [string]$Bridge, [string]$Id) {
     $observer = [QuickDrive.Rally.Observer]::new()
-    [void]$observer.Update([QuickDrive.Rally.LocalResults]::Read($Backup))
+    $history = [QuickDrive.Rally.LocalResult[]]@()
+    if ($Backup) { $history = [QuickDrive.Rally.LocalResults]::ReadHistory($Backup) }
+    [void]$observer.Update($history)
     $end = [DateTime]::UtcNow.AddMinutes(15)
     $pending = $null
     while ([DateTime]::UtcNow -lt $end) {
@@ -55,7 +57,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { $exe = (& "$PSScriptRoot/Build-Timing.ps1").FullName }
     [void][Reflection.Assembly]::LoadFrom($exe)
     $save = Join-Path $env:LOCALAPPDATA 'acr\Saved\SaveGames\PlayerDataSaveSlot.sav'
-    [void][QuickDrive.Rally.LocalResults]::Read($save)
+    [void][QuickDrive.Rally.LocalResults]::ReadHistory($save)
     Write-Host 'Local timing test | FENCING/CONES | Subaru Impreza S3 | Noon | Clear | Dry'
     Start-Process -FilePath $exe -ArgumentList $s.stage -WindowStyle Normal
     $run = Start-QDLaunch $s.stage $s.car $s.mode $true $s.time_of_day $s.weather $s.wetness_percent

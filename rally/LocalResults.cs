@@ -93,10 +93,17 @@ namespace QuickDrive.Rally {
         }
 
         public static LocalResult[] Parse(byte[] bytes) {
+            return Parse(bytes, false);
+        }
+
+        static LocalResult[] Parse(byte[] bytes, bool historyOnly) {
             Check(bytes != null && bytes.Length >= 32 && bytes.Length <= Limit &&
                 Encoding.ASCII.GetString(bytes, 0, 4) == "GVAS" && BitConverter.ToInt32(bytes, 4) == 3);
             string text = Encoding.ASCII.GetString(bytes);
             int first = text.IndexOf(Marker, StringComparison.Ordinal);
+            // An initialized profile can have no results yet. Only the pre-race
+            // history scan may yield an empty list without a leaderboard.
+            if (historyOnly && first < 0 && !text.Contains("EWeatherType")) return new LocalResult[0];
             Check(first >= 0);
             int rows = 0;
             for (int pos = first; pos >= 0; pos = text.IndexOf(Marker, pos + Marker.Length, StringComparison.Ordinal))
@@ -121,13 +128,23 @@ namespace QuickDrive.Rally {
         }
 
         public static LocalResult[] Read(string path) {
+            return Read(path, false);
+        }
+
+        public static LocalResult[] ReadHistory(string path) {
+            try { return Read(path, true); }
+            catch (FileNotFoundException) { return new LocalResult[0]; }
+            catch (DirectoryNotFoundException) { return new LocalResult[0]; }
+        }
+
+        static LocalResult[] Read(string path, bool historyOnly) {
             using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             using (var reader = new BinaryReader(file)) {
                 long size = file.Length;
                 Check(size > 0 && size <= Limit);
                 byte[] bytes = reader.ReadBytes((int)size);
                 Check(bytes.Length == size && file.Length == size);
-                return Parse(bytes);
+                return Parse(bytes, historyOnly);
             }
         }
     }

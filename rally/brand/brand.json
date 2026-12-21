@@ -1,0 +1,49 @@
+{
+  "version": "1.0",
+  "web": {
+    "green": "#123c31",
+    "gold": "#ffc340",
+    "paper": "#f5f6f0",
+    "ink": "#132e26",
+    "muted": "#495e55",
+    "line": "#d7ded6",
+    "white": "#ffffff",
+    "buttonText": "#15251b",
+    "hover": "#ffcf68",
+    "pressed": "#ffae14",
+    "focus": "#2587db",
+    "kicker": "#376b55"
+  },
+  "header": {
+    "mark": [
+      42,
+      38
+    ],
+    "gap": 10,
+    "fontSize": 26,
+    "fontWeight": 750,
+    "letterSpacing": "-0.038em",
+    "lineHeight": 1.1,
+    "minimumHeight": 68,
+    "mobile": {
+      "maxWidth": 540,
+      "markBox": [
+        32,
+        38
+      ],
+      "gap": 5,
+      "fontSize": 21,
+      "minimumHeight": 60
+    }
+  },
+  "app": {
+    "mark": [
+      36,
+      33
+    ],
+    "gap": 10,
+    "fontSize": 25,
+    "buildButton": "#ec9b63",
+    "buttonText": "#24392e"
+  }
+}

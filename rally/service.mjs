@@ -74,7 +74,7 @@ export async function api(request, db, event, now = Date.now()) {
         .bind(JSON.stringify(next), event.id, driver, row.revision).run() :
       await db.prepare('INSERT OR IGNORE INTO drivers SELECT ?,?,1,? WHERE (SELECT count(*) FROM drivers WHERE rally=?) < 500')
         .bind(event.id, driver, JSON.stringify(next), event.id).run();
-    if (result.meta.changes !== 1) return reply({error:'Entry changed or test full. Refresh and try again.'},409);
+    if (result.meta.changes !== 1) return reply({error:'Entry changed or rally full. Refresh and try again.'},409);
   }
   return reply({entry:next,closed});
 }

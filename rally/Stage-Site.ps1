@@ -8,7 +8,10 @@ $config | Add-Member -NotePropertyName d1 -NotePropertyValue DB -Force
 $config | Add-Member -NotePropertyName r2 -NotePropertyValue $null -Force
 [IO.File]::WriteAllText($manifest,($config | ConvertTo-Json))
 [IO.File]::WriteAllText((Join-Path $Checkout '.gitignore'),"dist/")
-foreach ($dir in 'app','rally','drizzle') { [void][IO.Directory]::CreateDirectory((Join-Path $Checkout $dir)) }
+foreach ($dir in 'app','rally','rally/brand','drizzle') { [void][IO.Directory]::CreateDirectory((Join-Path $Checkout $dir)) }
+foreach ($file in 'Contour.ico','Contour-primary.png','signature.html','pages.mjs','terrain.svg','rally.css','ContourHeader.cs') {
+    Copy-Item -LiteralPath "$PSScriptRoot/brand/$file" -Destination "$Checkout/rally/brand"
+}
 foreach ($file in 'LICENSE','app/Game.ps1') {
     Copy-Item -LiteralPath (Join-Path "$PSScriptRoot/.." $file) -Destination (Join-Path $Checkout $file)
 }

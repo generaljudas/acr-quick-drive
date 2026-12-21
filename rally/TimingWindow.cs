@@ -36,26 +36,26 @@ namespace QuickDrive.Rally {
                 titles = data.stages.GroupBy(s => s.world).ToDictionary(g => g.Key + "FullForward", g => g.First().name);
                 cars = data.cars.ToDictionary(c => c.id, c => c.name);
             }
-            Text = "Quick Drive  /  Contour timing";
+            Text = "Contour  /  Local timing";
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 10);
-            BackColor = Color.FromArgb(244, 243, 235);
             ClientSize = new Size(1050, 536);
             MinimumSize = new Size(780, 400);
-            var green = Color.FromArgb(16, 47, 39);
-            status.SetBounds(0, 0, 1050, 67);
+            ContourHeader.Add(this,"Local timing");
+            var green = ContourHeader.Forest;
+            status.SetBounds(0, 59, 1050, 51);
             status.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            status.BackColor = green;
-            status.ForeColor = Color.White;
+            status.BackColor = ContourHeader.Paper;
+            status.ForeColor = green;
             status.TextAlign = ContentAlignment.MiddleLeft;
             status.Font = new Font(Font.FontFamily, 17, FontStyle.Bold);
             status.Padding = new Padding(18,0,0,0);
             status.Text = "Checking the local leaderboard...";
-            detail.SetBounds(20, 78, 1010, 50);
+            detail.SetBounds(20, 112, 1010, 50);
             detail.Anchor = status.Anchor;
             detail.ForeColor = green;
             detail.Text = "Read-only rehearsal. Leave this open while you drive a timed Contour stage in local Free Practice.";
-            board.SetBounds(20, 130, 1010, 336);
+            board.SetBounds(20, 164, 1010, 302);
             board.Anchor = status.Anchor | AnchorStyles.Bottom;
             board.View = View.Details;
             board.FullRowSelect = true;
@@ -90,7 +90,7 @@ namespace QuickDrive.Rally {
             try {
                 var modified = File.GetLastWriteTimeUtc(path);
                 if (modified == lastWrite && pending == null) return;
-                var rows = LocalResults.Read(path);
+                var rows = lastWrite == default(DateTime) ? LocalResults.ReadHistory(path) : LocalResults.Read(path);
                 // A writer can replace the file during the read. Require two
                 // consecutive matching sets before changing the display.
                 string signature = String.Join(";", rows.Select(r => r.Key));

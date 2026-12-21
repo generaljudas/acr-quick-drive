@@ -2,70 +2,23 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Christmas Rally • Quick Drive rehearsal</title>
+<title>Christmas Rally rehearsal · Contour</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f4f3eb;color:#162e27;font:16px/1.5 "Segoe UI",sans-serif}
-header{background:#102f27;color:white;padding:20px 0 34px}
-.wrap{width:min(1100px,92%);margin:auto}
-nav,.row,.fields{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-nav,.row{justify-content:space-between}
-nav{border-bottom:1px solid #426254;padding-bottom:16px;font-weight:700}
-nav span:first-child{font-style:italic;font-size:20px;letter-spacing:-.5px}
-nav b{color:#fada7e}
-small,.tag,th,label{font-size:12px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase}
-.tag{color:#ffdc80}
-h1{font:bold clamp(40px,6vw,76px)/1.05 "Segoe UI",sans-serif;letter-spacing:-.055em;margin:20px 0 10px}
-h2{letter-spacing:-.04em;font-size:25px;margin:0}
-p{margin:6px 0}
-header p{color:#ceddd6}
-.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:25px}
-article{background:#1c4438;padding:16px 20px;border-radius:10px;border:1px solid #396453;position:relative}
-article img{position:absolute;right:12px;top:4px;width:105px;height:56px}
-article strong{display:block;margin:16px 0 2px;font-size:20px;letter-spacing:-.5px}
-article p{font-size:14px}
-article.current{border-color:#ffdb78}
-section{margin:24px auto}
-.entry{background:white;border-radius:12px;padding:22px 24px;border:1px solid #d9dfd6}
-.fields{margin:14px 0;align-items:end}
-.fields label{flex:1}
-.fields label:first-child{flex:2;min-width:250px}
-select,button{border-radius:6px;border:1px solid #bbc9c1;font:600 14px "Segoe UI",sans-serif;color:inherit;padding:9px 10px;background:white;cursor:pointer}
-label select{display:block;width:100%;margin-top:4px;min-height:44px;font-size:16px}
-button:enabled:hover,select:enabled:hover{border-color:#136645}
-button.primary{background:#ffda70;color:#152e26;border-color:#f2c858;font-size:16px;min-height:44px;padding:8px 28px}
-button.primary:hover{background:#ffe295}
-button:disabled{cursor:default}
-select:disabled{opacity:1;background:#f3f6f3}
-.note,footer{color:#51655c;font-size:14px}
-#status{font-weight:600;color:#15593c}
-.scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
-td,th{text-align:left;padding:11px 12px;border-bottom:1px solid #d7ddd7}
-td:nth-last-child(-n+3),th:nth-last-child(-n+3){text-align:right}
-th{background:#e3e9e2;font-size:11px}
-td:first-child,td:nth-child(2),td:nth-last-child(2){font-weight:700}
-.mine{background:#fff2be}
-footer{padding:12px 0 30px;font-size:12px}
-a{color:inherit}
-pre{white-space:pre-wrap}
-.summary{display:none}
-#spec{font-size:14px;color:#51655c}
-@media(max-width:780px){
-  th:nth-child(n+3):nth-child(-n+6),td:nth-child(n+3):nth-child(-n+6){display:none}
-  .summary{display:block;font-size:12px;font-weight:400;white-space:normal;color:#51655c}
-  table{font-size:14px}
-}
-@media(max-width:780px){.cards{grid-template-columns:1fr;gap:8px}article{padding:10px 14px}article strong{margin-top:4px}article img{width:75px}article p{margin:0}.fields label:first-child{min-width:100%}.primary{width:100%}.entry{padding:16px}.row{gap:8px}td,th{padding:10px 7px}nav{gap:6px}}
+/* brand */
+.entry {padding:22px}
+article.current {outline:3px solid var(--gold)}
+.mine {background:#fff2be}
+.summary {display:none}
+#spec {color:var(--muted)}
+@media(max-width:780px){th:nth-child(n+3):nth-child(-n+6),td:nth-child(n+3):nth-child(-n+6){display:none}.summary{display:block;font-size:12px;white-space:normal}.entry{padding:16px}button.primary{width:100%}td,th{padding:10px 7px}}
 </style>
-<header><div class="wrap">
-<nav><span><b>///</b> Quick Drive</span><span class="tag">Offline rehearsal · Sample times</span></nav>
+<header><div class="wrap bar"><!--signature--><nav><a href="#board">Leaderboard</a></nav></div></header>
+<main class="wrap"><div class="intro"><div><p class="kicker">Offline rehearsal <b>/</b> Sample times</p>
 <h1>Christmas Rally</h1>
 <p>21–27 December 2026 &nbsp; / &nbsp; Pacific time &nbsp; · &nbsp; <span id="distance" style="white-space:nowrap"></span></p>
+</div></div>
 <div id="course" class="cards"></div>
-<p id="planned" class="tag"></p>
-</div></header>
-<main class="wrap">
+<p id="planned" class="note"></p>
 <section class="entry">
 <div class="row"><h2 id="title">Your entry</h2><button id="reset">Reset rehearsal</button></div>
 <div class="fields">
@@ -76,7 +29,7 @@ pre{white-space:pre-wrap}
 <p id="status" aria-live="polite"></p>
 <p class="note">One attempt per stage. Keep the same car all week. This demo simulates installation, entry and driving. Nothing is installed or submitted.</p>
 </section>
-<section>
+<section id="board">
 <div class="row"><h2>Leaderboard</h2>
 <div class="row">
 <select id="ss" aria-label="Results"><option value="">Overall</option></select>
@@ -86,11 +39,10 @@ pre{white-space:pre-wrap}
 <div class="scroll"><table><thead><tr><th>Pos</th><th>Driver</th><th>Car</th><th>Division</th><th>Status</th><th>Penalty</th><th>Total</th><th>Gap</th></tr></thead><tbody id="times"></tbody></table></div>
 <p class="note">Stage times include penalties. An overall rank requires a finish on every listed stage.</p>
 </section>
-<footer>Road guides © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
+</main><footer><div class="wrap">Road guides © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
 <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="https://github.com/generaljudas/contour-track-painter/releases/tag/stages-2026.12.19">Contour road data</a>.
 Terrain from USGS 3DEP and Welsh Government LiDAR via DataMapWales. Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.
-<details><summary>Quick Drive, Contour and ACR Daily credits</summary><pre><!-- licenses --></pre></details></footer>
-</main>
+<details><summary>Quick Drive, Contour and ACR Daily credits</summary><pre><!-- licenses --></pre></details></div></footer>
 <script type="module">
 /* rules */
 /* data */
@@ -118,17 +70,25 @@ for (const c of new Set(rally.cars.map(c => c.class))) $('cars').add(new Option(
 rally.stages.forEach((s, i) => {
   $('ss').add(new Option('SS' + (i+1) + ' · ' + s.name, i+1));
   const card = document.createElement('article');
+  const figure = document.createElement("figure");
+  figure.innerHTML = '<!--terrain-->';
   const map = new Image();
+  map.className="route";
   if (routes[i]) map.src = routes[i];
   else map.hidden = true;
   map.alt = '';
   const label = document.createElement('small');
-  label.className = 'tag';
-  const title = document.createElement('strong');
+  label.className = 'number';
+  const title = document.createElement('h2');
   title.textContent = s.name;
   const text = document.createElement('p');
   text.textContent = s.clock + ' · ' + weather[s.weather] + ' · ' + s.wetness + '% wetness';
-  card.append(map, label, title, text);
+  text.className="desc";
+  const info=document.createElement("div");
+  info.className="info";
+  info.append(title,text);
+  figure.append(map,label);
+  card.append(figure,info);
   $('course').append(card);
 });
 function duration(ms) {
