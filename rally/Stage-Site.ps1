@@ -1,0 +1,21 @@
+# Export only these sources to an initialized deployment checkout. Never copy user data.
+param([Parameter(Mandatory)][string]$Checkout)
+$ErrorActionPreference='Stop'
+$manifest=Join-Path $Checkout '.openai\hosting.json'
+$config=Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+if (!$config.project_id) { throw 'Initialize a deployment checkout first.' }
+$config | Add-Member -NotePropertyName d1 -NotePropertyValue DB -Force
+$config | Add-Member -NotePropertyName r2 -NotePropertyValue $null -Force
+[IO.File]::WriteAllText($manifest,($config | ConvertTo-Json))
+[IO.File]::WriteAllText((Join-Path $Checkout '.gitignore'),"dist/")
+foreach ($dir in 'app','rally','drizzle') { [void][IO.Directory]::CreateDirectory((Join-Path $Checkout $dir)) }
+foreach ($file in 'LICENSE','app/Game.ps1') {
+    Copy-Item -LiteralPath (Join-Path "$PSScriptRoot/.." $file) -Destination (Join-Path $Checkout $file)
+}
+foreach ($file in 'Driver.cs','DriverWindow.cs','LocalResults.cs','Build-Driver.ps1','Build-Site.mjs',
+    'rules.mjs','service.mjs','worker.mjs','schema.ts','public.html','christmas.json','stage-files.json','downloads.json',
+    'ACR-Daily-LICENSE.txt','Contour-LICENSE.txt') {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $Checkout "rally/$file")
+}
+Copy-Item "$PSScriptRoot/*.svg" -Destination "$Checkout/rally"
+Copy-Item "$PSScriptRoot/drizzle/*" -Destination "$Checkout/drizzle" -Recurse -Force

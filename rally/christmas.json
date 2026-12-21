@@ -3,30 +3,86 @@
   "opens": "2026-12-21T08:00:00Z",
   "closes": "2026-12-28T08:00:00Z",
   "build": "26756580",
-  "edition": 6,
-  "divisions": ["Open", "Advanced"],
+  "divisions": [
+    "Open",
+    "Advanced"
+  ],
   "cars": [
-    {"id":"AlfaRomeoGTA1300","name":"Alfa Romeo GTA 1300","class":"Classic RWD","hp":163,"kg":760},
-    {"id":"Fiat124Abarth","name":"Fiat 124 Abarth","class":"Classic RWD","hp":200,"kg":900},
-    {"id":"SubaruImprezaS3","name":"Subaru Impreza S3","class":"WRC 4WD","hp":300,"kg":1230},
-    {"id":"Peugeot206","name":"Peugeot 206 WRC","class":"WRC 4WD","hp":300,"kg":1230},
-    {"id":"CitroenXsaraWRC","name":"Citroën Xsara WRC","class":"WRC 4WD","hp":310,"kg":1230}
+    {
+      "id": "AlfaRomeoGTA1300",
+      "name": "Alfa Romeo GTA 1300",
+      "class": "Classic RWD",
+      "hp": 163,
+      "kg": 760
+    },
+    {
+      "id": "Fiat124Abarth",
+      "name": "Fiat 124 Abarth",
+      "class": "Classic RWD",
+      "hp": 200,
+      "kg": 900
+    },
+    {
+      "id": "SubaruImprezaS3",
+      "name": "Subaru Impreza S3",
+      "class": "WRC 4WD",
+      "hp": 300,
+      "kg": 1230
+    },
+    {
+      "id": "Peugeot206",
+      "name": "Peugeot 206 WRC",
+      "class": "WRC 4WD",
+      "hp": 300,
+      "kg": 1230
+    },
+    {
+      "id": "CitroenXsaraWRC",
+      "name": "Citroën Xsara WRC",
+      "class": "WRC 4WD",
+      "hp": 310,
+      "kg": 1230
+    }
   ],
   "stages": [
     {
-      "slug": "el-habal", "name": "El Habal – La Noria", "km": 6.200000,
-      "world": "ContourLidar83d59aac2cc7", "time": "morning", "clock": "08:05",
-      "weather": "clear", "wetness": 0
+      "slug": "el-habal",
+      "name": "El Habal – La Noria",
+      "km": 6.2,
+      "world": "ContourLidar83d59aac2cc7",
+      "time": "morning",
+      "clock": "08:05",
+      "weather": "clear",
+      "wetness": 0,
+      "edition": 7,
+      "snow": 0,
+      "installer": "Contour-El-Habal-Setup.exe"
     },
     {
-      "slug": "panuco-forward", "name": "Pánuco – Copala", "km": 13.347335,
-      "world": "ContourLidar50fc9107d53d", "time": "noon", "clock": "12:00",
-      "weather": "lightrain", "wetness": 50
+      "slug": "panuco-forward",
+      "name": "Pánuco – Copala",
+      "km": 13.347335,
+      "world": "ContourLidar50fc9107d53d",
+      "time": "noon",
+      "clock": "12:00",
+      "weather": "lightrain",
+      "wetness": 50,
+      "edition": 7,
+      "snow": 0,
+      "installer": "Contour-Panuco-Forward-Setup.exe"
     },
     {
-      "slug": "castle-creek", "name": "Castle Creek, Arizona", "km": 6.360882,
-      "world": "ContourLidarb757e67b50c8", "time": "evening", "clock": "15:45",
-      "weather": "heavyclouds", "wetness": 75
+      "slug": "castle-creek",
+      "name": "Castle Creek, Arizona",
+      "km": 6.7,
+      "world": "ContourLidarb757e67b50c8",
+      "time": "evening",
+      "clock": "15:45",
+      "weather": "heavyclouds",
+      "wetness": 75,
+      "edition": 8,
+      "snow": 0,
+      "installer": "Contour-Castle-Creek-Setup.exe"
     }
   ]
 }

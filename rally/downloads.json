@@ -1,0 +1,18 @@
+{
+  "Contour-El-Habal-Setup.exe": {
+    "sha": "4a1e223ec988857db72fe9cf00f27d7b074ad0ce01d94e1bf2ad0b3c64d153e7",
+    "url": "https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.19/Contour-El-Habal-Setup.exe"
+  },
+  "Contour-Panuco-Forward-Setup.exe": {
+    "sha": "4ab17e5c7e842d0956ac8fb82e7c29bea499e609d8a2d90d68e3846a851a0f14",
+    "url": "https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.19/Contour-Panuco-Forward-Setup.exe"
+  },
+  "ACR-Quick-Drive-v0.2.3-windows.zip": {
+    "sha": "882b6b69484901242696184f7064ba776fb476516d1c761204a59c2d86605390",
+    "url": "https://github.com/generaljudas/acr-quick-drive/releases/download/v0.2.3/ACR-Quick-Drive-v0.2.3-windows.zip"
+  },
+  "Contour-Castle-Creek-Setup.exe": {
+    "sha": "5f21fe9d588d838981abfce27220dfbc1800a6780c227b94bc9b08cd195e24f3",
+    "url": "https://github.com/generaljudas/contour-track-painter/releases/download/stages-2026.12.19/Contour-Castle-Creek-Setup.exe"
+  }
+}

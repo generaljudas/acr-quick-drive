@@ -48,7 +48,7 @@ function Get-RallyCheck($Game, $Catalog, $Event, $Pins, [string]$CarId) {
         }
         if ($id -cnotin $Catalog.Stages.Id) { $issues.Add('Stage missing from the verified Quick Drive catalog.') }
         else {
-            $selection = Resolve-QDSelection $Catalog $Game.Build $id $CarId hotlap $stage.time $stage.weather $stage.wetness
+            $selection = Resolve-QDSelection $Catalog $Game.Build $id $CarId hotlap $stage.time $stage.weather $stage.wetness -Snow $stage.snow
             if ($selection.world -cne $stage.world -or $selection.start_clock -cne $stage.clock) {
                 $issues.Add('Stage world or start time mismatch.')
             }
@@ -62,7 +62,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     $game = if ($GameFolder) { Get-QdGameFromFolder $GameFolder } else { Find-QuickDriveGame }
     $catalog = Get-QuickDriveCatalog -GameRoot $game.GameDirectory -Build $game.Build -SavePath ''
     $event = Read-QuickDriveCatalogFile "$PSScriptRoot/christmas.json"
-    $pins = Read-QuickDriveCatalogFile "$PSScriptRoot/edition-6.json"
+    $pins = Read-QuickDriveCatalogFile "$PSScriptRoot/stage-files.json"
     $checks = @(Get-RallyCheck $game $catalog $event $pins $Car)
     ConvertTo-Json -InputObject $checks -Depth 5
     if ($checks.matched -contains $false) { exit 1 }

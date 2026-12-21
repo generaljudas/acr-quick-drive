@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/Check-Rally.ps1"
 $event = Read-QuickDriveCatalogFile "$PSScriptRoot/christmas.json"
-$pins = Read-QuickDriveCatalogFile "$PSScriptRoot/edition-6.json"
+$pins = Read-QuickDriveCatalogFile "$PSScriptRoot/stage-files.json"
 $root = Join-Path ([IO.Path]::GetTempPath()) ('RallyFixture-' + [guid]::NewGuid().ToString('N'))
 $game = [pscustomobject]@{Paks=(Join-Path $root 'acr/Content/Paks'); Build='26756580'}
 $mods = Join-Path $game.Paks '~mods'
@@ -22,7 +22,7 @@ try {
         $key = 'abcdef12345' + $i
         $slug = "fixture-$i"
         $event.stages += [pscustomobject]@{slug=$slug;name="Test $i";edition=$i;km=3.5;world="ContourLidar$key"
-            time='night';clock='23:00';weather='storm';wetness=75}
+            time='night';clock='23:00';weather='storm';wetness=75;snow=0}
         $files = [ordered]@{}
         foreach ($ext in 'pak','utoc','ucas') {
             $files["pakchunk99-ContourLidarWorld${key}ffffaaaa_9_P.$ext"] = '1'*64

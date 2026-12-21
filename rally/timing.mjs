@@ -6,7 +6,7 @@ import { transition, standings } from './rules.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(name, import.meta.url)));
 const event = read('christmas.json');
-const manifest = JSON.stringify([event, read('edition-6.json')]);
+const manifest = JSON.stringify([event, read('stage-files.json')]);
 
 export function openTiming(path, clock = Date.now) {
   const db = new DatabaseSync(path);

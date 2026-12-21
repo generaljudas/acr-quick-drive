@@ -10,7 +10,7 @@ export function expected(event, entry) {
     event: event.id, build: event.build, edition: stage.edition ?? event.edition,
     ss: entry.results.length + 1, stage: stage.world + 'FullForward',
     world: stage.world, car: entry.car, mode: 'hotlap',
-    clock: stage.clock, weather: stage.weather, wetness: stage.wetness,
+    clock: stage.clock, weather: stage.weather, wetness: stage.wetness, snow: stage.snow ?? 0,
     dynamic: false, random: false, standalone: true, uploads: false
   };
 }
