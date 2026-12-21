@@ -1,3 +1,5 @@
+if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load('Liveries.ps1')) }
+else { . (Join-Path $PSScriptRoot 'Liveries.ps1') }
 # Host side of the single-player session protocol. Windows PowerShell 5.1.
 $script:QDTimeLabels = [ordered]@{
     default='Game setting'; morning='Morning'; noon='Noon'
@@ -22,11 +24,24 @@ function Get-QDWetnessOptions([string]$Weather) {
     }
 }
 
-function Get-QDWeatherOptions([string]$World, [string]$Build) {
+function Test-QDSnowAllowed([string]$World, [string]$Build) {
     # Only these location configs enable snow on 26756580. Contour inherits Wales.
-    $snow = $Build -ceq '26756580' -and ($World -cmatch '\AContourLidar[a-f0-9]{12}\z' -or
+    return $Build -ceq '26756580' -and ($World -cmatch '\AContourLidar[a-f0-9]{12}\z' -or
         $World -cin 'WalesS3HafrenNorth','WalesS4HafrenSouth','AlsaceS2Munster','AlsaceS4Saverne',
                    'MonteCarloS1Bollene','MonteCarloS2Sisteron','SwedenS1Vargasen','SwedenS3Fredriksberg','LivignoIceDrivingSchool')
+}
+
+function Get-QDSnowOptions([string]$World, [string]$Build) {
+    [pscustomobject]@{id='default'; name='Game setting'}
+    if (Test-QDSnowAllowed $World $Build) {
+        for ($percent = 0; $percent -le 100; $percent += 5) {
+            [pscustomobject]@{id=[string]$percent; name="$percent%"}
+        }
+    }
+}
+
+function Get-QDWeatherOptions([string]$World, [string]$Build) {
+    $snow = Test-QDSnowAllowed $World $Build
     foreach ($key in $script:QDWeatherLabels.Keys) {
         if (!$snow -and $key -cin 'lightsnow','heavysnow','blizzard') { continue }
         $key
@@ -115,6 +130,8 @@ function Get-QDState([string]$Bridge, $Request) {
         }
         if ($Request.weather -and $Request.weather -cne 'default') { $proof += ' ' + $Request.weather }
         if ($null -ne $Request.wetness_percent) { $proof += " wetness=$($Request.wetness_percent)%" }
+        if ($null -ne $Request.snow_percent) { $proof += " snow=$($Request.snow_percent)%" }
+        if ($Request.livery_token) { $proof += " livery=$($Request.livery_token)" }
         if ($detail -cne $proof) {
             $state = 'error'
             $detail = 'The service park did not match the requested session settings.'
@@ -133,7 +150,7 @@ function Get-QDState([string]$Bridge, $Request) {
 }
 
 function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$Car, [string]$Mode,
-                             [string]$TimeOfDay='default', [string]$Weather='default', [string]$Wetness='default') {
+                             [string]$TimeOfDay='default', [string]$Weather='default', [string]$Wetness='default', [string]$Snow='default') {
     if ($TimeOfDay -cnotin $script:QDTimeLabels.Keys) { throw 'Choose an available time of day.' }
     if ($Mode -cnotin 'hotlap','freedrive') { throw 'Choose a local Hot Lap or Free Roam session.' }
     if (!$Stage) { $Stage = $Catalog.Saved.Stage }
@@ -156,9 +173,15 @@ function Resolve-QDSelection($Catalog, [string]$Build, [string]$Stage, [string]$
         $minimum = [int]$script:QDMinWetness[$Weather]
         if ($percent -lt $minimum) { throw "$($script:QDWeatherLabels[$Weather]) requires at least $minimum% starting road wetness." }
     }
+    $snowPercent = $null
+    if ($Snow -cne 'default') {
+        if (!(Test-QDSnowAllowed $world $Build)) { throw 'Starting snow cover is unavailable on this stage.' }
+        if ($Snow -cnotmatch '\A(?:0|[1-9][0-9]?|100)\z') { throw 'Choose a whole snow percentage from 0 to 100.' }
+        $snowPercent = [int]$Snow
+    }
     $time = Get-QDTimeOptions $world $Build | Where-Object id -CEQ $TimeOfDay
     [pscustomobject]@{stage=$Stage; car=$Car; world=$world; mode=$Mode; time_of_day=$TimeOfDay; weather=$Weather; build=$Build;
-        wetness_percent=$percent; start_minute=$time.minute; start_clock=$time.clock; stage_name=$stageRows[0].Name; car_name=$carRows[0].Name}
+        wetness_percent=$percent; snow_percent=$snowPercent; start_minute=$time.minute; start_clock=$time.clock; stage_name=$stageRows[0].Name; car_name=$carRows[0].Name}
 }
 
 function Assert-QDGameClosed {
@@ -224,13 +247,17 @@ function Close-QDLaunch($Run) {
 }
 
 function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$SkipLogos,
-                        [string]$TimeOfDay='default', [string]$Weather='default', [string]$Wetness='default') {
+                        [string]$TimeOfDay='default', [string]$Weather='default', [string]$Wetness='default',
+                        [string]$Livery='', [string]$Snow='default') {
     Assert-QDGameClosed
     $install = Get-QuickDriveInstallation
     if (!$install.Ready) { throw $install.Detail }
     $bridge = $install.Bridge
     $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $bridge
-    $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode $TimeOfDay $Weather $Wetness
+    $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode $TimeOfDay $Weather $Wetness $Snow
+    if ($Snow -cne 'default' -and $install.NeedsSnowAdapter) { throw 'Update the external session add-on to set starting snow cover.' }
+    if ($Livery -and $install.LegacyAdapter) { throw 'The external session add-on needs a livery update. Choose Game setting in the gear menu to use the current add-on.' }
+    $liveryToken = Get-QDLiveryToken $s.car $Livery
     [void][IO.Directory]::CreateDirectory($bridge)
     $lock = $null
     $run = $null
@@ -249,11 +276,18 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
         $expiry = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 300
         $request = [ordered]@{id=$id; expires=$expiry; build=$s.build; mode=$s.mode; stage=$s.stage; car=$s.car;
             world=$s.world; time_of_day=$s.time_of_day; start_minute=$s.start_minute; start_clock=$s.start_clock;
-            weather=$s.weather; wetness_percent=$s.wetness_percent; stage_name=$s.stage_name; car_name=$s.car_name; skip_logos=$SkipLogos;
-            profile_backup=(Backup-QDProfile $bridge)}
+            weather=$s.weather; wetness_percent=$s.wetness_percent; snow_percent=$s.snow_percent; stage_name=$s.stage_name; car_name=$s.car_name; skip_logos=$SkipLogos;
+            livery_token=$liveryToken; profile_backup=(Backup-QDProfile $bridge)}
         $fields = "$id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world)"
         $minute = if ($s.time_of_day -ceq 'default') { '-' } else { $s.start_minute }
-        if ($null -ne $s.wetness_percent) {
+        if ($null -ne $s.snow_percent) {
+            $wet = if ($null -ne $s.wetness_percent) { $s.wetness_percent } else { '-' }
+            $wire = "ACRQ8 $fields $($s.time_of_day) $minute $($s.weather) $wet $($s.snow_percent)"
+            if ($liveryToken) { $wire += " $liveryToken" }
+        } elseif ($liveryToken) {
+            $wet = if ($null -ne $s.wetness_percent) { $s.wetness_percent } else { '-' }
+            $wire = "ACRQ7 $fields $($s.time_of_day) $minute $($s.weather) $wet $liveryToken"
+        } elseif ($null -ne $s.wetness_percent) {
             $wire = "ACRQ5 $fields $($s.time_of_day) $minute $($s.weather) $($s.wetness_percent)"
         } elseif ($s.weather -cne 'default') {
             $wire = "ACRQ4 $fields $($s.time_of_day) $minute $($s.weather)"

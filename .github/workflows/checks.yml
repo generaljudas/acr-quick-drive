@@ -20,8 +20,11 @@ jobs:
         run: |
           .\tests\Game.Tests.ps1
           .\tests\Catalog.Tests.ps1
+          python .\tests\test_stage_discovery.py
+          if ($LASTEXITCODE -ne 0) { throw 'Automatic discovery failed' }
           .\tests\Test-Session.ps1
           .\tests\Stages.Tests.ps1
+          .\tests\MenuMerge.Tests.ps1
           .\build\TestDesktopUpdate.ps1
       - name: Verify pinned runtime, rehearse installation and build the ZIP
         run: |
@@ -32,6 +35,8 @@ jobs:
           if ((Get-FileHash -LiteralPath $runtime).Hash -ine $QuickDriveZipHash) { throw 'Unexpected runtime digest' }
           .\tests\Install.Tests.ps1 -RuntimeZip $runtime
           .\build\Package.ps1 -RuntimeZip $runtime
+          .\app\menu-runtime\python.exe -I -B .\tests\test_standalone_menu.py
+          if ($LASTEXITCODE -ne 0) { throw 'Standalone menu tests failed' }
       - name: Verify and open the packaged form on a PC without ACR
         run: |
           $zip = (Get-Item .\dist\*.zip).FullName
@@ -39,8 +44,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
           $destination = Join-Path $env:RUNNER_TEMP 'Extracted Quick Drive'
           Expand-Archive -LiteralPath $zip -DestinationPath $destination
-          $form = & (Join-Path $destination 'ACR-Quick-Drive\app\QuickDrive.ps1') -CheckForm | ConvertFrom-Json
-          if ($form.button -ne 'Locate ACR...' -or !$form.enabled) { throw 'Unexpected first-run form' }
+          .\tests\PackagedLauncher.Tests.ps1 -Root (Join-Path $destination 'ACR-Quick-Drive') -ExpectFirstRun
 
   lua:
     name: Lua session and intro scenarios

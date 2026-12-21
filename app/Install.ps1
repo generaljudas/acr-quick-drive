@@ -1,5 +1,6 @@
 # Local setup for the exact UE4SS revision used by this launcher.
-. (Join-Path $PSScriptRoot 'Game.ps1')
+if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load('Game.ps1')) }
+else { . (Join-Path $PSScriptRoot 'Game.ps1') }
 $script:QuickDriveMod = Join-Path (Split-Path $PSScriptRoot -Parent) 'mod\CreatorRallySession\Scripts\main.lua'
 $script:QuickDriveZipHash = '899b6dbe84539c0b19d5ef08eb3a6e99e2195ebc0706baf24fe5799e3a6888f8'
 $script:QuickDriveRuntime = [ordered]@{
@@ -84,11 +85,26 @@ function Write-QdReceipt($Receipt, [switch]$New) {
     } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
 }
 
-function Test-QdFiles($Game, $Files) {
+function Test-QdFiles($Game, $Files, [switch]$ForLaunch) {
     foreach ($name in $Files.Keys) {
         $p = Join-Path $Game.Win64 $name
         Assert-QdPlainPath $p
-        if (![IO.File]::Exists($p) -or (Get-QdFileHash $p) -cne $Files[$name]) { return $false }
+        if (![IO.File]::Exists($p)) { return $false }
+        $hash = Get-QdFileHash $p
+        if ($hash -ceq $Files[$name]) { continue }
+        # ACR Launcher can add its own entry and normalize the file to CRLF.
+        # Recognize these lists only for readiness. Ownership, setup, updates
+        # and removal continue to require the original receipt and hashes.
+        if (!$ForLaunch -or $name -cne 'ue4ss/Mods/mods.txt') { return $false }
+        $session = 'CreatorRallySession : 1'
+        $known = foreach ($eol in "`n","`r`n") {
+            Get-QdHash ($script:QuickDriveText.GetBytes($session+$eol))
+            foreach ($extras in 'AcrLauncherExtras : 1','AcrLauncherExtras : 0') {
+                Get-QdHash ($script:QuickDriveText.GetBytes($session+$eol+$extras+$eol))
+                Get-QdHash ($script:QuickDriveText.GetBytes($extras+$eol+$session+$eol))
+            }
+        }
+        if ($hash -cnotin $known) { return $false }
     }
     return $true
 }
@@ -162,7 +178,7 @@ function Get-QuickDriveInstallation {
                 $s.Detail = 'Close ACR and choose Update add-on to review the session script change.'
                 return [pscustomobject]$s
             }
-            if (!(Test-QdFiles $g (Get-QdManifest $s.Bridge))) { throw 'The Quick Drive add-on is incomplete or has changed. Close ACR and choose Remove adapter to review what can be cleaned up, then set up again.' }
+            if (!(Test-QdFiles $g (Get-QdManifest $s.Bridge) -ForLaunch)) { throw 'The Quick Drive add-on is incomplete or has changed. Close ACR and choose Remove adapter to review what can be cleaned up, then set up again.' }
         } else {
             if (!(Test-Path -LiteralPath (Join-Path $g.Win64 'ue4ss')) -and !(Test-Path -LiteralPath (Join-Path $g.Win64 'dwmapi.dll'))) {
                 $s.CanSetup=$true
@@ -181,8 +197,22 @@ function Get-QuickDriveInstallation {
             Assert-QdPlainPath $legacy
             if (![IO.File]::Exists($legacy)) { throw 'Could not verify the external launcher installation.' }
             $prior = [IO.File]::ReadAllText($legacy) | ConvertFrom-Json -ErrorAction Stop
+            $external = Get-QdManifest $bridge
+            # Earlier external adapters can still launch the options they support.
+            $lua = $script:QuickDriveScripts+'main.lua'
+            $luaPath = Join-Path $g.Win64 $lua
+            Assert-QdPlainPath $luaPath
+            $installedLua = Get-QdFileHash $luaPath
+            switch ($installedLua) {
+                'fb99ce54baa13fa9e91eee68f7fc20f292d182be3c0b945666240efd83122f47' {
+                    $external[$lua]=$installedLua; $s.LegacyAdapter=$true; $s.NeedsSnowAdapter=$true
+                }
+                'da4df03dfc1f9f64f79f43b3e76c03c318587c5d538389d22dc1fd2ca05de20f' {
+                    $external[$lua]=$installedLua; $s.NeedsSnowAdapter=$true
+                }
+            }
             if ($prior.state -cne 'installed' -or $prior.plan.destination -ne $g.Win64 -or $prior.plan.build -cne $g.Build -or
-                $prior.plan.archive_sha256 -cne $script:QuickDriveZipHash -or !(Test-QdFiles $g (Get-QdManifest $bridge))) {
+                $prior.plan.archive_sha256 -cne $script:QuickDriveZipHash -or !(Test-QdFiles $g $external -ForLaunch)) {
                 throw 'The external launcher differs from this release.'
             }
             $s.Bridge=$bridge; $s.Conflict=$false

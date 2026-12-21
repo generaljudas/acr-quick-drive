@@ -11,3 +11,5 @@ dist/
 .env.*
 *.key
 *.pem
+preview/target/
+app/menu-runtime/

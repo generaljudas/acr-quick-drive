@@ -1,6 +1,7 @@
 # Offline selection catalog. The row IDs are interoperability keys for the audited
 # Steam build. Stock distances are audited from that build's TracksVariants table.
-. (Join-Path $PSScriptRoot 'Workshop.ps1')
+if ('QuickDriveScripts' -as [type]) { . ([QuickDriveScripts]::Load('Workshop.ps1')) }
+else { . (Join-Path $PSScriptRoot 'Workshop.ps1') }
 
 function Get-QuickDriveStockChoices {
     $lengths = Read-QuickDriveCatalogFile (Join-Path $PSScriptRoot 'StockStageLengths.json')
@@ -130,6 +131,35 @@ function Get-QuickDriveSavedChoice ($Stages, $Cars, [string]$SavePath) {
     return $none
 }
 
+function Get-QuickDriveMenuIndex ([string]$Mods) {
+    # The game's ~mods mount may itself be a junction to another drive.
+    # Walk ordinary children only. A linked child could leave the mount or loop.
+    $pending = [Collections.Generic.Stack[string]]::new()
+    $pending.Push($Mods)
+    $tocs = @{}
+    $flat = $true
+    while ($pending.Count) {
+        $folder = $pending.Pop()
+        foreach ($entry in Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue) {
+            $linked = $entry.Attributes -band [IO.FileAttributes]::ReparsePoint
+            if ($entry.PSIsContainer) {
+                if (!$linked) { $pending.Push($entry.FullName) }
+                continue
+            }
+            if ($entry.Extension -ine '.utoc') { continue }
+            if ($folder -ine $Mods) { $flat = $false }
+            # Descriptors identify a basename. Never let traversal order choose
+            # between two providers, even when their indexes have the same hash.
+            if ($linked -or $tocs.ContainsKey($entry.Name)) {
+                $tocs[$entry.Name] = $null
+            } else {
+                $tocs[$entry.Name] = $entry
+            }
+        }
+    }
+    return [pscustomobject]@{ Tocs=$tocs; Flat=$flat }
+}
+
 function Get-QuickDriveCatalog {
     param([Parameter(Mandatory)][string]$GameRoot, [Parameter(Mandatory)][string]$Build,
           [string]$Bridge, [string]$DataPath=(Join-Path $env:LOCALAPPDATA 'CreatorRallyQuickDrive'),
@@ -139,11 +169,9 @@ function Get-QuickDriveCatalog {
     $stages = @{}
     foreach ($row in $stock.Stages) { $stages[$row.Id] = $row }
     $mods = Join-Path $GameRoot 'acr/Content/Paks/~mods'
-    $tocs = @{}
-    foreach ($file in @(Get-ChildItem -LiteralPath $mods -Filter '*.utoc' -File -ErrorAction SilentlyContinue)) {
-        $tocs[$file.Name] = $file
-    }
-    if ($Bridge) {
+    $index = Get-QuickDriveMenuIndex $mods
+    $tocs = $index.Tocs
+    if ($Bridge -and $index.Flat) {
         # The project installation can share its private, build-specific catalog
         # with the portable UI. Only accept a scan of this exact mounted mod set.
         $cached = Join-Path (Split-Path -Parent $Bridge) 'session-catalog.json'
@@ -178,7 +206,9 @@ function Get-QuickDriveCatalog {
             if ($d.schema -ne 1 -or $d.build -cne $Build -or $d.provider -notmatch '\A[\w. -]+\.utoc\z' -or
                 $d.sha256 -notmatch '\A[0-9a-fA-F]{64}\z' -or !$tocs.ContainsKey($d.provider)) { continue }
             $provider = $tocs[$d.provider]
-            if (![IO.File]::Exists([IO.Path]::ChangeExtension($provider.FullName,'.ucas')) -or
+            if (!$provider -or !$provider.Length) { continue }
+            $payload = Get-Item -LiteralPath ([IO.Path]::ChangeExtension($provider.FullName,'.ucas')) -Force -ErrorAction SilentlyContinue
+            if (!$payload -or $payload.PSIsContainer -or !$payload.Length -or ($payload.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
                 (Get-FileHash -LiteralPath $provider.FullName -Algorithm SHA256).Hash -ne $d.sha256) { continue }
             $audited = if ($legacyLengths -and $legacyLengths.PSObject.Properties[$d.sha256]) { $legacyLengths.PSObject.Properties[$d.sha256].Value }
             foreach ($row in @($d.stages)) {
@@ -188,6 +218,26 @@ function Get-QuickDriveCatalog {
             }
         } catch { Write-Verbose "Skipped mod descriptor $($spec.Name): $($_.Exception.Message)" }
     }
+    $unregistered = [Collections.Generic.List[object]]::new()
+    # Launcher imports have no descriptor. Include world indexes and let the
+    # active menu supply the variant. Verified descriptors keep precedence.
+    $archives = @($tocs.Values | Where-Object { $_ -and $_.Name -notlike 'pakchunk99-ContourPaint*' })
+    if (@($archives | Where-Object Name -NotLike 'pakchunk99-ContourMenu*').Count) {
+        try {
+            if (!('QuickDrive.StageDiscovery' -as [type])) {
+                Add-Type -Path (Join-Path $PSScriptRoot 'StageDiscovery.cs') -ErrorAction Stop
+            }
+            $rows = [QuickDrive.StageDiscovery]::Read([string[]]$archives.FullName, [string[]]$stock.Stages.World)
+            foreach ($row in $rows) {
+                if (!$row.Id) {
+                    $unregistered.Add([pscustomobject]@{ World=$row.World; Name=$row.Name })
+                } else {
+                    Add-QuickDriveCatalogStage $stages $row.Id $row.Name $row.World $row.Region $row.LengthKm
+                }
+            }
+        } catch { Write-Verbose "Skipped automatic stage discovery: $($_.Exception.Message)" }
+    }
     $saved = Get-QuickDriveSavedChoice $stages $stock.Cars.Id $SavePath
-    return [pscustomobject]@{ Stages=@($stages.Values | Sort-Object Region,Name,Id); Cars=$stock.Cars; Saved=$saved }
+    return [pscustomobject]@{ Stages=@($stages.Values | Sort-Object Region,Name,Id); Cars=$stock.Cars; Saved=$saved
+        Unregistered=@($unregistered | Where-Object World -NotIn @($stages.Values.World) | Sort-Object World) }
 }

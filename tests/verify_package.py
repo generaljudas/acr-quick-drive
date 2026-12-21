@@ -43,13 +43,27 @@ def verify(path):
     if sidecar.read_text(encoding="ascii").split() != [digest, path.name]:
         raise ValueError("The ZIP does not match its SHA-256 sidecar.")
 
-    files = {"LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/QuickDrive.ico", "app/StockStageLengths.json",
-             "app/QuickDrive.png", "docs/images/quick-drive.png", "mod/CreatorRallySession/Scripts/main.lua"}
-    for pattern in ("app/*.ps1", "docs/*.md"):
-        files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob(pattern))
-    managed = files | {"Quick Drive.exe", "AppUpdater.exe", RUNTIME}
-    expected = {PREFIX + name for name in managed | {"PACKAGE-MANIFEST.json"}}
+    files = {"preview/NOTICES.txt", "LICENSE", "README.md", "CONTRIBUTING.md", "THIRD-PARTY.md", "app/QuickDrive.ico", "app/StockStageLengths.json", "app/CarSpecs.json",
+             "app/QuickDrive.png", "app/MenuMerge.runtimeconfig.json",
+             "docs/images/quick-drive.png", "mod/CreatorRallySession/Scripts/main.lua"}
+    files.update(p.relative_to(ROOT).as_posix() for p in ROOT.glob("docs/*.md"))
+    files.update(f"app/showcases/{name}.{suffix}" for name in ("CastleCreek","ElHabal","Panuco")
+                 for suffix in ("photo.jpg","route.png"))
+    files.add("app/StandaloneMenu.py")
+    pins = json.loads((ROOT / "build/menu-runtime.json").read_text())
+    managed = files | {"app/preview.exe", "app/MenuMerge.exe", "Quick Drive.exe", "AppUpdater.exe", RUNTIME}
+    managed.update("app/menu-runtime/" + name for name in pins)
     with ZipFile(path) as package:
+        service = "providers/contour/"
+        raw = package.read(PREFIX + service + "SERVICE-MANIFEST.json")
+        if hashlib.sha256(raw).hexdigest() != (ROOT / "build/stage-manager.sha256").read_text().strip():
+            raise ValueError("Unexpected Stage Manager inventory")
+        manager = json.loads(raw)
+        if not manager["provider"]["permanent_uninstall"]:
+            raise ValueError("Stage Manager lacks permanent removal")
+        managed.add(service + "SERVICE-MANIFEST.json")
+        managed.update(service + name for name in manager["files"])
+        expected = {PREFIX + name for name in managed | {"PACKAGE-MANIFEST.json"}}
         names = package.namelist()
         if len(names) != len(expected) or set(names) != expected:
             raise ValueError("Unexpected, missing or duplicated ZIP entries: "
@@ -61,18 +75,33 @@ def verify(path):
                 or any(hashlib.sha256(package.read(PREFIX + name)).hexdigest() != sha
                        for name, sha in manifest["files"].items())):
             raise ValueError("The desktop update inventory differs from the package.")
+        for name, pin in manager["files"].items():
+            if manifest["files"][service + name] != pin:
+                raise ValueError(f"Incorrect Stage Manager component {name}")
+        for name, pin in pins.items():
+            if manifest["files"]["app/menu-runtime/" + name] != pin:
+                raise ValueError(f"Incorrect menu component {name}")
         for name in sorted(files):
             source = (ROOT / name).read_bytes()
-            if not name.endswith((".ico", ".png")):
+            if not name.endswith((".ico", ".png", ".jpg")):
                 source = source.replace(b"\r\n", b"\n")
             if package.read(PREFIX + name) != source:
                 raise ValueError(f"Packaged file differs from checkout: {name}")
+        helper = package.read(PREFIX + "app/preview.exe")
+        menu = package.read(PREFIX + "app/MenuMerge.exe")
+        if not menu.startswith(b"MZ") or menu != (ROOT / "app/MenuMerge.exe").read_bytes():
+            raise ValueError("Shared menu builder mismatch")
+        if not helper.startswith(b"MZ") or helper != (ROOT / "app/preview.exe").read_bytes():
+            raise ValueError("Preview decoder mismatch")
         exe = package.read(PREFIX + "Quick Drive.exe")
         pe = struct.unpack_from("<I", exe, 0x3C)[0]
         if (exe[:2] != b"MZ" or exe[pe:pe + 4] != b"PE\0\0"
                 or struct.unpack_from("<H", exe, pe + 4)[0] != 0x8664
                 or struct.unpack_from("<H", exe, pe + 24 + 68)[0] != 2):
             raise ValueError("Expected a Windows x64 GUI executable.")
+        for script in (ROOT / "app").glob("*.ps1"):
+            if script.read_bytes() not in exe:
+                raise ValueError(f"Launcher resource differs from checkout: {script.name}")
         verify_icon(exe, package.read(PREFIX + "app/QuickDrive.ico"))
         runtime = package.read(PREFIX + RUNTIME)
         if hashlib.sha256(runtime).hexdigest() != RUNTIME_SHA256:

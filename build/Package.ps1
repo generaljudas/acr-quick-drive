@@ -6,20 +6,28 @@ if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'dist' }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 Add-Type -AssemblyName System.IO.Compression
-$version = '0.2.0-beta.3'
+$version = '0.2.3'
 $name = "ACR-Quick-Drive-v$version-windows.zip"
 $output = Join-Path $OutputDirectory $name
 $temporary = Join-Path $OutputDirectory ([Guid]::NewGuid().ToString('N') + '.tmp')
 $launcher = $temporary + '.exe'
 $updater = $temporary + '.updater.exe'
+& python (Join-Path $PSScriptRoot 'PrepareMenu.py')
+if ($LASTEXITCODE) { throw 'Could not prepare the standalone menu runtime.' }
+$menuFiles = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'menu-runtime.json') | ConvertFrom-Json
 $files = @(
-    'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/QuickDrive.ico', 'app/Catalog.ps1', 'app/StockStageLengths.json',
-    'app/Game.ps1', 'app/Install.ps1', 'app/RuntimeArchive.ps1', 'app/SetupWindow.ps1',
-    'app/QuickDrive.ps1', 'app/Session.ps1', 'app/Window.ps1', 'app/Theme.ps1',
-    'app/Workshop.ps1', 'app/Stages.ps1', 'app/StagesWindow.ps1', 'app/RecoveryWindow.ps1', 'docs/custom-stages.md', 'docs/getting-started.md',
+    'app/StandaloneMenu.py',
+    'preview/NOTICES.txt', 'docs/stage-previews.md', 'app/preview.exe',
+    'app/MenuMerge.exe', 'app/MenuMerge.runtimeconfig.json',
+    'README.md', 'LICENSE', 'THIRD-PARTY.md', 'app/QuickDrive.ico', 'app/StockStageLengths.json', 'app/CarSpecs.json',
+    'docs/custom-stages.md', 'docs/getting-started.md',
     'docs/development.md', 'docs/roadmap.md', 'docs/licensing.md', 'CONTRIBUTING.md',
     'app/QuickDrive.png', 'docs/images/quick-drive.png', 'mod/CreatorRallySession/Scripts/main.lua'
 )
+$files += @($menuFiles.PSObject.Properties.Name | ForEach-Object { "app/menu-runtime/$_" })
+$files += @(Get-ChildItem -LiteralPath (Join-Path $root 'app/showcases') -File |
+    Where-Object { $_.Name -cmatch '^(CastleCreek|Panuco|ElHabal)\.(photo\.jpg|route\.png)$' } |
+    ForEach-Object { 'app/showcases/' + $_.Name })
 $stamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
 . (Join-Path $root 'app/Catalog.ps1')
 . (Join-Path $root 'app/Stages.ps1')
@@ -28,13 +36,16 @@ $stamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
 if (!$RuntimeZip) { $RuntimeZip = Find-QdRuntimeArchive }
 if (!$RuntimeZip) { throw "Pass the pinned $script:QuickDriveZipName with -RuntimeZip." }
 $RuntimeZip = (Resolve-Path -LiteralPath $RuntimeZip).Path
-$serviceFiles = @()
-if ($StageServicePath) {
-    # Only an explicit service path opts a private build into bundling Contour.
-    $service = Get-QDStageProvider -ServiceRoot $StageServicePath
-    $serviceManifest = [IO.File]::ReadAllText((Join-Path $service.Root 'SERVICE-MANIFEST.json')) | ConvertFrom-Json
-    $serviceFiles = @('SERVICE-MANIFEST.json') + @($serviceManifest.files.PSObject.Properties.Name)
+if (!$StageServicePath) {
+    & python (Join-Path $PSScriptRoot 'PrepareStageManager.py')
+    if ($LASTEXITCODE) { throw 'Could not prepare Stage Manager.' }
+    $StageServicePath = Join-Path $root '.work/StageManager'
 }
+$service = Get-QDStageProvider -ServiceRoot $StageServicePath
+$pin = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'stage-manager.sha256')).Trim()
+if (!$service.PermanentUninstall -or $service.Manifest -cne $pin) { throw 'Unexpected Stage Manager build.' }
+$serviceManifest = [IO.File]::ReadAllText((Join-Path $service.Root 'SERVICE-MANIFEST.json')) | ConvertFrom-Json
+$serviceFiles = @('SERVICE-MANIFEST.json') + @($serviceManifest.files.PSObject.Properties.Name)
 $runtimeStream = [IO.File]::OpenRead($RuntimeZip)
 try {
     if ((Get-FileHash -InputStream $runtimeStream -Algorithm SHA256).Hash -ine $script:QuickDriveZipHash) {
@@ -73,7 +84,7 @@ try {
                         $path = Join-Path $root $rel
                         $utf8 = [Text.UTF8Encoding]::new($false, $true)
                         $bytes = [IO.File]::ReadAllBytes($path)
-                        if ($rel -notmatch '\.(ico|png)$') {
+                        if ($rel -notlike 'app/menu-runtime/*' -and $rel -notmatch '\.(ico|png|jpg|exe)$') {
                             $source = $utf8.GetString($bytes).Replace("`r`n", "`n")
                             $bytes = $utf8.GetBytes($source)
                         }
@@ -82,6 +93,11 @@ try {
                     } finally { $entryStream.Dispose() }
                 }
             } finally { $sha.Dispose() }
+            # The existing desktop updater requires every payload file in its inventory.
+            $inventory['providers/contour/SERVICE-MANIFEST.json'] = $service.Manifest
+            foreach ($file in $serviceManifest.files.PSObject.Properties) {
+                $inventory["providers/contour/$($file.Name)"] = $file.Value
+            }
             $entry = $zip.CreateEntry('ACR-Quick-Drive/PACKAGE-MANIFEST.json', 'Optimal')
             $entry.LastWriteTime = $stamp
             $entryStream = $entry.Open()
