@@ -49,6 +49,7 @@ try {
         if (($selections.start_clock -join ',') -cne ($event.stages.clock -join ',') -or
             ($selections.weather -join ',') -cne ($event.stages.weather -join ',') -or
             ($selections.wetness_percent -join ',') -cne ($event.stages.wetness -join ',') -or
+            ($selections.snow_percent -join ',') -cne ($event.stages.snow -join ',') -or
             ($selections.car -cne $carId) -or ($selections.mode -cne 'hotlap')) { throw 'Bad launch settings.' }
     }
     [IO.File]::WriteAllText("$mods/pakchunk99-ContourPaintLidar83d59aac2cc7_82_P.pak", 'old')

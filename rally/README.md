@@ -56,7 +56,7 @@ Drive in order, with breaks between stages. The first timed start commits the at
 - [Scoring rules](rules.mjs) compare expected and supplied session fields at start and finish, including car, clock, fixed weather, wetness and disabled game uploads. They calculate stage and overall places and gaps. The [SQLite development store](timing.mjs) serializes writes, binds one entry to each driver and event, issues attempt IDs and rejects manifest drift. Keep databases in a private folder outside Git. The browser rehearsal uses the rules directly and never opens this store.
 - The caller currently supplies identity, check status and session evidence. A fabricated report can pass. Do not expose this development module as a submission endpoint.
 
-Run the checks with Node 24 and Windows PowerShell 5.1. The tests create temporary data.
+Run the checks with Node 24 and Windows PowerShell 5.1. The [Windows integration test](driver.test.mjs) builds a disposable client, a fixture installer and a simulated Quick Drive in a temporary directory. It joins via a loopback HTTP service, drops the first successful result response, recovers the receipt with a new client and checks the full rally total in SQLite. It never launches ACR or writes to the public board. The other tests use synthetic data too.
 
 ```powershell
 node --test rally/*.test.mjs
