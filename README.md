@@ -39,7 +39,7 @@ Quick Drive lists 60 stock stage variants, 20 cars and compatible custom tracks 
 
 Already using **ACR Launcher**? Install or enable your stages there, let it finish merging, then close it and open Quick Drive. Choose your route under **Stage**. No second install or Contour editor is needed. Keep managing those mods in ACR Launcher.
 
-[Download El Habal, Pánuco or Castle Creek](https://generaljudas.github.io/contour-track-painter/). For a new install, pick **ACRLauncher Edition** if you use that launcher, or **Contour Setup** for direct installation. In Quick Drive look under **Contour Stages** for imports or **Local stages** for directly installed copies. Worldlaps and Sando Chile routes also work with a compatible merged menu.
+[Download El Habal or Pánuco](https://generaljudas.github.io/contour-track-painter/). For a new install, pick **ACRLauncher Edition** if you use that launcher, or **Contour Setup** for direct installation. In Quick Drive look under **Contour Stages** for imports or **Local stages** for directly installed copies. Worldlaps and Sando Chile routes also work with a compatible merged menu.
 
 Quick Drive checks the stage menu when it opens and when enabled stages change. Leave the main window open and close ACR, Contour and ACR Launcher when you finish installing or removing stages. The picker refreshes automatically. Quick Drive includes an offline builder and shares one menu with ACR Launcher if you use both. [Menu setup, automatic discovery and optional catalogs](docs/custom-stages.md)
 
