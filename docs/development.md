@@ -107,6 +107,22 @@ Stage removal requires a hash-bound plan, a transaction lock and a closed game. 
 
 Custom-stage descriptors can supply their timed distance. For legacy entries the same tool accepts `--catalogs <catalog-directory> --custom-output <data-directory>/stage-lengths.json`. Quick Drive uses an audited value only when the menu provider digest and variant ID match. [Descriptor format](custom-stages.md)
 
+## Native Contour Rally Weekend trial
+
+The development CLI supports one offline, one-day calendar of 2 to 12 installed Contour variants on build 26756580. Check Preview for `native_weekend` and use the matching session add-on. For example, in PowerShell with the game closed and the local Gold Hill test stage installed, the following starts an actual event.
+
+```powershell
+$id = 'ContourLidar8c25e502748dFullForward'
+$calendar = "${id}:morning:clear:0:0,${id}:evening:lightrain:50:0"
+& '.\Quick Drive.exe' -Action Weekend -Stage $id -Car SkodaFabiaRSRally2 -Mode hotlap -TimeOfDay morning -Weather clear -Wetness 0 -Snow 0 -Calendar $calendar
+```
+
+Each row gives variant ID, time preset, weather, wetness percent and snow percent. The host resolves every row from the local catalog. The first row must agree with the launch arguments. The ACRQ9 request includes the ordered calendar with minutes after midnight. The adapter uses ACR's DefaultRally configuration and the Wales calendar inherited by Contour, a single AI opponent and automatic tyre allocation. Day zero has one service park at the beginning. Later stages use NoZone. The adapter checks every row and the selected car before reporting the park. ACR owns Next Stage and Rally Result. The launcher never issues RallyNext in this mode. Stage index traces are diagnostics, not timing receipts.
+
+Two local Gold Hill events completed with both weather orders, one game process per event. Repeated roads worked. Additional roads, longer calendars, surface transitions and different cars need live validation. Retain the existing Free Practice mode as a fallback. Native runs use the game's own saves and can leave an unfinished event if abandoned. Existing saves are never cleared by the launcher.
+
+The API investigation used [ACR Daily's public Rally Weekend work](https://github.com/khanhonthetrack/acr-daily/blob/cfa6db9e019b0c53eaeebdd3033001b78ccb6d9e/mod/ACRDailyGhosts/Scripts/drive.lua). No ACR Daily software is installed or shipped by this trial.
+
 ## Continuous Free Practice stages
 
 This branch adds three CLI actions for an external rally controller. The public 0.2.3 installer predates them. Use the matching session add-on. Preview must return both `adapter_ready` and `rally_continuation` true. Each stage needs hotlap mode, the same car and explicit time of day, weather, wetness and snow.

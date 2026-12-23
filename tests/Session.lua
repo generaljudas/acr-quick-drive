@@ -8,7 +8,7 @@ end
 
 local adapter = adapter_source or read("mod/CreatorRallySession/Scripts/main.lua")
 local fixture = fixture_source or read("tests/MockGame.lua")
-local cases = {"chain","chain-changed","chain-upload","factory", "custom", "bad-livery", "missing-livery", "wrong-livery", "timed", "freedrive", "title", "busy", "saved", "online", "forged-mode",
+local cases = {"weekend","weekend-upload","weekend-mismatch","weekend-tyres","chain","chain-changed","chain-upload","factory", "custom", "bad-livery", "missing-livery", "wrong-livery", "timed", "freedrive", "title", "busy", "saved", "online", "forged-mode",
                "wrong-world", "wrong-car", "cancel", "upload", "late-upload", "expired", "idle", "night", "wrong-time", "unknown-time",
                "morning", "noon", "evening", "explicit_night", "invalid_minute",
                "clear", "lightclouds", "heavyclouds", "lightfog", "heavyfog", "lightrain", "heavyrain", "storm",

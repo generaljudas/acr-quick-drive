@@ -1,4 +1,4 @@
--- Start local Free Practice. Only an explicitly armed rally can request a follow-up.
+-- Offline Free Practice and an explicit Contour Rally Weekend trial.
 -- This mod stays idle throughout ordinary game launches. No network or input injection.
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 if not here then return end
@@ -16,7 +16,7 @@ if not dir or not dir:match("^%a:[/\\]") or dir:find("[%c]") then return end
 dir = dir .. "\\"
 local step
 local function begin(request_file, previous_car)
-local raw = read_file(dir .. request_file, 800)
+local raw = read_file(dir .. request_file, 1536)
 if not raw then return end
 local id, expiry, build, mode, track, car, level = raw:match(
     "^ACRQ1 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+)\r?\n$")
@@ -64,6 +64,26 @@ local weather_types = {
     clear=0, lightclouds=1, heavyclouds=2, lightfog=3, heavyfog=4, lightrain=5,
     heavyrain=6, storm=7, lightsnow=8, heavysnow=9, blizzard=10
 }
+-- Separate protocol so an older single-stage adapter cannot run only SS1.
+local weekend, calendar
+if not id then
+    id, expiry, build, mode, track, car, level, time_choice, calendar = raw:match(
+        "^ACRQ9 ([0-9a-f]+) (%d+) (%d+) (weekend) ([%w_]+) ([%w_]+) ([%w_]+) (%a+) ([%w_:,]+)\r?\n$")
+    if id then
+        weekend = {}
+        for row in (calendar .. ","):gmatch("(.-),") do
+            local road, minute, sky, wet, snow = row:match("^([%w_]+):(%d+):(%a+):(%d+):(%d+)$")
+            local key = road and road:match("^ContourLidar([0-9a-f]+)FullForward$")
+            if not key or #key ~= 12 or (#weekend == 0 and (road ~= track or road ~= level .. "FullForward"))
+                or not weather_types[sky] or #minute > 4 or #wet > 3 or #snow > 3 then return end
+            if #weekend == 0 then
+                minute_token, weather, wetness_token, snow_token = minute, sky, wet, snow
+            end
+            weekend[#weekend+1] = {road=road, minute=tonumber(minute), sky=weather_types[sky],
+                wet=tonumber(wet), snow=tonumber(snow)}
+        end
+    end
+end
 local weather_type = weather_types[weather]
 local min_wetness = {[weather_types.lightrain]=20, [weather_types.heavyrain]=25, [weather_types.storm]=25}
 local snow_percent = tonumber(snow_token)
@@ -76,10 +96,10 @@ if not id or #id ~= 32 then return end
 local claimed = dir .. "claimed-" .. id .. ".txt"
 if not os.rename(dir .. request_file, claimed) then return end
 -- Detect replacement between inspecting and claiming a freshly published request.
-if read_file(claimed, 800) ~= raw then return end
+if read_file(claimed, 1536) ~= raw then return end
 
 local function status(state, message)
-    message = tostring(message):gsub("[%c]", " "):sub(1, 768)
+    message = tostring(message):gsub("[%c]", " "):sub(1, 1536)
     local path = dir .. "status.txt"
     local tmp = dir .. "status-" .. id .. ".tmp"
     local file, reason = io.open(tmp, "wb")
@@ -103,7 +123,15 @@ end
 local ok, why = pcall(function()
     check_request()
     assert(build == "26756580", "Unaudited game build")
-    assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
+    assert(mode == "hotlap" or mode == "freedrive" or weekend, "Unknown session mode")
+    if weekend then
+        local clocks = {morning=485, noon=720, evening=945, night=1380}
+        assert(not previous_car and #weekend >= 2 and #weekend <= 12 and clocks[time_choice] == start_minute, "Invalid calendar")
+        for _, s in ipairs(weekend) do
+            assert((s.minute == 485 or s.minute == 720 or s.minute == 945 or s.minute == 1380)
+                and s.wet >= (min_wetness[s.sky] or 0) and s.wet <= 100 and s.snow <= 100, "Invalid conditions")
+        end
+    end
     if previous_car then
         assert(mode == "hotlap" and car == previous_car and not livery_token and time_choice
             and minute_token and weather and wetness_token and snow_token, "Incomplete continuation")
@@ -267,10 +295,16 @@ end
 local function typed_settings(lib, pc)
     local event = lib:GetRaceEvent(pc)
     if not valid(event) then return nil end
-    assert(lib:GetRaceEventConfigurationId(pc):ToString() == "DefaultFreePractice",
+    assert(lib:GetRaceEventConfigurationId(pc):ToString() == (weekend and "DefaultRally" or "DefaultFreePractice"),
         "A different race event is active")
     local settings = lib:GetRaceEventRaceSettingsComponent(pc)
     if not valid(settings) then return nil end
+    if weekend then
+        assert(settings.bTimeUploadAllowed == false, "Offline Rally Weekend required")
+        local component = lib:GetRaceEventRaceSettingsRallyWeekendComponent(pc)
+        if valid(component) then return component end
+        return nil
+    end
     assert(settings:IsA("/Script/acr.RaceEventRaceSettingsFreePracticeComponent"),
         "Event has a different settings type")
     assert(settings.bTimeUploadAllowed == false, "Free Practice allows uploading times")
@@ -341,10 +375,62 @@ local function snow_matches(options)
     return math.abs(options.StartingAccumulatedSnow - snow_percent / 100) < 0.000001
 end
 
+local function weekend_check(settings)
+    local rows = settings.RallyWeekendCalendar.RallyWeekendSubEvents
+    assert(#rows == #weekend, "Unexpected native stage count: " .. #rows)
+    for i, spec in ipairs(weekend) do
+        local row = rows[i]
+        local w = row.WeatherOptions
+        assert(row.TrackId:ToString() == spec.road and row.Day == 0
+            and row.PreRaceZoneConfigurationId:ToString() == (i == 1 and "ServiceParkDefault" or "NoZone")
+            and w.Preset.WeatherType == spec.sky and w.Preset.bRandom == false
+            and w.bDynamicWeather == false and w.TimeSpeed == 0
+            and w.StartingTime.TimeSeconds == spec.minute * 60
+            and math.abs(w.StartingWetness - spec.wet / 100) < 0.000001
+            and math.abs(w.StartingAccumulatedSnow - spec.snow / 100) < 0.000001,
+            "Calendar mismatch at stage " .. i)
+    end
+end
+
+local function weekend_setup(lib, pc, settings)
+    lib:SetRaceEventRallyWeekendCalendarPreset(pc, FName("WalesWeekendShort"))
+    for i, spec in ipairs(weekend) do
+        lib:AddDefaultedRallyWeekendSubEvent(pc, FName(spec.road), i == 1, i > 1, i-1, false)
+    end
+    local cal = settings.RallyWeekendCalendar
+    assert(#cal.RallyWeekendSubEvents == #weekend, "ACR rejected native stage count")
+    for i, spec in ipairs(weekend) do
+        local row = cal.RallyWeekendSubEvents[i]
+        assert(row.TrackId:ToString() == spec.road, "Unexpected native stage")
+        row.Day = 0
+        row.PreRaceZoneConfigurationId = FName(i == 1 and "ServiceParkDefault" or "NoZone")
+        local w = row.WeatherOptions
+        w.bDynamicWeather = false
+        w.Preset.WeatherType = spec.sky
+        w.Preset.bRandom = false
+        w.TargetPreset.WeatherType = spec.sky
+        w.TargetPreset.bRandom = false
+        w.TimeSpeed = 0
+        w.StartingTime.TimeSeconds = spec.minute * 60.0
+        w.StartingWetness = spec.wet / 100
+        w.StartingAccumulatedSnow = spec.snow / 100
+    end
+    cal.bIsCustomPreset = true
+    weekend_check(settings)
+    lib:SelectRallyWeekendSubEvent(pc, 0)
+    assert(lib:IsRaceEventConsistent(pc), "Inconsistent native itinerary")
+    lib:GetRaceEventRaceSettingsComponent(pc).AIOptions.NumOfOpponents = 1
+    trace("calendar", calendar)
+end
+
 local function selection(lib, pc, settings)
     check_livery(pc:GetWorld())
     local data = lib:GetLocalPlayerParticipantDataComponent(pc, 0)
     if not valid(data) then return false end
+    if weekend then
+        weekend_check(settings)
+        return lib:GetRallyWeekendSubEventIndex(pc) == 0 and data.CarId:ToString() == car
+    end
     return lib:GetCurrentTrackId(pc):ToString() == track and data.CarId:ToString() == car
         and settings.FreePracticeRaceOptions.bFreeDrive == (mode == "freedrive")
         and (not time_choice or settings.WeatherOptions.StartingTime.TimeSeconds == start_seconds)
@@ -451,8 +537,36 @@ local function tick()
         if wetness_percent then proof = proof .. " wetness=" .. wetness_token .. "%" end
         if snow_percent then proof = proof .. " snow=" .. snow_token .. "%" end
         if livery_token then proof = proof .. " livery=" .. livery_token end
+        if weekend then proof = proof .. " calendar=" .. calendar end
         status("park", proof)
         trace("park", map)
+        if weekend then
+            local until_time, last_index = os.time() + 3600, -1
+            step = function()
+                if os.time() > until_time then return true end
+                local owner = UE.GetPlayerController()
+                if not valid(owner) then return false end
+                local scene = owner:GetWorld()
+                if not valid(scene) then return false end
+                local name = scene:GetFName():ToString()
+                if name == "MainMenuWales" then trace("weekend_menu"); return true end
+                if not name:match("^ContourLidar[0-9a-f]+$") then return false end
+                if not cdo("/Script/Engine.Default__KismetSystemLibrary"):IsStandalone(owner) then return true end
+                local api = library()
+                local component = typed_settings(api, owner)
+                if not component then return false end
+                local index = api:GetRallyWeekendSubEventIndex(owner)
+                if index ~= last_index then
+                    weekend_check(component)
+                    local current = weekend[index+1]
+                    if current and current.road ~= name .. "FullForward" then return false end
+                    trace("weekend_index", index .. " " .. name)
+                    last_index = index
+                end
+                return false
+            end
+            return false
+        end
         if follow then
             deadline = os.time() + 7200
             step = await_next
@@ -487,15 +601,31 @@ local function tick()
         assert(game:HasSavedRaceEvent(pc) == false, "A saved race event exists; left it intact")
         assert(lib:IsRallyInProgress(pc) == false, "A rally is in progress; left it intact")
         check_request()
-        cfg:ServerSetRaceEventConfigurationId({Table=FName("DefaultRaceEventConfigurations"), Row=FName("DefaultFreePractice")})
+        cfg:ServerSetRaceEventConfigurationId({Table=FName("DefaultRaceEventConfigurations"), Row=FName(weekend and "DefaultRally" or "DefaultFreePractice")})
         flow:ServerExecuteFlow(FName("FSM.Flow.SetupRaceEvent"))
         phase = "select"
-        status("setup", "Requested native Free Practice")
+        status("setup", weekend and "Requested native Rally Weekend" or "Requested native Free Practice")
         return false
     end
 
     local settings = typed_settings(lib, pc)
     if not settings then return false end
+    if weekend and phase == "select" then
+        weekend_setup(lib, pc, settings)
+        phase = "weekend_car"
+        return false
+    elseif phase == "weekend_car" then
+        local cfg = player_component("PlayerRaceConfigurationComponent", world, pc)
+        assert(cfg, "No local car selector")
+        cfg:ServerSetCar(FName(car))
+        phase = "weekend_tyres"
+        return false
+    elseif phase == "weekend_tyres" then
+        lib:AutoSetTiresAllocationForLocalPlayerParticipant(pc)
+        assert(lib:HasTiresAllocatedForLocalPlayerParticipant(pc), "No native tyre allocation")
+        phase = "verify"
+        return false
+    end
     if phase == "select" then
         local cfg = player_component("PlayerRaceConfigurationComponent", world, pc)
         if not cfg then return false end

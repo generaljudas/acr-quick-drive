@@ -68,6 +68,15 @@ if scenario=='snow-factory' then livery='factory'
 elseif livery then
  v[root..'request.txt']=('ACRQ7 %s %d 26756580 %s ZeliForward Car306 %s default - default - %s\n'):format(rid,expires,m,level,livery)
 end
+local native = scenario:match('^weekend') ~= nil
+local native_index, native_rows = 0, {}
+local second = 'ContourLidarabcdef123456FullForward'
+if native then
+    level='ContourLidar123456789abc'
+    local first=level..'FullForward'
+    local calendar=first..':485:clear:0:0,'..second..':945:lightrain:50:0'
+    v[root..'request.txt']=('ACRQ9 %s %d 26756580 weekend %s Car306 %s morning %s\n'):format(rid,expires,first,level,calendar)
+end
 local chain = scenario:match("^chain") ~= nil
 if chain then v[root..'rally-'..rid..'.txt']=rid..'\n' end
 v['D:/mod/bridge-path.txt']='D:\\bridge'
@@ -131,7 +140,7 @@ function settings:IsA(cls)return cls=='/Script/acr.RaceEventRaceSettingsFreePrac
 function cfg:GetOwner()return pc end;function flow:GetOwner()return pc end
 local nset,nstart,ntitle=0,0,0
 function title:HandleAnyKey()testtitle=false; ntitle=ntitle+1 end
-function cfg:ServerSetRaceEventConfigurationId(t) cfgid=t.Row:ToString();assert(cfgid=='DefaultFreePractice');nset=nset+1 end
+function cfg:ServerSetRaceEventConfigurationId(t) cfgid=t.Row:ToString();assert(cfgid==(native and 'DefaultRally' or 'DefaultFreePractice'));nset=nset+1 end
 function cfg:ServerSetTrack(t)stage=t:ToString() end
 function cfg:ServerSetCar(x)savedcar=x:ToString() end
 function flow:ServerExecuteFlow(x)
@@ -168,6 +177,24 @@ GetCurrentTrackId=function()return name(stage)end,
 GetLocalPlayerParticipantDataComponent=function(self,ctx,index) assert(index==0);local d=obj('data');d.CarId=name((park and scenario=='wrong-car') and 'wrong' or savedcar);return d end,
 IsRaceEventConsistent=function()return true end,
 IsRaceEventTrackVariantEligible=function(self,ctx,variant)return variant:ToString()=='ZeliForward' end}
+if native then
+ settings.bTimeUploadAllowed=scenario=='weekend-upload'
+ settings.RallyWeekendCalendar={RallyWeekendSubEvents=native_rows}
+ settings.AIOptions={}
+ function lib:GetRaceEventRaceSettingsRallyWeekendComponent() return settings end
+ function lib:SetRaceEventRallyWeekendCalendarPreset(ctx,preset) assert(preset:ToString()=='WalesWeekendShort') end
+ function lib:AddDefaultedRallyWeekendSubEvent(ctx,road,first,no_service,index)
+   assert(first==(index==0) and no_service==(index==1))
+   native_rows[index+1]={TrackId=road,WeatherOptions={Preset={},TargetPreset={},StartingTime={}}}
+ end
+ function lib:SelectRallyWeekendSubEvent(ctx,index)
+   assert(index==0)
+   if scenario=='weekend-mismatch' then native_rows[2].WeatherOptions.StartingWetness=0 end
+ end
+ function lib:AutoSetTiresAllocationForLocalPlayerParticipant() end
+ function lib:HasTiresAllocatedForLocalPlayerParticipant() return scenario~='weekend-tyres' end
+ function lib:GetRallyWeekendSubEventIndex() return native_index end
+end
 function StaticFindObject(path)
  if path:find('KismetSystemLibrary') then return {IsValid=function()return true end,IsStandalone=function()return scenario~='online' end} end
  if path:find('AcrGameUtilsFunctionLibrary') then return {IsValid=function()return true end,HasSavedRaceEvent=function()return scenario=='saved' end} end
@@ -181,6 +208,19 @@ function finish_test()
  if scenario=='cancel' then v[root..'cancel-'..rid..'.txt']='' end
  if callback then for i=1,8 do if i==3 and scenario=='late-upload' then settings.bTimeUploadAllowed=true end; if callback() then break end end end
  local status=v[root..'status.txt']
+ if native then
+    if scenario~='weekend' then
+        assert(nstart==0 and status:find(' error ',1,true),status)
+        return
+    end
+    assert(nstart==1 and status:find(' park ',1,true) and status:find('calendar=',1,true),status)
+    assert(native_rows[2].WeatherOptions.Preset.WeatherType==5 and native_rows[2].WeatherOptions.StartingTime.TimeSeconds==56700)
+    assert(native_rows[1].PreRaceZoneConfigurationId:ToString()=='ServiceParkDefault')
+    assert(native_rows[2].PreRaceZoneConfigurationId:ToString()=='NoZone')
+    native_index=1;level='ContourLidarabcdef123456'
+    assert(not callback() and nstart==1 and nset==1)
+    return
+ end
  if chain then
     assert(nstart==1 and status:find(' park ',1,true),status)
     clock=1400 -- the Steam request has expired

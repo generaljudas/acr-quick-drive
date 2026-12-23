@@ -132,6 +132,7 @@ function Get-QDState([string]$Bridge, $Request) {
         if ($null -ne $Request.wetness_percent) { $proof += " wetness=$($Request.wetness_percent)%" }
         if ($null -ne $Request.snow_percent) { $proof += " snow=$($Request.snow_percent)%" }
         if ($Request.livery_token) { $proof += " livery=$($Request.livery_token)" }
+        if ($Request.mode -ceq 'weekend') { $proof += " calendar=$($Request.calendar)" }
         if ($detail -cne $proof) {
             $state = 'error'
             $detail = 'The service park did not match the requested session settings.'
@@ -271,9 +272,9 @@ function Test-QDRallyPark($Install,[string]$Id,[int]$Seconds=15) {
 
 function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$SkipLogos,
                         [string]$TimeOfDay='default', [string]$Weather='default', [string]$Wetness='default',
-                        [string]$Livery='', [string]$Snow='default', [switch]$Rally, [string]$PreviousId='') {
+                        [string]$Livery='', [string]$Snow='default', [switch]$Rally, [string]$PreviousId='', [string]$Calendar='') {
     if (!$PreviousId) { Assert-QDGameClosed }
-    if ($Rally -and ($Mode -cne 'hotlap' -or $Livery -or 'default' -in @($TimeOfDay,$Weather,$Wetness,$Snow))) {
+    if (($Rally -or $Calendar) -and ($Mode -cne 'hotlap' -or $Livery -or 'default' -in @($TimeOfDay,$Weather,$Wetness,$Snow))) {
         throw 'Rally stages require an explicit timed Free Practice selection.'
     }
     $install = Get-QuickDriveInstallation
@@ -281,6 +282,25 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
     $bridge = $install.Bridge
     $catalog = Get-QuickDriveCatalog -GameRoot $install.GameDirectory -Build $install.Build -Bridge $bridge
     $s = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode $TimeOfDay $Weather $Wetness $Snow
+    if ($Calendar) {
+        if ($Rally -or $PreviousId) {
+            throw 'Native Weekend requires a new offline session.'
+        }
+        $rows = @($Calendar.Split(','))
+        if ($rows.Count -lt 2 -or $rows.Count -gt 12) { throw 'Choose 2 to 12 Contour stages.' }
+        $calendarWire = @()
+        foreach ($row in $rows) {
+            if ($row -cnotmatch '\A(ContourLidar[a-f0-9]{12}FullForward):(morning|noon|evening|night):([a-z]+):([0-9]{1,3}):([0-9]{1,3})\z') {
+                throw 'Invalid Contour calendar row.'
+            }
+            $item = Resolve-QDSelection $catalog $install.Build $Matches[1] $Car hotlap $Matches[2] $Matches[3] $Matches[4] -Snow $Matches[5]
+            if ($item.weather -ceq 'default' -or $item.stage -cne ($item.world + 'FullForward')) { throw 'Invalid native stage.' }
+            $calendarWire += "$($item.stage):$($item.start_minute):$($item.weather):$($item.wetness_percent):$($item.snow_percent)"
+        }
+        if ($calendarWire[0] -cne "$($s.stage):$($s.start_minute):$($s.weather):$($s.wetness_percent):$($s.snow_percent)") {
+            throw 'First stage differs from the calendar.'
+        }
+    }
     if ($Snow -cne 'default' -and $install.NeedsSnowAdapter) { throw 'Update the external session add-on to set starting snow cover.' }
     if ($Livery -and $install.LegacyAdapter) { throw 'The external session add-on needs a livery update. Choose Game setting in the gear menu to use the current add-on.' }
     $liveryToken = Get-QDLiveryToken $s.car $Livery
@@ -332,6 +352,11 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
             $wire = "ACRQ3 $fields $($s.time_of_day) $($s.start_minute)"
         } else {
             $wire = "ACRQ1 $fields"
+        }
+        if ($Calendar) {
+            $request.mode = 'weekend'
+            $request.calendar = $calendarWire -join ','
+            $wire = "ACRQ9 $id $expiry $($s.build) weekend $($s.stage) $($s.car) $($s.world) $($s.time_of_day) $($request.calendar)"
         }
         $wire += [char]10
         Write-QDText (Join-Path $bridge 'last-session.json') ($request | ConvertTo-Json -Compress)

@@ -178,6 +178,32 @@ try {
             Assert-That ([IO.File]::ReadAllText((Join-Path $testBridge $next.RequestFile)) -ceq $next.Wire) 'Missing handoff.'
         } finally { Close-QDLaunch $next }
     }
+    & {
+        $road = 'ContourLidar123456789abcFullForward'
+        $other = 'ContourLidarabc123def123FullForward'
+        function Get-QuickDriveCatalog {
+            [pscustomobject]@{
+                Stages=@([pscustomobject]@{ Id=$road; World='ContourLidar123456789abc'; Name='First' },
+                         [pscustomobject]@{ Id=$other; World='ContourLidarabc123def123'; Name='Second' })
+                Cars=@([pscustomobject]@{Id='TestCar'; Name='Test Car'})
+            }
+        }
+        function Start-QDSteam { }
+        $pair = "${road}:morning:clear:0:0,${other}:evening:lightrain:50:0"
+        Must-Fail { Start-QDLaunch $road TestCar hotlap $false morning clear 0 -Snow 0 -Calendar 'one' } '2 to 12'
+        Must-Fail { Start-QDLaunch $road TestCar hotlap $false noon clear 0 -Snow 0 -Calendar $pair } 'differs'
+        $run = Start-QDLaunch $road TestCar hotlap $false morning clear 0 -Snow 0 -Calendar $pair
+        try {
+            $id = $run.Request.id
+            $calendar = "${road}:485:clear:0:0,${other}:945:lightrain:50:0"
+            Assert-That ($run.Wire.StartsWith("ACRQ9 $id ") -and $run.Wire.Trim().EndsWith($calendar)) 'Incomplete native request.'
+            $confirmation = "ACRS1 $id park Service park confirmed $road TestCar weekend ContourLidar123456789abc morning 08:05 clear wetness=0% snow=0% calendar="
+            Write-QDText (Join-Path $testBridge 'status.txt') ($confirmation + $calendar.Replace('945','720'))
+            Assert-That ((Get-QDState $testBridge $run.Request).state -ceq 'error') 'SS2 mismatch passed.'
+            Write-QDText (Join-Path $testBridge 'status.txt') ($confirmation + $calendar)
+            Assert-That ((Get-QDState $testBridge $run.Request).state -ceq 'park') 'Calendar verification failed.'
+        } finally { Close-QDLaunch $run }
+    }
     function Get-QDLiveryRoot { Join-Path $testBridge 'Liveries' }
     foreach ($folder in 'Blue Team','_hidden','Bad') {
         $dir = Join-Path (Get-QDLiveryRoot) "TestCar/$folder"

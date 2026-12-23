@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('UI','Catalog','Preview','Start','RallyStart','RallyReady','RallyNext','Status','Cancel','InstalledStages','MenuStatus','MergeMenu','UninstallPlan','Uninstall','RecoverUninstall')][string]$Action = 'UI',
+    [ValidateSet('UI','Catalog','Preview','Start','RallyStart','RallyReady','RallyNext','Weekend','Status','Cancel','InstalledStages','MenuStatus','MergeMenu','UninstallPlan','Uninstall','RecoverUninstall')][string]$Action = 'UI',
     [string]$Stage,
     [string]$Car,
     [ValidateSet('hotlap','freedrive')][string]$Mode = 'hotlap',
@@ -9,6 +9,7 @@ param(
     [string]$Wetness = 'default',
     [string]$Snow = 'default',
     [switch]$KeepLogos,
+    [string]$Calendar,
     [string]$RequestId,
     [string]$PlanId,
     [string]$Approval,
@@ -32,10 +33,11 @@ try {
             else { . (Join-Path $PSScriptRoot $moduleName) }
         }
         Show-QDWindow -CheckForm:$CheckForm
-    } elseif ($Action -in 'Start','RallyStart','RallyNext') {
+    } elseif ($Action -in 'Start','RallyStart','RallyNext','Weekend') {
+        if (($Action -eq 'Weekend') -ne [bool]$Calendar) { throw 'Calendar required for Weekend only.' }
         if ($Action -eq 'RallyNext' -and !$RequestId) { throw 'Missing previous request ID.' }
         $parent = if ($Action -eq 'RallyNext') { $RequestId } else { '' }
-        $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos) $TimeOfDay.ToLowerInvariant() $Weather.ToLowerInvariant() $Wetness.ToLowerInvariant() -Snow $Snow.ToLowerInvariant() -Rally:($Action -ne 'Start') -PreviousId $parent
+        $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos) $TimeOfDay.ToLowerInvariant() $Weather.ToLowerInvariant() $Wetness.ToLowerInvariant() -Snow $Snow.ToLowerInvariant() -Rally:($Action -in 'RallyStart','RallyNext') -PreviousId $parent -Calendar $Calendar
         try {
             Write-QDJson @{id=$run.Request.id; state='launching'; detail=$(if ($parent) {'Continuing in ACR.'} else {'Starting ACR through Steam.'})}
             $last = ''
@@ -83,7 +85,7 @@ try {
                 } else {
                     $selection = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode.ToLowerInvariant() $TimeOfDay.ToLowerInvariant() $Weather.ToLowerInvariant() $Wetness.ToLowerInvariant() -Snow $Snow.ToLowerInvariant()
                     Write-QDJson @{state='preview'; selection=$selection; skip_logos=(!$KeepLogos); adapter_ready=$install.Ready;
-                        rally_continuation=($install.Ready -and !$install.NeedsSnowAdapter)}
+                        native_weekend=($install.Ready -and !$install.NeedsSnowAdapter); rally_continuation=($install.Ready -and !$install.NeedsSnowAdapter)}
                 }
             }
             'RallyReady' {

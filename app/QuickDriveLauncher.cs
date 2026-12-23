@@ -83,7 +83,7 @@ internal static class QuickDriveLauncher
 
     private static readonly string[] OptionNames = {
         "Action", "Stage", "Car", "Mode", "TimeOfDay", "Weather", "Wetness", "Snow",
-        "KeepLogos", "RequestId", "PlanId", "Approval", "CheckForm"
+        "KeepLogos", "Calendar", "RequestId", "PlanId", "Approval", "CheckForm"
     };
 
     private static Hashtable ReadOptions(string[] args)
