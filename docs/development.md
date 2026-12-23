@@ -107,4 +107,14 @@ Stage removal requires a hash-bound plan, a transaction lock and a closed game. 
 
 Custom-stage descriptors can supply their timed distance. For legacy entries the same tool accepts `--catalogs <catalog-directory> --custom-output <data-directory>/stage-lengths.json`. Quick Drive uses an audited value only when the menu provider digest and variant ID match. [Descriptor format](custom-stages.md)
 
+## Continuous Free Practice stages
+
+This branch adds three CLI actions for an external rally controller. The public 0.2.3 installer predates them. Use the matching session add-on. Preview must return both `adapter_ready` and `rally_continuation` true. Each stage needs hotlap mode, the same car and explicit time of day, weather, wetness and snow.
+
+1. With ACR closed, use `RallyStart` with the usual Start arguments. Save the confirmed park request ID.
+2. After a verified finish and the driver's return to Service Park, use `RallyReady -RequestId <id>`. The adapter answers a fresh challenge only at the matching offline service park. This check cannot prove a race result. The controller must check the saved finish separately.
+3. Use `RallyNext -RequestId <id>` with the next selection. It verifies the park again, takes the game's normal exit path, waits for the internal menu and loads the next park without starting Steam. Keep the new request ID. Each park listens for up to two hours. Normal Start stays single-use. A missing or changed park fails closed.
+
+The Gold Hill in-game check chained rainy 15:45 and dry 08:05 sessions in one process. Test different roads and world changes before public release.
+
 `SOURCE-PROVENANCE.json` identifies the original Stage Workshop checkpoint. [Third-party components](../THIRD-PARTY.md) · [Remaining driver checks](roadmap.md)

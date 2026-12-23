@@ -156,6 +156,28 @@ try {
     Test-Selection 'noon' 'blizzard' 'default' '100'
     Test-Selection 'morning' 'clear' '75' '37'
     $testsRun += 8
+    Must-Fail { Start-QDLaunch '' '' hotlap $false -Rally } 'explicit timed'
+    $run = Start-QDLaunch '' '' hotlap $false morning clear 0 -Snow 0 -Rally
+    try {
+        $first = $run.Request.id
+        $marker = Join-Path $testBridge "rally-$first.txt"
+        Assert-That ($run.Request.rally -and [IO.File]::ReadAllText($marker).Trim() -ceq $first) 'Missing opt-in.'
+        $proof = "TestGorgeForward TestCar hotlap $testWorld morning $($run.Request.start_clock) clear wetness=0% snow=0%"
+        Write-QDText (Join-Path $testBridge 'status.txt') "ACRS1 $first park Service park confirmed $proof"
+    } finally { Close-QDLaunch $run }
+    Write-QDText (Join-Path $testBridge "pong-$first.txt") ('f' * 32)
+    Assert-That (!(Test-QDRallyPark (Get-QuickDriveInstallation) $first 0)) 'Stale pong accepted.'
+    Must-Fail { Start-QDLaunch '' '' hotlap $false morning clear 0 -Snow 0 -Rally -PreviousId ('0' * 32) } 'matching active'
+    & {
+        function Test-QDRallyPark($Install,$Id,$Seconds) { $Id -ceq $first }
+        function Start-QDSteam { throw 'Steam opened twice' }
+        $next = Start-QDLaunch '' '' hotlap $true evening lightrain 50 -Snow 0 -Rally -PreviousId $first
+        try {
+            Assert-That (!$next.Request.skip_logos -and $next.RequestFile -ceq "next-$first.txt") 'Wrong handoff.'
+            Assert-That (!(Test-Path (Join-Path $testBridge 'request.txt'))) 'Next stage can trigger a new game.'
+            Assert-That ([IO.File]::ReadAllText((Join-Path $testBridge $next.RequestFile)) -ceq $next.Wire) 'Missing handoff.'
+        } finally { Close-QDLaunch $next }
+    }
     function Get-QDLiveryRoot { Join-Path $testBridge 'Liveries' }
     foreach ($folder in 'Blue Team','_hidden','Bad') {
         $dir = Join-Path (Get-QDLiveryRoot) "TestCar/$folder"

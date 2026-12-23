@@ -68,6 +68,8 @@ if scenario=='snow-factory' then livery='factory'
 elseif livery then
  v[root..'request.txt']=('ACRQ7 %s %d 26756580 %s ZeliForward Car306 %s default - default - %s\n'):format(rid,expires,m,level,livery)
 end
+local chain = scenario:match("^chain") ~= nil
+if chain then v[root..'rally-'..rid..'.txt']=rid..'\n' end
 v['D:/mod/bridge-path.txt']='D:\\bridge'
 io={open=function(path,mode)
  if mode=='rb' and not v[path] then return nil end
@@ -133,6 +135,10 @@ function cfg:ServerSetRaceEventConfigurationId(t) cfgid=t.Row:ToString();assert(
 function cfg:ServerSetTrack(t)stage=t:ToString() end
 function cfg:ServerSetCar(x)savedcar=x:ToString() end
 function flow:ServerExecuteFlow(x)
+ if x:ToString()=='FSM.Flow.Exit' then
+    assert(park and chain)
+    packed=false;park=false;return
+ end
  if x:ToString()=='FSM.Flow.SetupRaceEvent' then packed=true; return end
  assert(x:ToString()=='FSM.Flow.StartRaceEvent')
  nstart=nstart+1;park=true
@@ -175,6 +181,23 @@ function finish_test()
  if scenario=='cancel' then v[root..'cancel-'..rid..'.txt']='' end
  if callback then for i=1,8 do if i==3 and scenario=='late-upload' then settings.bTimeUploadAllowed=true end; if callback() then break end end end
  local status=v[root..'status.txt']
+ if chain then
+    assert(nstart==1 and status:find(' park ',1,true),status)
+    clock=1400 -- the Steam request has expired
+    v[root..'ping-'..rid..'.txt']=('c'):rep(32)
+    assert(not callback())
+    assert(v[root..'pong-'..rid..'.txt']==('c'):rep(32))
+    local id=('b'):rep(32)
+    v[root..'next-'..rid..'.txt']='ACRQ8 '..id..' 1500 26756580 hotlap ZeliForward Car306 '..level..' morning 485 clear 0 0\n'
+    if scenario=='chain-changed' then savedcar='Wrong' end
+    if scenario=='chain-upload' then settings.bTimeUploadAllowed=true end
+    for i=1,10 do if callback() then break end end
+    if scenario~='chain' then assert(nstart==1 and nset==1 and park);return end
+    assert(nstart==2 and nset==2 and park,v[root..'status.txt'])
+    assert(v[root..'status.txt']:find(id..' park ',1,true))
+    assert(v[root..'status.txt']:find('morning 08:05 clear wetness=0% snow=0%',1,true))
+    return
+ end
  assert(status,'missing status');local good=scenario=='timed' or scenario=='freedrive' or scenario=='title' or scenario=='night' or minute and scenario~='invalid_minute'
  if not snow then assert(options.StartingAccumulatedSnow==0.1) end
  assert(options.StartingGripLevel==2 and options.TimeSpeed==1 and options.Preset.RandomUniform==0.4)

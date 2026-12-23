@@ -1,4 +1,4 @@
--- Start one local Free Practice session selected by the companion launcher.
+-- Start local Free Practice. Only an explicitly armed rally can request a follow-up.
 -- This mod stays idle throughout ordinary game launches. No network or input injection.
 local here = debug.getinfo(1, "S").source:match("^@(.*[/\\])")
 if not here then return end
@@ -14,7 +14,9 @@ end
 local dir = read_file(here .. "bridge-path.txt", 512)
 if not dir or not dir:match("^%a:[/\\]") or dir:find("[%c]") then return end
 dir = dir .. "\\"
-local raw = read_file(dir .. "request.txt", 800)
+local step
+local function begin(request_file, previous_car)
+local raw = read_file(dir .. request_file, 800)
 if not raw then return end
 local id, expiry, build, mode, track, car, level = raw:match(
     "^ACRQ1 ([0-9a-f]+) (%d+) (%d+) (%a+) ([%w_]+) ([%w_]+) ([%w_]+)\r?\n$")
@@ -72,7 +74,7 @@ local start_seconds = start_minute and start_minute * 60
 local start_clock
 if not id or #id ~= 32 then return end
 local claimed = dir .. "claimed-" .. id .. ".txt"
-if not os.rename(dir .. "request.txt", claimed) then return end
+if not os.rename(dir .. request_file, claimed) then return end
 -- Detect replacement between inspecting and claiming a freshly published request.
 if read_file(claimed, 800) ~= raw then return end
 
@@ -102,6 +104,10 @@ local ok, why = pcall(function()
     check_request()
     assert(build == "26756580", "Unaudited game build")
     assert(mode == "hotlap" or mode == "freedrive", "Unknown Free Practice mode")
+    if previous_car then
+        assert(mode == "hotlap" and car == previous_car and not livery_token and time_choice
+            and minute_token and weather and wetness_token and snow_token, "Incomplete continuation")
+    end
     if livery_token and livery_token ~= "factory" then
         local hex = livery_token:match("^user%-([0-9a-f]+)$")
         assert(hex and #hex <= 192 and #hex % 2 == 0, "Invalid livery name")
@@ -347,7 +353,36 @@ local function selection(lib, pc, settings)
         and (not wetness_percent or wetness_matches(settings.WeatherOptions))
 end
 
-local phase = "menu"
+local phase = previous_car and "leave" or "menu"
+local follow = mode == "hotlap" and read_file(dir .. "rally-" .. id .. ".txt", 64) == id .. "\n"
+local deadline
+local function await_next()
+    if os.time() > deadline then return true end
+    -- Do no engine work until the launcher has a verified finish for this request.
+    local next_file = "next-" .. id .. ".txt"
+    local queued = read_file(dir .. next_file, 800)
+    local ping = read_file(dir .. "ping-" .. id .. ".txt", 64)
+    if not queued and not ping then return false end
+    local pc = UE.GetPlayerController()
+    if not valid(pc) then return false end
+    local world = pc:GetWorld()
+    if not valid(world) or world:GetFName():ToString() ~= level then return false end
+    if not current_object("WB_ServiceParkPage_C", world, shown) then return false end
+    if not cdo("/Script/Engine.Default__KismetSystemLibrary"):IsStandalone(pc) then return true end
+    local lib = library()
+    local settings = typed_settings(lib, pc)
+    if not settings or not selection(lib, pc, settings) then return true end
+    if queued then
+        step = nil
+        begin(next_file, car)
+        return not step
+    end
+    if ping and #ping == 32 and ping:match("^[0-9a-f]+$") then
+        local file = io.open(dir .. "pong-" .. id .. ".txt", "wb")
+        if file then file:write(ping); file:close() end
+    end
+    return false
+end
 local title_used = false
 local title_seen, main_seen, observation_failed = false, false, false
 local last_wait = ""
@@ -369,6 +404,21 @@ local function tick()
     local lib = library()
     local standalone = cdo("/Script/Engine.Default__KismetSystemLibrary"):IsStandalone(pc)
     assert(standalone == true, "World is not standalone")
+    if phase == "leave" then
+        assert(not menu and current_object("WB_ServiceParkPage_C", world, shown)
+            and typed_settings(lib, pc), "Left the previous service park")
+        local flow = player_component("PlayerFlowComponent", world, pc)
+        assert(flow, "Missing local player flow at service park")
+        phase = "travel"
+        status("setup", "Leaving the previous service park")
+        trace("rally_exit")
+        flow:ServerExecuteFlow(FName("FSM.Flow.Exit"))
+        return false
+    elseif phase == "travel" then
+        if not menu or valid(lib:GetRaceEvent(pc)) then return false end
+        phase = "menu"
+        trace("rally_menu")
+    end
     if phase == "menu" and not observation_failed then
         local observed, problem = pcall(observe_logo, world)
         if not observed then
@@ -403,6 +453,11 @@ local function tick()
         if livery_token then proof = proof .. " livery=" .. livery_token end
         status("park", proof)
         trace("park", map)
+        if follow then
+            deadline = os.time() + 7200
+            step = await_next
+            return false
+        end
         return true
     end
     if not menu then
@@ -503,12 +558,9 @@ end
 
 -- This scheduler is available in the UE4SS revision used for ACR Daily.
 -- Stop permanently on a terminal state, including any incomplete native call.
-local terminal = false
-LoopInGameThreadWithDelay(250, function()
-    if terminal then return true end
+step = function()
     local succeeded, result = pcall(tick)
     if not succeeded then
-        terminal = true
         if masked_name then
             pcall(function()
                 local pc = UE.GetPlayerController()
@@ -519,6 +571,16 @@ LoopInGameThreadWithDelay(250, function()
         pcall(status, "error", "During " .. phase .. ": " .. tostring(result))
         return true
     end
-    terminal = result == true
-    return terminal
-end)
+    return result == true
+end
+end
+
+begin("request.txt")
+if step then
+    LoopInGameThreadWithDelay(250, function()
+        if not step then return true end
+        local ok, done = pcall(step)
+        if not ok or done then step = nil; return true end
+        return false
+    end)
+end

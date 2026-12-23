@@ -236,7 +236,7 @@ function Close-QDLaunch($Run) {
         if ($res.state -notin 'park','error','expired','cancelled') {
             [void](Stop-QDRequest $Run.Bridge $Run.Request.id)
         }
-        $requestFile = Join-Path $Run.Bridge 'request.txt'
+        $requestFile = Join-Path $Run.Bridge $Run.RequestFile
         try {
             if ([IO.File]::ReadAllText($requestFile) -ceq $Run.Wire) {
                 [IO.File]::Delete($requestFile)
@@ -246,10 +246,36 @@ function Close-QDLaunch($Run) {
     } finally { $Run.Lock.Dispose() }
 }
 
+function Test-QDRallyPark($Install,[string]$Id,[int]$Seconds=15) {
+    if (!$Install.Ready -or $Id -cnotmatch '\A[a-f0-9]{32}\z') { return $false }
+    $b = $Install.Bridge
+    $prior = Read-QDRequest $b
+    if ($prior.id -cne $Id -or !$prior.rally -or (Get-QDState $b $prior).state -cne 'park') { return $false }
+    $ping = Join-Path $b "ping-$Id.txt"
+    $pong = Join-Path $b "pong-$Id.txt"
+    $nonce = [guid]::NewGuid().ToString('N')
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        Write-QDText $ping $nonce
+        do {
+            Start-Sleep -Milliseconds 250
+            try { if ([IO.File]::ReadAllText($pong) -ceq $nonce) { return $true } }
+            catch [IO.IOException] { }
+        } while ($timer.Elapsed.TotalSeconds -lt $Seconds)
+        return $false
+    } finally {
+        [IO.File]::Delete($ping)
+        [IO.File]::Delete($pong)
+    }
+}
+
 function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$SkipLogos,
                         [string]$TimeOfDay='default', [string]$Weather='default', [string]$Wetness='default',
-                        [string]$Livery='', [string]$Snow='default') {
-    Assert-QDGameClosed
+                        [string]$Livery='', [string]$Snow='default', [switch]$Rally, [string]$PreviousId='') {
+    if (!$PreviousId) { Assert-QDGameClosed }
+    if ($Rally -and ($Mode -cne 'hotlap' -or $Livery -or 'default' -in @($TimeOfDay,$Weather,$Wetness,$Snow))) {
+        throw 'Rally stages require an explicit timed Free Practice selection.'
+    }
     $install = Get-QuickDriveInstallation
     if (!$install.Ready) { throw $install.Detail }
     $bridge = $install.Bridge
@@ -271,13 +297,24 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
         if ($previousState.state -in 'waiting','setup','starting') {
             throw 'A session request is already pending. Cancel it or wait for it to expire.'
         }
-        Assert-QDGameClosed
+        if ($PreviousId) {
+            if (!$Rally -or $previous.car -cne $s.car -or !(Test-QDRallyPark $install $PreviousId 4)) {
+                throw 'No matching active rally service park.'
+            }
+            $requestFile = "next-$PreviousId.txt"
+            $SkipLogos = $false
+            $backup = $previous.profile_backup
+        } else {
+            Assert-QDGameClosed
+            $requestFile = 'request.txt'
+            $backup = Backup-QDProfile $bridge
+        }
         $id = [guid]::NewGuid().ToString('N')
         $expiry = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 300
         $request = [ordered]@{id=$id; expires=$expiry; build=$s.build; mode=$s.mode; stage=$s.stage; car=$s.car;
             world=$s.world; time_of_day=$s.time_of_day; start_minute=$s.start_minute; start_clock=$s.start_clock;
             weather=$s.weather; wetness_percent=$s.wetness_percent; snow_percent=$s.snow_percent; stage_name=$s.stage_name; car_name=$s.car_name; skip_logos=$SkipLogos;
-            livery_token=$liveryToken; profile_backup=(Backup-QDProfile $bridge)}
+            livery_token=$liveryToken; profile_backup=$backup; rally=[bool]$Rally}
         $fields = "$id $expiry $($s.build) $($s.mode) $($s.stage) $($s.car) $($s.world)"
         $minute = if ($s.time_of_day -ceq 'default') { '-' } else { $s.start_minute }
         if ($null -ne $s.snow_percent) {
@@ -299,10 +336,11 @@ function Start-QDLaunch([string]$Stage, [string]$Car, [string]$Mode, [bool]$Skip
         $wire += [char]10
         Write-QDText (Join-Path $bridge 'last-session.json') ($request | ConvertTo-Json -Compress)
         $run = [pscustomobject]@{Request=[pscustomobject]$request; Wire=$wire; Lock=$lock;
-            Bridge=$bridge; Timer=[Diagnostics.Stopwatch]::StartNew()}
+            Bridge=$bridge; RequestFile=$requestFile; Timer=[Diagnostics.Stopwatch]::StartNew()}
         if ($SkipLogos) { Write-QDText (Join-Path $bridge "skip-logos-$id.txt") ($id + [char]10) }
-        Write-QDText (Join-Path $bridge 'request.txt') $wire
-        Start-QDSteam
+        if ($Rally) { Write-QDText (Join-Path $bridge "rally-$id.txt") ($id + [char]10) }
+        Write-QDText (Join-Path $bridge $requestFile) $wire
+        if (!$PreviousId) { Start-QDSteam }
         return $run
     } catch {
         if ($run) { Close-QDLaunch $run } elseif ($lock) { $lock.Dispose() }

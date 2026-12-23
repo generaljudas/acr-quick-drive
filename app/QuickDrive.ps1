@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('UI','Catalog','Preview','Start','Status','Cancel','InstalledStages','MenuStatus','MergeMenu','UninstallPlan','Uninstall','RecoverUninstall')][string]$Action = 'UI',
+    [ValidateSet('UI','Catalog','Preview','Start','RallyStart','RallyReady','RallyNext','Status','Cancel','InstalledStages','MenuStatus','MergeMenu','UninstallPlan','Uninstall','RecoverUninstall')][string]$Action = 'UI',
     [string]$Stage,
     [string]$Car,
     [ValidateSet('hotlap','freedrive')][string]$Mode = 'hotlap',
@@ -32,10 +32,12 @@ try {
             else { . (Join-Path $PSScriptRoot $moduleName) }
         }
         Show-QDWindow -CheckForm:$CheckForm
-    } elseif ($Action -eq 'Start') {
-        $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos) $TimeOfDay.ToLowerInvariant() $Weather.ToLowerInvariant() $Wetness.ToLowerInvariant() -Snow $Snow.ToLowerInvariant()
+    } elseif ($Action -in 'Start','RallyStart','RallyNext') {
+        if ($Action -eq 'RallyNext' -and !$RequestId) { throw 'Missing previous request ID.' }
+        $parent = if ($Action -eq 'RallyNext') { $RequestId } else { '' }
+        $run = Start-QDLaunch $Stage $Car $Mode.ToLowerInvariant() (!$KeepLogos) $TimeOfDay.ToLowerInvariant() $Weather.ToLowerInvariant() $Wetness.ToLowerInvariant() -Snow $Snow.ToLowerInvariant() -Rally:($Action -ne 'Start') -PreviousId $parent
         try {
-            Write-QDJson @{id=$run.Request.id; state='launching'; detail='Starting ACR through Steam.'}
+            Write-QDJson @{id=$run.Request.id; state='launching'; detail=$(if ($parent) {'Continuing in ACR.'} else {'Starting ACR through Steam.'})}
             $last = ''
             do {
                 $state = Get-QDState $run.Bridge $run.Request
@@ -80,8 +82,12 @@ try {
                         saved=$catalog.Saved; modes=@('hotlap','freedrive'); times=@($script:QDTimeLabels.Keys); adapter_ready=$install.Ready}
                 } else {
                     $selection = Resolve-QDSelection $catalog $install.Build $Stage $Car $Mode.ToLowerInvariant() $TimeOfDay.ToLowerInvariant() $Weather.ToLowerInvariant() $Wetness.ToLowerInvariant() -Snow $Snow.ToLowerInvariant()
-                    Write-QDJson @{state='preview'; selection=$selection; skip_logos=(!$KeepLogos); adapter_ready=$install.Ready}
+                    Write-QDJson @{state='preview'; selection=$selection; skip_logos=(!$KeepLogos); adapter_ready=$install.Ready;
+                        rally_continuation=($install.Ready -and !$install.NeedsSnowAdapter)}
                 }
+            }
+            'RallyReady' {
+                Write-QDJson @{ready=(Test-QDRallyPark $install $RequestId)}
             }
             'Status' {
                 $request = if ($install.Bridge) { Read-QDRequest $install.Bridge }
