@@ -33,7 +33,7 @@ The optional integration with VictorLab75’s ACR Launcher uses the player's own
 
 ## Contour and Assetto Corsa Rally
 
-Quick Drive includes [Contour Stage Manager 1.0.0-preview.8](https://github.com/generaljudas/contour-track-painter/tree/f292f8973f472ad9272bd56329ef258457d56587) as a separate offline process. [Build instructions](docs/development.md#bundled-contour-stage-manager) cover the pinned service module and the [Contour 0.3.10 runtime and reader](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.10).
+Quick Drive includes [Contour Stage Manager 1.0.0-preview.9](https://github.com/generaljudas/contour-track-painter/tree/487e815eebd00f70a24496bd8573a58b00869cc2) as a separate offline process. [Build instructions](docs/development.md#bundled-contour-stage-manager) cover the pinned service and menu modules and the [Contour 0.3.10 runtime and reader](https://github.com/generaljudas/contour-track-painter/releases/tag/v0.3.10).
 
 The Windows package retains Contour’s LICENSE, docs/licensing.md, engine notices and ACR Remixer sources in `providers/contour`. Python, NumPy, SciPy, Pillow and Node.js retain their notices under `runtime` in that folder. The engine uses ooz-wasm 2.0.0. [Decoder source, build files and GPL license](https://github.com/generaljudas/contour-track-painter/releases/download/v0.3.0-beta.6/ooz-wasm-2.0.0-corresponding-source.zip)
 

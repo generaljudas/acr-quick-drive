@@ -93,13 +93,13 @@ On Windows, extract the finished ZIP and run `& '.\Quick Drive.exe' -CheckForm |
 
 ## Bundled Contour Stage Manager
 
-The Windows packager runs `python build/PrepareStageManager.py` to assemble the service in `.work/StageManager`. It verifies the public Contour 0.3.10 Windows ZIP and the Stage Manager module from [Contour PR 95](https://github.com/generaljudas/contour-track-painter/pull/95). The service uses the original engine, Python modules and runtimes without the editor, sample projects or registration tools. Python dependencies sit directly beside the interpreter to shorten Windows update paths.
+The Windows packager runs `python build/PrepareStageManager.py` to assemble the service in `.work/StageManager`. It verifies the public Contour 0.3.10 Windows ZIP and the stage_management, new_stage_menu and loading_screens modules from [Contour 487e815](https://github.com/generaljudas/contour-track-painter/commit/487e815eebd00f70a24496bd8573a58b00869cc2). The service uses the original engine, Python modules and runtimes without the editor, sample projects or registration tools. Python dependencies sit directly beside the interpreter to shorten Windows update paths.
 
 For repeat builds use `python build/PrepareStageManager.py --inputs <cache-directory>` with an existing directory, then pass `-StageServicePath .work/StageManager` to Package.ps1. Both builds require the exact manifest hash in `build/stage-manager.sha256`. Review the input sources, notices and inventory before changing that pin. The desktop manifest covers every service file so the 0.2.2 updater can verify and install the full package.
 
 Quick Drive prefers `providers/contour` over any earlier per-user registration. It verifies the service files and passes the selected game root through the `contour-stage-management/1` process interface. Run the packaged launcher test with an isolated profile to check service discovery and imports.
 
-Stage removal requires a hash-bound plan, a transaction lock and a closed game. Quick Drive checks for `permanent_uninstall` in the Stage Manager manifest before requesting `plan --permanent`. Version 1.0.0-preview.8 adds this capability and supports Contour background tables. Older services remain usable for previous backups. Use disposable fixtures for changes to game files. [Removal and recovery](getting-started.md#installed-stages-and-recovery)
+Stage removal requires a hash-bound plan, a transaction lock and a closed game. Quick Drive checks for `permanent_uninstall` in the Stage Manager manifest before requesting `plan --permanent`. Version 1.0.0-preview.9 validates combined ACR Daily and Launcher lists and excludes those generated files from removal plans. Unknown menu overrides still block removal. Older services remain usable for previous backups. Use disposable fixtures for changes to game files. [Removal and recovery](getting-started.md#installed-stages-and-recovery)
 
 ## Catalog maintenance
 

@@ -14,12 +14,15 @@ REPO = "generaljudas/contour-track-painter"
 BASE = "Contour-0.3.10-windows"
 ARCHIVE = f"https://github.com/{REPO}/releases/download/v0.3.10/{BASE}.zip"
 ARCHIVE_SHA = "9122e381dc216c84273c19c5e4fd01f3cc5d74bd2b9e37fc64e6901167bf0f87"
-REV = "f292f8973f472ad9272bd56329ef258457d56587"
-SERVICE = f"https://raw.githubusercontent.com/{REPO}/{REV}/app/stage_management.py"
-SERVICE_SHA = "37484b28af80a849c0dc71450d1dd0eef8fae0700271e8e84709f57f5ef7129d"
+REV = "487e815eebd00f70a24496bd8573a58b00869cc2"
+SERVICE_FILES = {
+    "stage_management.py": "e225705b8196ed393fd0b53ab525fa5003c99bad6213af9d0d16c9ffb37b11cc",
+    "loading_screens.py": "f97365a050967f39d6c7e554201b2145829a690919950d7d0c82aadb01074894",
+    "new_stage_menu.py": "c1d9eb4926fe2cfd23449bf9a2ca1cd225dd59de946f4ed87b209559bbed85c6",
+}
 MODULES = {"application", "assets", "bootstrap", "imported_track", "loading_photo",
            "loading_screens", "new_stage_menu", "painter", "project", "stage_management_menu"}
-PROVIDER = dict(format="acr-stage-manager-provider/1", id="contour-lidar", version="1.0.0-preview.8",
+PROVIDER = dict(format="acr-stage-manager-provider/1", id="contour-lidar", version="1.0.0-preview.9",
                 permanent_uninstall=True, protocol="contour-stage-management/1",
                 python="runtime/python/python.exe", script="stage_management.py")
 
@@ -60,7 +63,12 @@ def encoded(data):
 
 def prepare(folder):
     archive = checked_input(folder, ARCHIVE, ARCHIVE_SHA)
-    script = checked_input(folder, SERVICE, SERVICE_SHA)
+    sources = folder / REV
+    sources.mkdir(exist_ok=True)
+    scripts = {
+        name: checked_input(sources, f"https://raw.githubusercontent.com/{REPO}/{REV}/app/{name}", digest)
+        for name, digest in SERVICE_FILES.items()
+    }
     files = {}
 
     def write(name, raw):
@@ -76,9 +84,10 @@ def prepare(folder):
             if info.is_dir() or not info.filename.startswith(BASE + "/"):
                 continue
             name = member(info.filename[len(BASE) + 1:])
-            if name:
+            if name and name not in scripts:
                 write(name, package.read(info))
-    write("stage_management.py", script.read_bytes())
+    for name, script in scripts.items():
+        write(name, script.read_bytes())
     write("provider.json", encoded(PROVIDER))
     manifest = encoded(dict(format="acr-stage-manager-package/1", provider=PROVIDER, files=files))
     (DEST / "SERVICE-MANIFEST.json").write_bytes(manifest)
@@ -87,7 +96,7 @@ def prepare(folder):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--inputs", type=Path, help="Reuse verified Contour ZIP and stage_management.py downloads")
+    parser.add_argument("--inputs", type=Path, help="Reuse verified Contour ZIP and source downloads")
     args = parser.parse_args()
     with TemporaryDirectory() as scratch:
         prepare(args.inputs or Path(scratch))

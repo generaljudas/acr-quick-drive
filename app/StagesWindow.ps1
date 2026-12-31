@@ -1,5 +1,5 @@
 function Confirm-QDStageRemoval {
-    param($Owner,$Plan,[ValidateSet('uninstall','restore','recover','cleanup')][string]$Mode='uninstall')
+    param($Owner,$Plan,[ValidateSet('uninstall','restore','recover','cleanup')][string]$Mode='uninstall',[object[]]$Batch=@())
     $confirm=New-Object Windows.Forms.Form
     $confirm.Icon=$Owner.Icon
     $verb=if ($Mode -eq 'uninstall') {'Uninstall'} elseif ($Mode -eq 'cleanup') {'Finish uninstall'} elseif ($Mode -eq 'recover') {'Recover'} else {'Restore'}
@@ -15,16 +15,29 @@ function Confirm-QDStageRemoval {
     } elseif ($Mode -ne 'uninstall') {
         $summary.Text="$verb $($Plan.title)?`r`n`r`nRestores the track files and its previous menu and launcher entries. Projects and drafts are kept. Close ACR first. Restore is blocked if later stage changes would be overwritten."
     }
+    if ($Batch.Count -gt 1) {
+        $verb="Uninstall $($Batch.Count)"
+        $confirm.Text="Uninstall $($Batch.Count) stages?"
+        $size=Format-QDStageSize ($Batch | Measure-Object Bytes -Sum).Sum
+        $summary.Text="Permanently remove all $($Batch.Count) stages listed below ($size) and update the shared menu? No backup will be created. Projects and drafts are kept.`r`n`r`nThe queue runs unattended. Stopping it leaves completed removals in effect."
+    }
     $confirm.Controls.Add($summary)
     $details=New-Object Windows.Forms.TextBox
     $details.AccessibleName='Exact stage removal plan'
     $details.SetBounds(20,132,640,290); $details.Multiline=$true; $details.ReadOnly=$true
     $details.ScrollBars='Both'; $details.WordWrap=$false
-    $details.Text="Game mods folder: $($Plan.destination)`r`n`r`nRemove:`r`n$($Plan.remove -join "`r`n")`r`n`r`nInstall:`r`n$($Plan.install -join "`r`n")`r`nPlan: $($Plan.id)"
-    if ($Plan.recovery) { $details.Text+="`r`nRecovery copy: $($Plan.recovery)" }
+    if ($Batch.Count -gt 1) {
+        $details.AccessibleName='Stages selected for permanent removal'
+        $details.Text=(@(foreach ($entry in $Batch) {
+            "$($entry.Name)  -  $(Format-QDStageSize $entry.Bytes)  [$($entry.Id)]"
+        }) -join "`r`n")
+    } else {
+        $details.Text="Game mods folder: $($Plan.destination)`r`n`r`nRemove:`r`n$($Plan.remove -join "`r`n")`r`n`r`nInstall:`r`n$($Plan.install -join "`r`n")`r`nPlan: $($Plan.id)"
+        if ($Plan.recovery) { $details.Text+="`r`nRecovery copy: $($Plan.recovery)" }
+    }
     $confirm.Controls.Add($details)
     $keep=New-Object Windows.Forms.Button
-    $keep.Text=if ($Mode -eq 'uninstall') {'Keep stage'} else {'Cancel'}
+    $keep.Text=if ($Batch.Count -gt 1) {'Cancel'} elseif ($Mode -eq 'uninstall') {'Keep stage'} else {'Cancel'}
     $keep.SetBounds(386,438,130,34); $keep.DialogResult='Cancel'
     $confirm.Controls.Add($keep); $confirm.CancelButton=$keep; $confirm.AcceptButton=$keep
     $yes=New-Object Windows.Forms.Button
@@ -32,6 +45,28 @@ function Confirm-QDStageRemoval {
     $confirm.Controls.Add($yes)
     Set-QDTheme $confirm $Owner.Tag
     try {return ($confirm.ShowDialog($Owner) -eq 'OK')} finally {$confirm.Dispose()}
+}
+
+function Assert-QDBatchPlan($Row,$Plan,$GameRoot) {
+    # Only the approved stage's private containers and managed menu files may change.
+    $mods=Join-Path $GameRoot 'acr/Content/Paks/~mods'
+    if ($Row.Id -cnotmatch '\Alidar-[0-9a-f]{12}\z' -or $Plan.stage -cne $Row.Id -or
+        $Plan.title -cne $Row.Name -or !$Plan.permanent -or !$Plan.preserves_projects -or
+        $Plan.recovery -or !$Plan.remove -or
+        [IO.Path]::GetFullPath($Plan.destination) -ine [IO.Path]::GetFullPath($mods)) {
+        throw 'The removal plan no longer matches the selected stage. Refresh and review the selection.'
+    }
+    $id=$Row.Id.Substring(6)
+    $menu='\Apakchunk99-ContourMenuLidar[0-9a-f]{12}_\d+_P\.(pak|utoc|ucas)\z'
+    $private="\Apakchunk99-Contour(PaintLidar$($id)_\d+|LidarWorld(ContourLidar)?$($id)[0-9a-f]{8}_9)_P\.(pak|utoc|ucas)\z"
+    foreach ($name in $Plan.remove) {
+        if ($name -cnotmatch $private -and $name -cnotmatch $menu) {throw "Unexpected removal file $name"}
+    }
+    foreach ($name in $Plan.install) {
+        if ($name -cnotmatch $menu -or !$name.StartsWith("pakchunk99-ContourMenuLidar$($id)_")) {
+            throw "Unexpected replacement file $name"
+        }
+    }
 }
 
 function New-QDInstalledStagesScan($Installation, [bool]$MergeMenu=$false) {
@@ -71,12 +106,12 @@ function Show-QDStagesWindow {
     $dialog.FormBorderStyle='FixedDialog'; $dialog.MaximizeBox=$false
     $dialog.Font=New-Object Drawing.Font('Segoe UI',10)
     $intro=New-Object Windows.Forms.Label
-    $intro.Text='The menu updates automatically when you return to the picker. Close ACR, Contour and ACR Launcher first. Use Merge menu to retry.'
+    $intro.Text='Use Ctrl+click or Shift+click to select multiple stages. Close ACR, Contour and ACR Launcher first. The menu updates when you return to the picker.'
     $intro.SetBounds(20,18,680,42); $dialog.Controls.Add($intro)
     $list=New-Object Windows.Forms.ListView
     $list.AccessibleName='Installed custom stages'
     $list.SetBounds(20,64,680,238); $list.View='Details'
-    $list.FullRowSelect=$true; $list.MultiSelect=$false; $list.HideSelection=$false
+    $list.FullRowSelect=$true; $list.MultiSelect=$true; $list.HideSelection=$false
     [void]$list.Columns.Add('Stage',360); [void]$list.Columns.Add('Installed size',110)
     [void]$list.Columns.Add('Removal',185); $dialog.Controls.Add($list)
     $detail=New-Object Windows.Forms.Label
@@ -116,17 +151,32 @@ function Show-QDStagesWindow {
     $close=New-Object Windows.Forms.Button
     $close.Text='Close'; $close.SetBounds(600,416,100,34); $close.DialogResult='Cancel'
     $dialog.Controls.Add($close); $dialog.CancelButton=$close
+    $stopQueue=New-Object Windows.Forms.Button
+    $stopQueue.Text='Stop queue'; $stopQueue.SetBounds(20,416,135,34)
+    $stopQueue.Visible=$false; $dialog.Controls.Add($stopQueue)
+    $stopQueue.Add_Click({
+        $state.CancelQueue=$true
+        $stopQueue.Enabled=$false
+        $detail.Text='Stopping after the current operation...'
+    })
     $timer=New-Object Windows.Forms.Timer
     $timer.Interval=if ($darkLoading) {32} else {100}
     $state=@{Busy=$false;Pending=@();ServiceMissing=$false;Scan=$null;Stop=$null;Notice='';Merging=$false}
     $selection={
         $uninstall.Enabled=$false
-        if ($list.SelectedItems.Count -and !$state.Busy) {
-            $row=$list.SelectedItems[0].Tag
-            $uninstall.Enabled=$row.CanUninstall -and !$state.Pending.Count
-            $detail.Text=if ($row.CanUninstall) {
-                'Uninstall permanently removes this stage without a backup. You can rebuild it from your saved Contour project.'
-            } else {$row.Reason}
+        if ($state.Busy -or $state.Pending.Count) {return}
+        $selected=@(foreach ($item in $list.SelectedItems) {$item.Tag})
+        $blocked=@($selected | Where-Object {!$_.CanUninstall})
+        $uninstall.Enabled=$selected.Count -gt 0 -and !$blocked.Count
+        $detail.Text=if (!$selected.Count) {
+            'Select one or more stages to review removal.'
+        } elseif ($blocked.Count) {
+            "Deselect $($blocked[0].Name) to continue. $($blocked[0].Reason)"
+        } elseif ($selected.Count -eq 1) {
+            'Uninstall permanently removes this stage without a backup. Your saved projects and drafts are kept.'
+        } else {
+            $size=Format-QDStageSize ($selected | Measure-Object Bytes -Sum).Sum
+            "$($selected.Count) stages selected ($size). Confirm once to uninstall all selected stages. No backups will be created."
         }
     }
     $busy={param([bool]$Value)
@@ -145,8 +195,8 @@ function Show-QDStagesWindow {
             $addWorkspace.TabStop=$recover.Enabled
         } else { $addWorkspace.Enabled=$recover.Enabled }
         $dialog.UseWaitCursor=$Value -and !$state.Scan
-        $uninstall.Enabled=(!$Value -and $list.SelectedItems.Count -and
-            $list.SelectedItems[0].Tag.CanUninstall -and !$state.Pending.Count)
+        $uninstall.Enabled=(!$Value -and !$state.Pending.Count -and $list.SelectedItems.Count -gt 0 -and
+            !@($list.SelectedItems | Where-Object {!$_.Tag.CanUninstall}).Count)
     }
     $refresh={param([string]$Notice,[bool]$MergeMenu=$false)
         if ($state.Scan) { return }
@@ -199,7 +249,7 @@ function Show-QDStagesWindow {
                 elseif ($result.ServiceError) {$result.ServiceError}
                 elseif ($state.Notice) {$state.Notice}
                 elseif (!$list.Items.Count) {'No custom stages found. Stock tracks are part of ACR and cannot be uninstalled here.'}
-                else {'Select a stage to review removal. Stock tracks are protected.'}
+                else {'Select one or more stages to review removal. Stock tracks are protected.'}
         } catch {$detail.Text=$_.Exception.GetBaseException().Message}
         finally {
             $state.Scan.Worker.Dispose()
@@ -217,27 +267,67 @@ function Show-QDStagesWindow {
         if (!$state.Busy -and !$state.Pending.Count) { & $refresh '' $true }
     })
     $uninstall.Add_Click({
-        if (!$list.SelectedItems.Count -or $state.Busy) {return}
-        $row=$list.SelectedItems[0].Tag
+        if ($state.Busy -or $state.Pending.Count) {return}
+        # Freeze the selection before the service starts pumping window events.
+        $queue=@(foreach ($item in $list.SelectedItems) {$item.Tag})
+        if (!$queue.Count -or @($queue | Where-Object {!$_.CanUninstall}).Count) {return}
+        $batchMode=$queue.Count -gt 1
+        $state.CancelQueue=$false
+        $done=0
         $applying=$false
-        if (!$row.CanUninstall) {return}
         & $busy $true
         try {
-            $detail.Text='Checking stage files and preparing the menu...'; $dialog.Refresh()
-            $plan=Invoke-QDStageService -Action plan -Stage $row.Id -GameRoot $Installation.GameDirectory
-            if (Confirm-QDStageRemoval -Owner $dialog -Plan $plan) {
-                $applying=$true
-                $detail.Text='Uninstalling stage...'; $dialog.Refresh()
-                $result=Invoke-QDStageService -Action apply -PlanId $plan.id -Approval $plan.id -GameRoot $Installation.GameDirectory
-                & $refresh "$($result.title) uninstalled. Your projects and drafts are kept."
-            } else {
-                [void](Invoke-QDStageService -Action discard -PlanId $plan.id -GameRoot $Installation.GameDirectory)
-                $detail.Text='Uninstall cancelled. The stage is still installed.'
+            if ($batchMode) {
+                if (!(Confirm-QDStageRemoval -Owner $dialog -Batch $queue)) {
+                    $detail.Text='Uninstall cancelled. No stages removed.'
+                    return
+                }
+                $uninstall.Visible=$false
+                $stopQueue.Enabled=$true
+                $stopQueue.Visible=$true
             }
+            foreach ($row in $queue) {
+                if ($state.CancelQueue) {break}
+                $position=$done+1
+                $detail.Text="Preparing $position of $($queue.Count) - $($row.Name)..."; $dialog.Refresh()
+                # Every applied plan changes the shared menu. Plan the next stage only afterwards.
+                $plan=Invoke-QDStageService -Action plan -Stage $row.Id -GameRoot $Installation.GameDirectory
+                $approved=$false
+                try {
+                    if ($batchMode) {
+                        Assert-QDBatchPlan $row $plan $Installation.GameDirectory
+                        $approved=!$state.CancelQueue
+                    } else {
+                        $approved=Confirm-QDStageRemoval -Owner $dialog -Plan $plan
+                    }
+                } finally {
+                    if (!$approved) {
+                        [void](Invoke-QDStageService -Action discard -PlanId $plan.id -GameRoot $Installation.GameDirectory)
+                    }
+                }
+                if (!$approved) {break}
+                $applying=$true
+                $detail.Text="Uninstalling $position of $($queue.Count) - $($row.Name)..."; $dialog.Refresh()
+                $result=Invoke-QDStageService -Action apply -PlanId $plan.id -Approval $plan.id -GameRoot $Installation.GameDirectory
+                $done++
+                $applying=$false
+            }
+            if ($done -lt $queue.Count) {
+                if ($done) { & $refresh "Stopped. $done of $($queue.Count) stages uninstalled. Remaining stages kept." }
+                else { $detail.Text='Uninstall cancelled. No stages removed.' }
+                return
+            }
+            $label=if ($done -eq 1) {$result.title} else {"$done stages"}
+            & $refresh "$label uninstalled. Your projects and drafts are kept."
         } catch {
-            if ($applying) { & $refresh $_.Exception.Message }
-            else { $detail.Text=$_.Exception.Message }
-        } finally {& $busy $false}
+            $notice="Stopped at $($row.Name). $done of $($queue.Count) completed. $($_.Exception.Message)"
+            if ($applying -or $done) { & $refresh $notice }
+            else { $detail.Text=$notice }
+        } finally {
+            $stopQueue.Visible=$false
+            $uninstall.Visible=$true
+            & $busy $false
+        }
     })
     $recover.Add_Click({
         if ($state.Busy) {return}
