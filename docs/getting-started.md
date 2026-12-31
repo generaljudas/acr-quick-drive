@@ -108,7 +108,7 @@ To uninstall, close ACR, choose **Remove adapter** and review the files. Quick D
 
 Open **Installed stages…** to see recognized custom tracks. Quick Drive includes **Contour Stage Manager 1.0.0-preview.8**. It works immediately after extraction or an in-app update, even if you previously registered an older copy. You do not need to install Contour or register a separate service. Use ACR Launcher for tracks it manages.
 
-- **Uninstall…** shows the stage and exact file changes. Close ACR and review the plan. Confirming removes the stage and updates the menus without creating a backup. You can rebuild it from a saved Contour project. Projects and drafts stay in place.
+- **Uninstall…** shows the exact file changes. Close ACR first. Use Ctrl+click for individual stages or Shift+click for a range. Deselect any protected rows. Review each stage in order as the shared menu changes. **Stop** keeps the current and remaining stages. Earlier removals stay in effect. Confirming removes the stage and updates the menus without creating a backup. You can rebuild it from a saved Contour project. Projects and drafts stay in place.
 - **Previous backups…** appears if you have backups from earlier removals. Restore newer removals first if later menu changes block restoration. **Delete copy…** removes a selected backup after confirmation.
 - **Recover change…** appears after an interruption. It restores the originals if the menu update did not finish. If the menu update succeeded, choose **Finish uninstall…** to delete any remaining temporary files.
 - **Add Contour workspace…** checks an older workspace’s installation receipts. For manually installed tracks and tracks with changed files, use the original installer.

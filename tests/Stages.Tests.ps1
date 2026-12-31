@@ -88,7 +88,9 @@ function Invoke-QDMenuMerge($GameRoot,$Build) {
 function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
     if (Test-Path (Join-Path $GameRoot 'fail')) { throw 'Fixture scan failed' }
     while (!(Test-Path (Join-Path $GameRoot 'release'))) { Start-Sleep -Milliseconds 40 }
-    [pscustomobject]@{Stages=@([pscustomobject]@{Name='Fixture stage';Bytes=100;CanUninstall=$true})
+    [pscustomobject]@{Stages=@([pscustomobject]@{Name='Fixture stage';Id='one';Bytes=100;CanUninstall=$true},
+        [pscustomobject]@{Name='Second';Id='two';Bytes=200;CanUninstall=$true},
+        [pscustomobject]@{Name='Protected';Id='three';Bytes=100;CanUninstall=$false;Reason='Protected'})
         Pending=@();ServiceMissing=$false;ServiceError=''}
 }
 '@)
@@ -123,13 +125,20 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
                 }
             } finally { $bitmap.Dispose() }
         }
-        if ($Action -eq 'plan') { return @{id='a'*24;permanent=$true;title='Fixture stage'} }
-        if ($Action -ne 'apply' -or $PlanId -ne ('a'*24) -or $Approval -ne $PlanId) {
+        if ($Action -eq 'plan') {
+            $check.Plan=if ($Stage -eq 'one') {'a'*24} elseif ($Stage -eq 'two') {'b'*24} else {throw 'Protected stage planned'}
+            $check.Planned+=$Stage
+            return @{id=$check.Plan;permanent=$true;title='Fixture stage'} }
+        if ($Action -eq 'discard' -and $check.StopSecond -and $PlanId -eq ('b'*24)) {return}
+        if ($Action -ne 'apply' -or $PlanId -ne $check.Plan -or $Approval -ne $PlanId) {
             $check.Error='Incorrect uninstall approval.'
         }
         return @{title='Fixture stage'}
     }
-    function Confirm-QDStageRemoval($Owner,$Plan) { return $Plan.permanent }
+    function Confirm-QDStageRemoval($Owner,$Plan,$Position,$Total) {
+        if ($Position -ne $check.Planned.Count -or $Total -ne (1+[int]$Owner.Tag)) {throw 'Incorrect stage position'}
+        return $Plan.permanent -and !($check.StopSecond -and $Position -eq 2)
+    }
     $probe.Add_Tick({
         $window=$check.Window
         if (!$window -or !$window.Visible) {return}
@@ -175,13 +184,23 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
                     Assert-StageTest (!$bar.Visible -and $rows.Items[0].Text -ceq 'Fixture stage') 'Scan result was not displayed.'
                     $rows.Items[0].Selected=$true
                     $button=$window.Controls | Where-Object Text -eq 'Uninstall...'
+                    Assert-StageTest $rows.MultiSelect 'Multiple selection unavailable.'
+                    $rows.Items[2].Selected=$true
+                    Assert-StageTest (!$button.Enabled) 'Mixed selection permitted removal.'
+                    $rows.Items[2].Selected=$false
+                    if ($owner.Tag) {
+                        $rows.Items[1].Selected=$true
+                        Assert-StageTest ($button.Enabled -and $status.Text -like '2 stages selected*') 'Batch selection missing.'
+                    }
                     $check.Phase='uninstalled'
                     $button.PerformClick()
-                    Assert-StageTest (($check.Actions -join ',') -eq 'plan,apply') "Uninstall failed: $($status.Text)"
+                    $expected=if ($check.StopSecond) {'plan,apply,plan,discard'} elseif ($owner.Tag) {'plan,apply,plan,apply'} else {'plan,apply'}
+                    Assert-StageTest (($check.Actions -join ',') -eq $expected) "Uninstall failed: $($status.Text)"
                 }
                 'uninstalled' {
                     if (!$reload.Enabled) {return}
-                    Assert-StageTest ($status.Text -like 'Fixture stage uninstalled.*') 'Uninstall result missing.'
+                    $expected=if ($check.StopSecond) {'Stopped. 1 of 2 stages uninstalled.*'} elseif ($owner.Tag) {'2 stages uninstalled.*'} else {'Fixture stage uninstalled.*'}
+                    Assert-StageTest ($status.Text -like $expected) 'Uninstall result missing.'
                     $check.Phase='merging'
                     $merge.PerformClick()
                     Assert-StageTest ($bar.Visible -and !$merge.Enabled -and !$reload.Enabled -and !$dismiss.Enabled) 'Merge controls not locked.'
@@ -217,9 +236,9 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
     })
     try {
         $probe.Start()
-        foreach ($dark in $false,$true) {
-            $owner.Tag=$dark
-            $check=@{Phase='loading';Actions=@();Ticks=0;Error='';Window=$null;StartLeft=0}
+        foreach ($scenario in 'single','batch','stop') {
+            $owner.Tag=$scenario -ne 'single'
+            $check=@{Phase='loading';Actions=@();Planned=@();StopSecond=($scenario -eq 'stop');Ticks=0;Error='';Window=$null;StartLeft=0}
             $deadline=[DateTime]::UtcNow.AddSeconds(15)
             Show-QDStagesWindow $owner ([pscustomobject]@{GameDirectory=$fixture;Build='26756580';Bridge=''})
             Assert-StageTest (!$check.Error -and $check.Phase -eq 'closed') "Installed stages window failed: $($check.Error)"
