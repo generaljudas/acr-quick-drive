@@ -88,9 +88,12 @@ function Invoke-QDMenuMerge($GameRoot,$Build) {
 function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
     if (Test-Path (Join-Path $GameRoot 'fail')) { throw 'Fixture scan failed' }
     while (!(Test-Path (Join-Path $GameRoot 'release'))) { Start-Sleep -Milliseconds 40 }
-    [pscustomobject]@{Stages=@([pscustomobject]@{Name='Fixture stage';Id='one';Bytes=100;CanUninstall=$true},
-        [pscustomobject]@{Name='Second';Id='two';Bytes=200;CanUninstall=$true},
-        [pscustomobject]@{Name='Protected';Id='three';Bytes=100;CanUninstall=$false;Reason='Protected'})
+    $extra=@(foreach ($n in 3..18) {
+        [pscustomobject]@{Name="Stage $n";Id=('lidar-{0:x12}' -f $n);Bytes=300;CanUninstall=$true}
+    })
+    [pscustomobject]@{Stages=@([pscustomobject]@{Name='Fixture stage';Id='lidar-111111111111';Bytes=100;CanUninstall=$true},
+        [pscustomobject]@{Name='Second';Id='lidar-222222222222';Bytes=200;CanUninstall=$true},
+        [pscustomobject]@{Name='Protected';Id='three';Bytes=100;CanUninstall=$false;Reason='Protected'})+$extra
         Pending=@();ServiceMissing=$false;ServiceError=''}
 }
 '@)
@@ -126,19 +129,37 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
             } finally { $bitmap.Dispose() }
         }
         if ($Action -eq 'plan') {
-            $check.Plan=if ($Stage -eq 'one') {'a'*24} elseif ($Stage -eq 'two') {'b'*24} else {throw 'Protected stage planned'}
+            $check.Plan=if ($Stage -eq 'lidar-111111111111') {'a'*24} elseif ($Stage -eq 'lidar-222222222222') {'b'*24} elseif ($Stage -eq 'three') {throw 'Protected stage planned'} else {$Stage.Substring(6)*2}
             $check.Planned+=$Stage
-            return @{id=$check.Plan;permanent=$true;title='Fixture stage'} }
+            if ($check.StopSecond -and $check.Planned.Count -eq 2) {
+                ($window.Controls | Where-Object Text -eq 'Stop queue').PerformClick()
+            }
+            $title=if ($check.Planned.Count -eq 1) {'Fixture stage'} elseif ($check.Planned.Count -eq 2) {'Second'} else {"Stage $($check.Planned.Count)"}
+            return @{id=$check.Plan;permanent=$true;title=$title;stage=$Stage;preserves_projects=$true
+                destination=(Join-Path $GameRoot 'acr/Content/Paks/~mods')
+                remove=@("pakchunk99-ContourPaintLidar$($Stage.Substring(6))_82_P.utoc")
+                install=@("pakchunk99-ContourMenuLidar$($Stage.Substring(6))_316_P.pak")} }
         if ($Action -eq 'discard' -and $check.StopSecond -and $PlanId -eq ('b'*24)) {return}
         if ($Action -ne 'apply' -or $PlanId -ne $check.Plan -or $Approval -ne $PlanId) {
             $check.Error='Incorrect uninstall approval.'
         }
         return @{title='Fixture stage'}
     }
-    function Confirm-QDStageRemoval($Owner,$Plan,$Position,$Total) {
-        if ($Position -ne $check.Planned.Count -or $Total -ne (1+[int]$Owner.Tag)) {throw 'Incorrect stage position'}
-        return $Plan.permanent -and !($check.StopSecond -and $Position -eq 2)
+    function Confirm-QDStageRemoval($Owner,$Plan,$Batch) {
+        $check.Prompts++
+        if ($Batch.Count) {
+            if ($check.Actions.Count -or $Batch.Count -ne $check.Size -or $Batch[0].Name -ne 'Fixture stage' -or $Batch[1].Name -ne 'Second') {throw 'Incorrect batch review'}
+            return $true
+        }
+        return $Plan.permanent
     }
+    Assert-StageThrows {
+        Assert-QDBatchPlan @{Id='lidar-111111111111';Name='First'} @{
+            stage='lidar-111111111111';title='First';permanent=$true;preserves_projects=$true
+            destination=(Join-Path $fixture 'acr/Content/Paks/~mods')
+            remove=@('pakchunk99-ContourPaintLidar222222222222_82_P.utoc')
+        } $fixture
+    } 'Unselected stage removal permitted.'
     $probe.Add_Tick({
         $window=$check.Window
         if (!$window -or !$window.Visible) {return}
@@ -192,14 +213,18 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
                         $rows.Items[1].Selected=$true
                         Assert-StageTest ($button.Enabled -and $status.Text -like '2 stages selected*') 'Batch selection missing.'
                     }
+                    if ($check.Size -eq 18) {
+                        foreach ($n in 3..18) {$rows.Items[$n].Selected=$true}
+                    }
                     $check.Phase='uninstalled'
                     $button.PerformClick()
-                    $expected=if ($check.StopSecond) {'plan,apply,plan,discard'} elseif ($owner.Tag) {'plan,apply,plan,apply'} else {'plan,apply'}
+                    Assert-StageTest ($check.Prompts -eq 1) 'Expected exactly one confirmation.'
+                    $expected=if ($check.StopSecond) {'plan,apply,plan,discard'} elseif ($owner.Tag) {(@('plan,apply') * $check.Size) -join ','} else {'plan,apply'}
                     Assert-StageTest (($check.Actions -join ',') -eq $expected) "Uninstall failed: $($status.Text)"
                 }
                 'uninstalled' {
                     if (!$reload.Enabled) {return}
-                    $expected=if ($check.StopSecond) {'Stopped. 1 of 2 stages uninstalled.*'} elseif ($owner.Tag) {'2 stages uninstalled.*'} else {'Fixture stage uninstalled.*'}
+                    $expected=if ($check.StopSecond) {'Stopped. 1 of 2 stages uninstalled.*'} elseif ($owner.Tag) {"$($check.Size) stages uninstalled.*"} else {'Fixture stage uninstalled.*'}
                     Assert-StageTest ($status.Text -like $expected) 'Uninstall result missing.'
                     $check.Phase='merging'
                     $merge.PerformClick()
@@ -238,7 +263,8 @@ function Get-QuickDriveInstalledStages($GameRoot,$Build,$Bridge) {
         $probe.Start()
         foreach ($scenario in 'single','batch','stop') {
             $owner.Tag=$scenario -ne 'single'
-            $check=@{Phase='loading';Actions=@();Planned=@();StopSecond=($scenario -eq 'stop');Ticks=0;Error='';Window=$null;StartLeft=0}
+            $check=@{Phase='loading';Actions=@();Planned=@();Prompts=0;StopSecond=($scenario -eq 'stop');Ticks=0;Error='';Window=$null;StartLeft=0}
+            $check.Size=if ($scenario -eq 'batch') {18} else {2}
             $deadline=[DateTime]::UtcNow.AddSeconds(15)
             Show-QDStagesWindow $owner ([pscustomobject]@{GameDirectory=$fixture;Build='26756580';Bridge=''})
             Assert-StageTest (!$check.Error -and $check.Phase -eq 'closed') "Installed stages window failed: $($check.Error)"
